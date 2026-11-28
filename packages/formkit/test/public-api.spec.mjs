@@ -1,7 +1,8 @@
+import { FormApplication } from './fixtures/form-application.mjs';
 import { diagnostics, metricsOf } from './diagnostics.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Region, View, Application } from 'marionette';
-import { FormKitView, FormKitApplication, bindings, defaultConfig, mount } from '@mnjs/formkit';
+import { FormKitView, bindings, defaultConfig, mount } from '@mnjs/formkit';
 import { createFormKitHelpers } from '@mnjs/formkit/components';
 
 const owners = [];
@@ -108,14 +109,14 @@ describe('public forms and Marionette ownership', () => {
 
   it('prepares configuration before showing an Application-owned FormKit View', async() => {
     const target = host();
-    const app = own(new FormKitApplication({ region: { el: target }, config: { config: { locale: 'en' } }, form: {
+    const app = own(new FormApplication({ region: { el: target }, config: { config: { locale: 'en' } }, form: {
       fields: [{ name: 'name', label: 'Name' }], values: { name: 'Ready' }, formProps: { actions: false }
     } }));
     expect(app).toBeInstanceOf(Application); expect(app.getView()).toBeUndefined();
     await expect(app.start()).resolves.toBe(true);
     expect(app.getView()).toBeInstanceOf(FormKitView);
     expect(app.getView().getValues()).toEqual({ name: 'Ready' });
-    expect(app.getFormKitScope().rootConfig).toBeDefined();
+    expect(app.scope.rootConfig).toBeDefined();
     app.stop(); expect(target.children).toHaveLength(0);
   });
 

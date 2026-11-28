@@ -15,6 +15,16 @@ const sectionSource = Symbol('sectionSource');
 export const destroyWithRemovalRoot = Symbol('destroy with removal root');
 export const authoredComponentSlots = Symbol('authored component slots');
 const disposeNothing = ()=>{};
+const helpSlot = '$slots.help';
+const helpTags = new Set(['div','p','span','small']);
+const ownValue = (object,key)=>Object.getOwnPropertyDescriptor(object,key)?.value;
+const isHelpOutlet = entry=>ownValue(entry,'if') === helpSlot && ownValue(entry,'then') === helpSlot;
+function isPlainHelp(entry) {
+  if (!isSchemaPojo(entry) || !helpTags.has(ownValue(entry,'$el')) || ownValue(entry,'if') !== '$help' ||
+      ['$cmp','$formkit','for','then','else'].some(key=>key in entry)) {return false;}
+  const children = ownValue(entry,'children'), meta = ownValue(entry,'meta');
+  return isSchemaPojo(meta) && ownValue(meta,'section') === 'help' && Array.isArray(children) && children.length === 1 && ownValue(children,0) === '$help';
+}
 function projectSchema(entry,omit = [],overrides = {}) {
   const descriptors = Object.getOwnPropertyDescriptors(entry);
   for (const key of omit) {delete descriptors[key];}
@@ -32,16 +42,16 @@ const stockLeaves = new Map([
   ['$slots.suffixIcon', ['span', '$suffixIcon && $_rawSuffixIcon']],
 ]);
 function isOwnedStockLeaf(slot,yes,branch) {
-  const readOwn = (object,key)=>Object.getOwnPropertyDescriptor(object,key)?.value;
-  const condition = readOwn(slot,'if'), leaf = stockLeaves.get(condition);
+  const condition = ownValue(slot,'if'), leaf = stockLeaves.get(condition);
   if (!leaf || yes !== condition || !isSchemaPojo(branch) ||
       '$cmp' in branch || '$formkit' in branch || 'for' in branch || 'then' in branch || 'else' in branch) {return false;}
-  return readOwn(branch,'$el') === leaf[0] && readOwn(branch,'if') === leaf[1];
+  return ownValue(branch,'$el') === leaf[0] && ownValue(branch,'if') === leaf[1];
 }
 
 export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,slots = {},reuseRoot = false,ownStockLeaves = false,data = {},components = {},configScope,domRoot,parentNode}) {
   let dead = false,rootUsed = false,removeDom = true,removedSubtree;const effects = new Set(),elements = new Set(),schemaCells = new WeakMap();
   const cellFor = entry=>{const source = entry[sectionSource] ?? entry;let cell = schemaCells.get(source);if (!cell) {cell = {current: source};schemaCells.set(source,cell);} return cell;};
+  const helpOutlets = new WeakMap();
   const iterationScope = Symbol('iteration scope'), scopedEffects = Symbol('outlet effects'),methodBindings = new WeakMap();
   function registerEffect(effect,locals,owner) {
     const outlets = locals[scopedEffects];
@@ -181,14 +191,23 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       let child = scope(),previous;
       owner.add(()=>child.destroy());
       const yes = Object.hasOwn(entry,'then') ? entry.then : projectSchema(entry,['if']);
-      binding(entry.if,locals,owner,value=>{
-        const flag = Boolean(value);
-        if (flag === previous) {return;}
-        previous = flag;child.destroy();child = scope();metric('structuralChanges');
+      const helpCell = isHelpOutlet(entry) ? cellFor(entry) : undefined;
+      const renderBranch = flag=>{
+        child.destroy();child = scope();metric('structuralChanges');
         if (ownedLeaf && !ownStockLeaves) {restoreBounds();}
-        const branch = flag ? yes : entry.else;
+        const branch = flag ? yes : (helpCell?.current ?? entry).else;
         const owned = ownStockLeaves && !flag && isOwnedStockLeaf(entry,yes,branch);
         draw(branch,parent,bounds?.end ?? before,locals,child,childProps,owned,ownedLeaf && !bounds ? restoreBounds : undefined);
+      };
+      if (helpCell && bounds) {
+        let redraws = helpOutlets.get(helpCell);
+        if (!redraws) {helpOutlets.set(helpCell,redraws = new Set());}
+        const redraw = ()=>{if (!previous) {renderBranch(false);}};
+        redraws.add(redraw);owner.add(()=>redraws.delete(redraw));
+      }
+      binding(entry.if,locals,owner,value=>{
+        const flag = Boolean(value);
+        if (flag !== previous) {previous = flag;renderBranch(flag);}
       },false,true);
       return;
     }
@@ -368,17 +387,20 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   try {draw(schema,host,null,{},root);} catch (error) {dead = true;try {root.destroy();} catch { /* Preserve the construction error. */ }effects.clear();throw error;}
   const unsubscribe = subscribeReactiveStore(context,()=>{if (dead) {return;}metric('contextNotifications');for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}});
   // Attribute-only schema changes retain DOM and mount-owned plugin resources.
-  // Structural changes continue through the caller's existing redraw path.
+  // The stock help outlet can also change its fallback tag without redrawing its siblings.
   const setSchema = (next,stock = ownStockLeaves)=>{
     if (dead) {return false;}
-    const pairs = [],nextByOld = new WeakMap(),oldByNext = new WeakMap();
-    const match = (before,after)=>{
+    const pairs = [],changedHelp = new Set(),changedHelpTags = new WeakSet(),nextByOld = new WeakMap(),oldByNext = new WeakMap();
+    const match = (before,after,replaceHelpTag = false)=>{
       if (!before || !after || typeof before !== 'object' || typeof after !== 'object') {return Object.is(before,after);}
       const array = Array.isArray(before),prototype = Object.getPrototypeOf(before);
       if (array !== Array.isArray(after) || prototype !== Object.getPrototypeOf(after)) {return false;}
       // Opaque values can carry state outside their own property descriptors.
       if (array ? prototype !== Array.prototype : prototype !== Object.prototype && prototype !== null) {return Object.is(before,after);}
-      if (nextByOld.has(before)) {return nextByOld.get(before) === after;}
+      if (nextByOld.has(before)) {
+        return nextByOld.get(before) === after && (replaceHelpTag || !changedHelpTags.has(before));
+      }
+      if (replaceHelpTag) {changedHelpTags.add(before);}
       if (oldByNext.has(after)) {return false;}
       nextByOld.set(before,after);oldByNext.set(after,before);
       const a = Object.getOwnPropertyDescriptors(before),b = Object.getOwnPropertyDescriptors(after),dom = Object.hasOwn(a,'$el');
@@ -389,7 +411,17 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         const keyA = Object.getOwnPropertyDescriptor(attrsA?.value ?? {},'key'),keyB = Object.getOwnPropertyDescriptor(attrsB?.value ?? {},'key');
         if (keyA?.get !== keyB?.get || !Object.is(keyA?.value,keyB?.value)) {return false;}
       }
-      for (const key of ak) {const x = a[key],y = b[key];if (x.get || x.set || y.get || y.set) {if (x.get !== y.get || x.set !== y.set) {return false;}} else if (!match(x.value,y.value)) {return false;}}
+      for (const key of ak) {
+        const x = a[key],y = b[key];
+        if (x.get || x.set || y.get || y.set) {if (x.get !== y.get || x.set !== y.set) {return false;} continue;}
+        if (replaceHelpTag && key === '$el') {continue;}
+        if (key === 'else' && isHelpOutlet(before) && isHelpOutlet(after) && isPlainHelp(x.value) &&
+            isPlainHelp(y.value) && ownValue(x.value,'$el') !== ownValue(y.value,'$el')) {
+          const cell = cellFor(before);
+          if (!helpOutlets.get(cell)?.size || !match(x.value,y.value,true)) {return false;}
+          changedHelp.add(cell);
+        } else if (!match(x.value,y.value)) {return false;}
+      }
       pairs.push([before,after]);return true;
     };
     if (!match(schema,next)) {return false;}
@@ -400,7 +432,11 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       for (const record of elements) {record.restoreBounds?.();}
     }
     for (const [before,after] of pairs) {const cell = cellFor(before);cell.current = after;schemaCells.set(after,cell);}
-    schema = next;for (const record of elements) {record.apply(record.cell.current);} return true;
+    schema = next;
+    const existing = changedHelp.size ? [...elements] : elements;
+    for (const cell of changedHelp) {for (const redraw of [...helpOutlets.get(cell)]) {redraw();}}
+    for (const record of existing) {if (elements.has(record)) {record.apply(record.cell.current);}}
+    return true;
   };
   return {setSchema,update() {for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}},refresh() {for (const effect of [...effects]) {if (effects.has(effect)) {effect(true);}}},destroy(remove = true,bulkRemovalRoot) {if (dead) {return;}removeDom = remove;removedSubtree = bulkRemovalRoot;dead = true;unsubscribe();root.destroy();effects.clear();removedSubtree = undefined;}};
 }

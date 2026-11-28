@@ -1,7 +1,8 @@
+import { FormApplication } from './fixtures/form-application.mjs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Region } from 'marionette';
 import { inputs } from '@formkit/inputs';
-import { FormKitApplication, FormKitView, defaultConfig, mount } from '@mnjs/formkit';
+import { FormKitView, defaultConfig, mount } from '@mnjs/formkit';
 
 const owners = [];
 const requiredField = { name: 'answer', label: 'Answer', validation: 'required', validationVisibility: 'live' };
@@ -27,7 +28,7 @@ const roots = {
   },
   async application(options, form) {
     const target = host();
-    const app = own(new FormKitApplication({ region: { el: target }, config: options, form }));
+    const app = own(new FormApplication({ region: { el: target }, config: options, form }));
     await expect(app.start()).resolves.toBe(true);
     return target;
   },

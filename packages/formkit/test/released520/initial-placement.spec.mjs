@@ -1,7 +1,8 @@
+import { FormApplication } from '../fixtures/form-application.mjs';
 import { diagnostics, metricsOf } from '../diagnostics.mjs';
 import { createConfig } from '@formkit/core';
 import { afterEach, expect, it } from 'vitest';
-import { FormKitApplication, FormKitView } from '@mnjs/formkit';
+import { FormKitView } from '@mnjs/formkit';
 
 const owners = [];
 const fields = [{name: 'first', label: 'First'}, {name: 'second', label: 'Second'}];
@@ -30,7 +31,7 @@ function mountApplication(config) {
   document.body.append(host);
   let mountedView, drain;
   const mountedFields = [];
-  const App = FormKitApplication.extend({
+  const App = FormApplication.extend({
     createFormView(options) {
       mountedView = new FormKitView({...options, [diagnostics]: true});
       drain = fieldPlacements(mountedView);

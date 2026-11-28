@@ -1,5 +1,5 @@
 import { Application } from 'marionette';
-import { defaultConfig, normalizeConfig, formKitScope, providerBoundary } from './config-scope.mjs';
+import { defaultConfig, loadFormKitConfig, normalizeConfig, formKitScope, providerBoundary } from './config-scope.mjs';
 
 function omit(props,keys) {return Object.fromEntries(Object.entries(props).filter(([key])=>!keys.includes(key)));}
 
@@ -26,10 +26,7 @@ export function createFormKitProviders(view) {
           const inherited = configScope?.options;
           if (inherited) {return {options: inherited,definitions: configScope.definitions};}
           const settings = {...settingsProps,...options};
-          const module = settings.configFile ? await import(settings.configFile) : {};
-          signal.throwIfAborted();
-          let loaded = 'default' in module ? module.default : module;
-          if (typeof loaded === 'function') {loaded = loaded();}
+          const loaded = await loadFormKitConfig(settings, signal);
           signal.throwIfAborted();
           return normalizeConfig(settings.defaultConfig === false ? loaded : defaultConfig(loaded));
         },

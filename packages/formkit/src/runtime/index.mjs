@@ -8,7 +8,7 @@ import { nativeFormKitFactory, formKitScope } from './provider-scope.mjs';
 import { preparedDefaults, withPreparedDefaults } from './config-scope.mjs';
 export { defaultConfig } from './config-scope.mjs';
 // FormKit store and class-cache patterns are adapted under MIT; see LICENSE.formkit.
-import { createFormKitApplication, hasStockRootConfig } from './formkit-application.mjs';
+import { hasStockRootConfig } from './application-scope.mjs';
 import { createFormKitHelpers } from './helper-components.mjs';
 import { resolveComponentLibrary } from './component-library.mjs';
 import { installValueFacade } from './value-facade.mjs';
@@ -594,7 +594,6 @@ function initializeFormKit(options) {
   try {this._renderRoot();} catch (error) {try {this.destroy();} catch { /* Preserve the construction error. */ } throw error;}
 }
 
-export const FormKitApplication = /* @__PURE__ */ createFormKitApplication(FormKitView);
 
 export function mount(options = {}) {
   const { [formKitScope]: providerScope, [preparedDefaults]: prepared, defaultConfig = true, [diagnostics]: measure = false, host, fields, values = {}, classes, config, locale, onSubmit, onSubmitInvalid, onSubmitRaw, formProps, inputs, plugins, components, rules, locales, messages, sectionsSchema, theme, icons, iconLoaderUrl, iconLoader, schema, data, slots, schemaSlots } = options;

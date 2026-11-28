@@ -153,7 +153,14 @@ for (const [format,api,components,core] of [
   resolveSubmit('done'); await pending; await until(()=>!form.getFormState().submitting);
   form.destroy(); assert.equal(host.children.length,0); assert.equal(metricsOf(form).coreNodesCreated,metricsOf(form).coreNodesDestroyed);
   const appHost = document.createElement('main');document.body.append(appHost);
-  const app = new api.FormKitApplication({region: {el: appHost},config: {config: {locale: 'en'}},form: {fields: [{name: 'owned'}],values: {owned: 'ready'}}});
+  const { Application } = await import('marionette');
+  const App = Application.extend({
+    prepareStart(_options, context) { return api.prepareFormKitScope({config: {config: {locale: 'en'}}}, context); },
+    onStart(_app, _options, scope) {
+      this.showView(new api.FormKitView(api.formOptionsForScope(scope, {fields: [{name: 'owned'}],values: {owned: 'ready'}})));
+    },
+  });
+  const app = new App({region: {el: appHost}});
   await app.start(); const view = app.getView(); assert.equal(view.getValues().owned,'ready'); app.stop(); assert.equal(view.isDestroyed(),true); assert.equal(appHost.children.length,0); app.destroy();
   results.push({format,mixedFields: true,errorsReset: true,asyncSubmission: true,balancedNodes: true,applicationDisposal: true,messageDescriptions: true,reentrantMessageOwnership: true});
 }

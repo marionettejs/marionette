@@ -11,7 +11,7 @@ const imported = await import('@mnjs/formkit');
 const required = require('@mnjs/formkit');
 const components = await import('@mnjs/formkit/components');
 const cjsComponents = require('@mnjs/formkit/components');
-const names = ['FormKitApplication', 'FormKitView', 'bindings', 'defaultConfig', 'mount'];
+const names = ['FormKitView', 'bindings', 'defaultConfig', 'formOptionsForScope', 'mount', 'prepareFormKitScope'];
 assert.deepEqual(Object.keys(imported).sort(), names);
 assert.deepEqual(Object.keys(required).sort(), names);
 assert.deepEqual(Object.keys(components).sort(), Object.keys(cjsComponents).sort());

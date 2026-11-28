@@ -43,3 +43,16 @@ export function normalizeConfig(config) {
   const options = {...raw,config: raw.config?.rootConfig ? raw.config : {rootConfig: createConfig(raw.config ?? {})}};
   return {options,definitions: raw.inputs ?? {}};
 }
+
+// Loading and evaluating a config is not tied to an Application or a Provider.
+export async function loadFormKitConfig({ config, configFile } = {}, signal) {
+  signal?.throwIfAborted();
+  if (config === undefined && configFile) {
+    const module = await import(configFile);
+    config = 'default' in module ? module.default : module;
+  }
+  signal?.throwIfAborted();
+  const loaded = typeof config === 'function' ? config() : config;
+  signal?.throwIfAborted();
+  return loaded ?? {};
+}

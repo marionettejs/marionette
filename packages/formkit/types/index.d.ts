@@ -1,6 +1,5 @@
 import type {
-  ApplicationConstructor, ApplicationInstance, ApplicationOptions,
-  ViewConfiguration, ViewConstructor, ViewInstance, LifecycleContext
+  ViewConfiguration, ViewConstructor, ViewInstance
 } from 'marionette';
 import type {
   ErrorMessages, FormKitConfig, FormKitFrameworkContext,
@@ -272,25 +271,17 @@ export interface FormKitScope {
   defaultConfig: boolean;
 }
 export type ConfigSource = FormKitConfigOptions | (() => FormKitConfigOptions);
-export interface FormKitApplicationOptions extends ApplicationOptions {
+export interface FormKitScopeSettings {
   config?: ConfigSource;
   configFile?: string | URL;
   defaultConfig?: boolean;
-  provider?: FormKitApplicationInstance;
-  form?: FormKitViewOptions;
 }
-export interface FormKitApplicationMembers {
-  prepareStart(options: unknown, context: LifecycleContext): Promise<FormKitScope>;
-  getFormKitScope(): FormKitScope | undefined;
-  getFormOptions(form?: FormKitViewOptions): FormKitViewOptions;
-  createFormView(options: FormKitViewOptions): FormKitViewInstance;
-  getView(): FormKitViewInstance | undefined;
-}
-export type FormKitApplicationInstance =
-  Omit<ApplicationInstance<FormKitApplicationOptions, object, FormKitScope>, keyof FormKitApplicationMembers> & FormKitApplicationMembers;
-export type FormKitApplicationConstructor = ApplicationConstructor<FormKitApplicationMembers, [options?: FormKitApplicationOptions]>;
-/** Application readiness and Region ownership for configured forms. */
-export declare const FormKitApplication: FormKitApplicationConstructor;
-
-// Keep declaration helpers local; only the explicit public exports above exist.
-export {};
+/** Prepare configuration that one or more FormKit Views can share. */
+export declare function prepareFormKitScope(
+  settings?: FormKitScopeSettings,
+  context?: { signal?: AbortSignal }
+): Promise<FormKitScope>;
+/** Construct View options from an existing scope without taking ownership of it. */
+export declare function formOptionsForScope<Values extends object = FormValues>(
+  scope: FormKitScope, form?: FormKitViewOptions<Values>
+): FormKitViewOptions<Values>;

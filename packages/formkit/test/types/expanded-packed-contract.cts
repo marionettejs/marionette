@@ -1,4 +1,4 @@
-import { mount, FormKitView, FormKitApplication } from '@mnjs/formkit';
+import { mount, FormKitView, prepareFormKitScope, formOptionsForScope } from '@mnjs/formkit';
 import type { FieldSpec, ComponentFactoryContext } from '@mnjs/formkit';
 type IsAny<T> = 0 extends (1 & T) ? true : false;
 type AssertFalse<T extends false> = T;
@@ -20,7 +20,5 @@ form.nonexistentOperation();
 const view = new FormKitView<Values>({ values:{title:'a'} });
 // @ts-expect-error Generic constructor retains typed values.
 view.setValues({title:false});
-const app = new FormKitApplication();
-// @ts-expect-error Public application view is not an untyped object.
-app.getView()?.nonexistentOperation();
+void prepareFormKitScope().then(scope => new FormKitView(formOptionsForScope(scope, {fields: []})));
 void [title,invalid,badField];

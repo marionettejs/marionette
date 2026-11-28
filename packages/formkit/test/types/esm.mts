@@ -1,4 +1,4 @@
-import { FormKitView, FormKitApplication, mount, bindings, defaultConfig } from '@mnjs/formkit';
+import { FormKitView, prepareFormKitScope, formOptionsForScope, mount, bindings, defaultConfig } from '@mnjs/formkit';
 import type { ComponentLibrary, FieldSpec, FormKitViewInstance, MountOptions, FormState } from '@mnjs/formkit';
 import { FormKitMessages, createFormKitHelpers } from '@mnjs/formkit/components';
 interface Signup { email: string; subscribed: boolean }
@@ -31,9 +31,7 @@ void directEmail;
 const Extended = FormKitView.extend({ label: 'Editor', onFormState(next: FormState) { this.el.setAttribute('data-valid', String(next.valid)); } });
 const extended = new Extended({ fields });
 extended.setValues({ email: 'next' });
-const application = new FormKitApplication({ form: { fields }, config: configured });
-application.getFormOptions({ fields });
-const scope = application.getFormKitScope();
-const current: FormKitViewInstance | undefined = application.getView();
+const scope = await prepareFormKitScope({config: configured});
+const current: FormKitViewInstance = new FormKitView(formOptionsForScope(scope, {fields}));
 void [email, state, helpers, view, current, scope];
 mounted.destroy();

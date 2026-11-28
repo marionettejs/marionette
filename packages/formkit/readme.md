@@ -319,14 +319,21 @@ implement Vue/React injection, refs, emits or framework slots.
 ## Load configuration with an Application
 
 ```js
-import { FormKitApplication } from '@mnjs/formkit';
+import { Application } from 'marionette';
+import { FormKitView, formOptionsForScope, prepareFormKitScope } from '@mnjs/formkit';
 import config from './formkit.config.mjs';
 
-const editor = new FormKitApplication({
-  region: { el: document.querySelector('main') },
-  config,
-  form: { fields: [{ name: 'email', type: 'email' }] },
+const Editor = Application.extend({
+  prepareStart(_options, context) {
+    return prepareFormKitScope({ config }, context);
+  },
+  onStart(_application, _options, scope) {
+    this.showView(new FormKitView(formOptionsForScope(scope, {
+      fields: [{ name: 'email', type: 'email' }],
+    })));
+  },
 });
+const editor = new Editor({ region: { el: document.querySelector('main') } });
 if (await editor.start()) console.log(editor.getView().getValues());
 editor.destroy();
 ```
@@ -338,14 +345,16 @@ may ship `new URL('./formkit.config.mjs', import.meta.url)` as a raw asset rathe
 than bundle its imports.
 
 Application preparation resolves configuration before creating the form View.
-Cancellation prevents obsolete preparation from mounting later. A `provider`
-borrows a ready config scope; `addChildApp` separately establishes ownership.
+Cancellation prevents obsolete preparation from mounting later. Pass an
+existing scope to `formOptionsForScope` to share configuration without starting
+or owning another Application. The helpers do not define or replace hooks.
 A borrowed Region remains borrowed. An unmatched selector with
 `allowMissingEl: true` follows ordinary Application/Region ownership: configuration
 is ready and the unrendered prepared form stays owned by the Application. A later
 explicit `showView(getView())` retries that selector in the same Document; stopping
 releases the prepared form. To acquire a different Document/ShadowRoot, stop and
-start with the new Region target so a new form discovers that root. Missing
+start with the new Region target and, for a ShadowRoot or a different Document,
+pass its root to the View with `domRoot: host.getRootNode()`. Missing
 selectors otherwise retain Region errors (`MN0005`, or `MN0004` for an omitted
 `el`). An `onStart` error occurs after activation; the caller handles the error
 and explicitly stops the Application rather than assuming rollback.
