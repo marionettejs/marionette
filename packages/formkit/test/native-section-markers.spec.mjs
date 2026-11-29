@@ -111,3 +111,51 @@ it('lets a section ref own cleanup of the sibling it inserts', () => {
     host.remove();
   }
 });
+
+it('keeps one outer insertion point for a keyed schema loop and retains the focused row', () => {
+  const host = document.createElement('main');
+  document.body.append(host);
+  const region = new Region({ el: host });
+  const form = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
+  const kit = attachFormKit(form, { values: { first: 'First' } });
+  const schema = {
+    $el: 'section', children: [
+      { $el: 'b', children: 'Before' },
+      { $el: 'div', for: ['name', '$names'], attrs: { key: '$name' },
+        children: { $formkit: 'text', name: '$name' } },
+      { $el: 'i', children: 'After' },
+    ],
+  };
+  try {
+    region.show(form);
+    const fragment = form.showChildView('slot', kit.schema(schema, { data: { names: [] } }));
+    const loop = fragment.el.querySelector('section');
+    const [before, after] = loop.children;
+    const markers = () => [...loop.childNodes].filter(child => child.nodeType === Node.COMMENT_NODE);
+    expect(markers()).toHaveLength(1);
+
+    fragment.updateData({ names: ['first', 'second'] });
+    expect(markers()).toHaveLength(5); // One loop insertion point and two markers per row.
+    const input = loop.querySelector('[name="first"]'), node = kit.node.at('first');
+    input.focus();
+    input.setSelectionRange(1, 4);
+    fragment.updateData({ names: ['second', 'first'] });
+    expect([...loop.querySelectorAll('input')].map(el => el.name)).toEqual(['second', 'first']);
+    expect(loop.querySelector('[name="first"]')).toBe(input);
+    expect(kit.node.at('first')).toBe(node);
+    expect(document.activeElement).toBe(input);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4]);
+    expect(loop.firstElementChild).toBe(before);
+    expect(loop.lastElementChild).toBe(after);
+
+    fragment.updateData({ names: [] });
+    expect([...loop.children]).toEqual([before, after]);
+    expect(markers()).toHaveLength(1);
+    expect(kit.node.children).toHaveLength(0);
+    form.getRegion('slot').empty();
+    expect(countComments(host)).toBe(0);
+  } finally {
+    region.destroy();
+    host.remove();
+  }
+});

@@ -141,7 +141,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     }
     if (entry.for) {
       const [name,keyOrSource,third] = entry.for,source = entry.for.length === 3 ? third : keyOrSource,keyName = entry.for.length === 3 ? keyOrSource : null;
-      const bounds = range(parent,before,owner),rows = new Map();
+      const end = insertionPoint(parent,before,owner),rows = new Map();
       owner.add(()=>{for (const row of rows.values()) {row.owner.destroy();}rows.clear();});
       const keySchema = entry.attrs?.key ?? entry.props?.key;
       const keyValue = typeof keySchema === 'string' && keySchema.startsWith('$') ?
@@ -170,7 +170,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         for (const {identity,inner} of next) {
           let row = rows.get(identity);
           if (row) {Object.assign(row.locals,inner);} else {
-            const rowOwner = scope(),rowBounds = range(parent,bounds.end,rowOwner);row = {...rowBounds,owner: rowOwner,locals: inner};rows.set(identity,row);
+            const rowOwner = scope(),rowBounds = range(parent,end,rowOwner);row = {...rowBounds,owner: rowOwner,locals: inner};rows.set(identity,row);
             try {draw(projectSchema(entry,['for']),parent,row.end,row.locals,rowOwner,childProps);} catch (error) {rowOwner.destroy();rows.delete(identity);throw error;}
             metric('structuralChanges');
           }
@@ -181,7 +181,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         const active = parent.getRootNode().activeElement ?? parent.ownerDocument.activeElement;
         const pivot = ordered.findIndex(row=>{for (let n = row.start.nextSibling;n && n !== row.end;n = n.nextSibling) {if (n === active || n.contains?.(active)) {return true;}} return false;});
         const place = (first,last,cursor)=>{for (let i = last;i >= first;i--) {move(ordered[i],cursor);cursor = ordered[i].start;}};
-        if (pivot < 0) {place(0,ordered.length - 1,bounds.end);} else {place(pivot + 1,ordered.length - 1,bounds.end);place(0,pivot - 1,ordered[pivot].start);}
+        if (pivot < 0) {place(0,ordered.length - 1,end);} else {place(pivot + 1,ordered.length - 1,end);place(0,pivot - 1,ordered[pivot].start);}
       },true);return;
     }
     if (Object.hasOwn(entry,'if')) {
