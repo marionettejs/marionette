@@ -86,8 +86,8 @@ async function setupArm() {
 
 function inspectHtmlDomApi(View, Region, HtmlDomApi, html, render) {
   const methods = ['setContents', 'detachContents', 'notifyAttach', 'notifyDetach'];
-  const target = document.createElement('div');
-  const region = new Region({ el: target });
+  const probeHost = document.createElement('div');
+  const region = new Region({ el: probeHost });
   const view = new View({ template: () => html`<span data-html-api-witness>ready</span>` });
   const usesHtml = owner => methods.every(method =>
     typeof HtmlDomApi[method] === 'function' && owner.Dom[method] === HtmlDomApi[method]);
@@ -96,11 +96,11 @@ function inspectHtmlDomApi(View, Region, HtmlDomApi, html, render) {
   if (render) {
     try {
       region.show(view);
-      result.rendered = target.querySelector('[data-html-api-witness]')?.textContent === 'ready';
+      result.rendered = probeHost.querySelector('[data-html-api-witness]')?.textContent === 'ready';
     } finally {
       region.destroy();
     }
-    result.destroyed = view.isDestroyed() && target.childNodes.length === 0;
+    result.destroyed = view.isDestroyed() && probeHost.childNodes.length === 0;
     requireOutcome(result.rendered && result.destroyed, 'HtmlDomApi tagged-template lifecycle preflight failed');
   }
   return result;
