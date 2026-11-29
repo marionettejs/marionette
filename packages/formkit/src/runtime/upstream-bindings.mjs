@@ -470,12 +470,6 @@ const initializeBindings = createInitializer({
         hasValidation = Array.isArray(payload) && payload.length > 0;
         flush();
       });
-      node.on('prop:rootClasses', () => {
-        for (const key of Object.keys(cachedClasses)) {
-          delete cachedClasses[key];
-        }
-        flush();
-      });
       node.on('created', () => {
         if (!eq(context.value, node.value)) {
           inputValue = node.value;

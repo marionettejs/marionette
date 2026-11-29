@@ -119,7 +119,14 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     if (typeof entry === 'string' || typeof entry === 'number') {expression(entry);return {fields: [],dom: entry};}
     if (entry == null || entry === false) {return {fields: [],dom: null};}
     if (typeof entry !== 'object') {throw new TypeError('Unsupported layout node');}
-    if (entry.for) {const alias = entry.for.length === 3 ? entry.for[1] : `__layoutIndex${next++}`,iterator = entry.for.length === 3 ? entry.for : [entry.for[0],alias,entry.for[1]];const parsed = parse({...entry,for: undefined},[...loopAliases,alias]);return {fields: [{for: iterator,then: parsed.fields}],dom: {$el: null,for: iterator,attrs: {key: entry.key ?? entry.attrs?.key ?? entry.props?.key ?? (entry.$formkit ? entry.name : undefined)},children: parsed.dom}};}
+    if (entry.for) {
+      const alias = entry.for.length === 3 ? entry.for[1] : `__layoutIndex${next++}`;
+      const iterator = entry.for.length === 3 ? entry.for : [entry.for[0],alias,entry.for[1]];
+      const parsed = parse({...entry,for: undefined},[...loopAliases,alias]);
+      // Display-only loops have nothing for the Core field pass to project.
+      const fields = parsed.fields.length ? [{for: iterator,then: parsed.fields}] : parsed.fields;
+      return {fields,dom: {$el: null,for: iterator,attrs: {key: entry.key ?? entry.attrs?.key ?? entry.props?.key ?? (entry.$formkit ? entry.name : undefined)},children: parsed.dom}};
+    }
 
     if (entry.$cmp === 'FormKit' && hasAuthoredSlots(entry)) {return {fields: [],dom: entry};}
 
@@ -172,11 +179,15 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       for (const {key} of schemaValueKeys(entry.attrs ?? {})) {if (key === 'innerHTML') {throw new TypeError('Layout raw HTML unsupported');}}
       expression(entry.attrs);expression(entry.props);expression(entry.bind);expression(entry.if);
       if ('$cmp' in entry && hasAuthoredSlots(entry)) {checkLazyLayout(entry);return {fields: [],dom: entry};}
-      const children = parse(entry.children ?? [],loopAliases);return {fields: Object.hasOwn(entry,'if') ? [{if: entry.if,then: children.fields}] : children.fields,dom: {...entry,children: children.dom}};
+      const children = parse(entry.children ?? [],loopAliases);
+      const fields = children.fields.length && Object.hasOwn(entry,'if') ? [{if: entry.if,then: children.fields}] : children.fields;
+      return {fields,dom: {...entry,children: children.dom}};
     }
     if ('if' in entry && 'then' in entry) {
       for (const key of Object.keys(entry)) {if (!['if','then','else','for'].includes(key)) {throw new TypeError(`Unsupported layout condition key: ${key}`);}}
-      const yes = parse(entry.then,loopAliases),no = parse(entry.else ?? [],loopAliases);return {fields: [{if: entry.if,then: yes.fields,else: no.fields}],dom: {if: entry.if,then: yes.dom,else: no.dom}};
+      const yes = parse(entry.then,loopAliases),no = parse(entry.else ?? [],loopAliases);
+      const fields = yes.fields.length || no.fields.length ? [{if: entry.if,then: yes.fields,else: no.fields}] : [];
+      return {fields,dom: {if: entry.if,then: yes.dom,else: no.dom}};
     }
     throw new TypeError('Only layout elements, supported FormKit nodes and conditions allowed');
   }

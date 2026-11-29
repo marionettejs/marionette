@@ -4,7 +4,7 @@ import { compile } from '@formkit/core';
 import { eq } from '@formkit/utils';
 import { createObserver } from '@formkit/observer';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
-import { isSchemaPojo, isClassReset, schemaValueKeys } from './schema-value.mjs';
+import { isSchemaPojo, isClassReset, schemaIteration, schemaValueKeys } from './schema-value.mjs';
 // Shared only by field projection and layout; never a user-requested key.
 export const schemaFieldKey = Symbol('schema field fallback key');
 // Native container children are projected only after their Core context exists.
@@ -81,8 +81,7 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
     if (input.for) {
       if (!Array.isArray(input.for) || ![2, 3].includes(input.for.length)) {throw new TypeError('Schema for requires [value, source] or [value, key, source]');}
       const [name] = input.for, keyName = input.for.length === 3 ? input.for[1] : null;
-      let items = value(input.for.at(-1), locals);
-      if (Number.isFinite(items)) { if (!Number.isInteger(items) || items < 0) {throw new TypeError('Numeric schema loop requires a non-negative integer');} items = Array.from({ length: items }, (_, index) => index); }
+      const items = schemaIteration(value(input.for.at(-1), locals));
       if (!items || typeof items !== 'object') {return [];}
       return Object.keys(items).flatMap(key => project({ ...input, for: undefined }, { ...locals, [name]: items[key], ...(keyName !== null ? { [keyName]: Array.isArray(items) ? Number(key) : key } : {}) }, [...loopKeys,key], origin));
     }

@@ -1,6 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
+import { getReactiveStore } from '../src/runtime/upstream-bindings.mjs';
 
 function setup(settings) {
   const host = document.body.appendChild(document.createElement('main'));
@@ -189,5 +190,44 @@ it('preserves the checkbox values and attributes that a plugin owns', async() =>
     input.click();
     await form.whenPendingEditsSettled();
     expect(form.getValues()).toEqual({ choice: 'yes' });
+  } finally { destroy(); }
+});
+
+it('invalidates root classes once without replacing a focused input or its validation', async() => {
+  const rootClasses = suffix => section => ({ [section + '-' + suffix]: true });
+  const { owner, form, destroy } = setup({ config: { rootClasses: rootClasses('before') } });
+  try {
+    const child = owner.showChildView('field', form.field({
+      name: 'answer', label: 'Answer', help: 'Help for answer',
+      validation: 'required', validationVisibility: 'live',
+    }));
+    const input = child.el.querySelector('input');
+    const node = form.node.at('answer');
+    await vi.waitFor(() => expect(child.el.textContent).toContain('Answer is required'));
+    input.focus();
+    expect(input.classList.contains('input-before')).toBe(true);
+
+    const describedBy = input.getAttribute('aria-describedby');
+    const validationMessage = describedBy.split(' ').map(id => document.getElementById(id))
+      .find(element => element?.textContent === 'Answer is required.');
+    expect(validationMessage).toBeDefined();
+
+    // This Core prop event invalidates the class cache without also flushing validation state.
+    const store = getReactiveStore(node.context), before = store.version;
+    node.props.rootClasses = rootClasses('plugin');
+    expect(store.version - before).toBe(1);
+
+    node.config.rootClasses = rootClasses('after');
+    node.config.classes = { input: { configured: true } };
+    await vi.waitFor(() => {
+      expect(input.classList.contains('input-after')).toBe(true);
+      expect(input.classList.contains('configured')).toBe(true);
+    });
+    expect(input.classList.contains('input-before')).toBe(false);
+    expect(child.el.querySelector('input')).toBe(input);
+    expect(document.activeElement).toBe(input);
+    expect(input.getAttribute('aria-describedby')).toBe(describedBy);
+    expect(document.getElementById(validationMessage.id)).toBe(validationMessage);
+    expect(form.getFormState().valid).toBe(false);
   } finally { destroy(); }
 });

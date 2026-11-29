@@ -5,7 +5,7 @@ import { containsOutletTarget, insertNode, removeNode, displayContents, applySty
 import { formKitScope, formKitDomRoot, formKitParent } from '../runtime/provider-scope.mjs';
 import { compile, isConditional } from '@formkit/core';
 import { createSchemaDependencies } from './schema-registry.mjs';
-import { isSchemaPojo,isClassReset,schemaValueKeys } from './schema-value.mjs';
+import { isSchemaPojo,isClassReset,schemaIteration,schemaValueKeys } from './schema-value.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 
 // Schema producers (including Pro) can expose non-enumerable getters.
@@ -141,8 +141,8 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         let node = row.start;while (node) {const next = node.nextSibling;insertNode(Dom,parent,node,cursor);if (node === row.end) {break;}node = next;}
         metric('structuralChanges');
       };
-      binding(source,locals,owner,values=>{
-        if (Number.isFinite(values)) {values = Array.from({length: values},(_,i)=>i);}
+      binding(source,locals,owner,sourceValue=>{
+        const values = schemaIteration(sourceValue);
         const entries = values && typeof values === 'object' ? Object.entries(values) : [],next = [];const keys = new Set();
         keyDependencies.run(() => {
           for (const [key,value] of entries) {

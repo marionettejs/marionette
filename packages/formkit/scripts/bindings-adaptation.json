@@ -13,8 +13,8 @@
   },
   "target": {
     "path": "src/runtime/upstream-bindings.mjs",
-    "sha256": "f6baab5490802a0c11ce518ab4d9c8c732362128c5a2401bfe0eda792d5a00d4",
-    "lineCount": 643
+    "sha256": "75827d5a1573b1c6ca4d7cd7d4e15822120b3bf714885f1858c84a80b8832268",
+    "lineCount": 637
   },
   "adaptation": "Exact line edits over the locked published2.9.0 reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and2.9parity changes. Original2.5source attribution remains historical; not an unmodified2.9copy.",
   "hunks": [
@@ -661,11 +661,14 @@
     {
       "at": 446,
       "remove": [
-        "      node.on(\"prop:rootClasses\", () => {\n"
+        "      node.on(\"prop:rootClasses\", () => {\n",
+        "        for (const key of Object.keys(cachedClasses)) {\n",
+        "          delete cachedClasses[key];\n",
+        "        }\n",
+        "        flush();\n",
+        "      });\n"
       ],
-      "insert": [
-        "      node.on('prop:rootClasses', () => {\n"
-      ]
+      "insert": []
     },
     {
       "at": 452,

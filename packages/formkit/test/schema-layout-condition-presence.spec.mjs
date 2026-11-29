@@ -78,3 +78,38 @@ it.each([
   expect(submitted.mock.calls[0][0]).toEqual({ requiredField: 'Synthetic complete' });
   expect(invalid).toHaveBeenCalledTimes(1);
 });
+
+it('renders display-only repetition while still projecting a conditional Core field', async() => {
+  const host = document.body.appendChild(document.createElement('main'));
+  const api = mount({
+    host,
+    data: { notices: ['First', 'Second'], showHelp: true },
+    formProps: { actions: false },
+    schema: [
+      { $el: 'p', for: ['notice', '$notices'], children: '$notice' },
+      { if: '$showHelp', then: { $el: 'aside', children: 'Show help' }, else: { $formkit: 'text', name: 'details' } },
+    ],
+  });
+  owners.push(api);
+  expect([...host.querySelectorAll('p')].map(element => element.textContent)).toEqual(['First', 'Second']);
+  expect(host.querySelector('aside').textContent).toBe('Show help');
+  expect(api.node.at('details')).toBeUndefined();
+
+  api.updateData({ notices: ['Third'], showHelp: false });
+  expect([...host.querySelectorAll('p')].map(element => element.textContent)).toEqual(['Third']);
+  expect(host.querySelector('aside')).toBeNull();
+  const details = api.node.at('details');
+  expect(details).toBeDefined();
+  await details.input('Follow up', false);
+  expect(api.getValues()).toEqual({ details: 'Follow up' });
+});
+
+it('still rejects a negative numeric loop count for display-only markup', () => {
+  const host = document.body.appendChild(document.createElement('main'));
+  expect(() => mount({
+    host,
+    schema: { $el: 'p', for: ['sequence', -1], children: '$sequence' },
+    formProps: { actions: false },
+  })).toThrow('Numeric schema loop requires a non-negative integer');
+  expect(host.childNodes).toHaveLength(0);
+});

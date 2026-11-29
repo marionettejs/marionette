@@ -7,7 +7,7 @@
 +import {createMessage,createClasses,generateClassList} from '@formkit/core';
 +import {cloneAny,camel,undefine,shallowClone,eq,has,empty} from '@formkit/utils';
 +import {createObserver} from '@formkit/observer';
-+import {enumerableKeys} from './scope-properties.mjs';
++import {enumerableKeys} from '../utils/scope-properties.mjs';
 +const __getOwnPropNames = Object.getOwnPropertyNames;
 +const createInitializer = (factory, result) => function initialize() {
 +  if (factory) {
@@ -407,7 +407,7 @@
              visibleMessages[key] = message3;
            }
          }
-@@ -426,48 +452,48 @@
+@@ -426,48 +452,42 @@
          if (context.help) {
            describers.push(`help-${node.props.id}`);
          }
@@ -434,12 +434,11 @@
          flush();
        });
 -      node.on("prop:rootClasses", () => {
-+      node.on('prop:rootClasses', () => {
-         for (const key of Object.keys(cachedClasses)) {
-           delete cachedClasses[key];
-         }
-         flush();
-       });
+-        for (const key of Object.keys(cachedClasses)) {
+-          delete cachedClasses[key];
+-        }
+-        flush();
+-      });
 -      node.on("created", () => {
 +      node.on('created', () => {
          if (!eq(context.value, node.value)) {
@@ -466,7 +465,7 @@
          context.state.settled = isSettled;
          flush();
        });
-@@ -476,14 +502,14 @@
+@@ -476,14 +496,14 @@
          const propNames = Array.isArray(observe) ? observe : Object.keys(observe);
          propNames.forEach((prop) => {
            prop = camel(prop);
@@ -483,7 +482,7 @@
              context[key] = payload;
              flush();
            });
-@@ -491,17 +517,17 @@
+@@ -491,17 +511,17 @@
        }
        const rootProps = () => {
          const props = [
@@ -512,7 +511,7 @@
          ];
          const iconPattern = /^[a-zA-Z-]+(?:-icon|Icon)$/;
          const matchingProps = Object.keys(node.props).filter((prop) => {
-@@ -511,20 +537,20 @@
+@@ -511,20 +531,20 @@
        };
        observeProps(rootProps());
        function definedAs(definition3) {
@@ -539,7 +538,7 @@
            markAggregateCommitted(payload);
          } else {
            context.value = payload;
-@@ -533,76 +559,85 @@
+@@ -533,76 +553,85 @@
          pendingDOMInputValue = void 0;
          markEmptyDirty(payload);
          queueMicrotask(() => {
