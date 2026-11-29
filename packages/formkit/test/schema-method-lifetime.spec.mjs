@@ -53,3 +53,38 @@ it('keeps each schema method bound to its receiver while keyed rows refresh and 
     expect(seen.at(-1)).toBe(replaced);
   } finally { root.destroy(); host.remove(); }
 });
+
+it('keeps plain paths local to nested keyed rows and still evaluates compound expressions', () => {
+  const north = { id: 'north', title: 'North', rows: [{ id: 'shared', label: 'East' }, { id: 'other', label: 'West' }] };
+  const south = { id: 'south', title: 'South', rows: [{ id: 'shared', label: 'Coast' }] };
+  const schema = {
+    $el: 'section', for: ['panel', '$panels'], attrs: { key: '$panel.id', 'data-panel': '$panel.id' }, children: {
+      $el: 'output', for: ['row', 'position', '$panel.rows'], attrs: { key: '$row.id', 'data-row': '$row.id' },
+      children: ['$panel.title', '/', '$row.label', '/', '$: $position + 1', '/', '$row.label + $row.label'],
+    },
+  };
+  const data = panels => ({ panels, panel: { title: 'outside' }, row: { label: 'outside' } });
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const view = new View({ tagName: 'form', template: () => '<div class="layout"></div>', regions: { layout: '.layout' } });
+  const form = attachFormKit(view);
+  try {
+    region.show(view);
+    const layout = view.showChildView('layout', form.schema(schema, { data: data([north, south]) }));
+    const northRow = layout.el.querySelector('[data-panel="north"] [data-row="shared"]');
+    const southRow = layout.el.querySelector('[data-panel="south"] [data-row="shared"]');
+    const output = () => [...layout.el.querySelectorAll('output')].map(el => el.textContent);
+    expect(output()).toEqual(['North/East/1/EastEast', 'North/West/2/WestWest', 'South/Coast/1/CoastCoast']);
+
+    layout.updateData(data([
+      { ...south, rows: [{ ...south.rows[0], label: 'Bay' }] },
+      { ...north, title: 'Updated', rows: [north.rows[1], north.rows[0]] },
+    ]));
+    expect(output()).toEqual(['South/Bay/1/BayBay', 'Updated/West/1/WestWest', 'Updated/East/2/EastEast']);
+    expect(layout.el.querySelector('[data-panel="north"] [data-row="shared"]')).toBe(northRow);
+    expect(layout.el.querySelector('[data-panel="south"] [data-row="shared"]')).toBe(southRow);
+  } finally {
+    region.destroy();
+    host.remove();
+  }
+});

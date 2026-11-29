@@ -80,7 +80,10 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     // not just bag identity. No cloning of aggregate form values occurs here.
     const snapshot = currentValue=>currentValue && typeof currentValue === 'object' ? Object.entries(currentValue) : currentValue;
     const equal = (a,b)=>Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && Object.is(v,b[i][1])) : Object.is(a,b);
-    const fn = compile(value).provide(required=>{tokens = required;return Object.fromEntries(required.map(token=>[token,()=>read(token,locals)]));});
+    // A plain name/path uses the same scoped lookup as the compiler's single token.
+    const plainPath = /^\$(?!(?:get|slots|attrs|reset|node)(?:\.|$))[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*$/.test(value) ? value.slice(1) : undefined;
+    if (plainPath) {tokens = [plainPath];}
+    const fn = plainPath ? ()=>read(plainPath,locals) : compile(value).provide(required=>{tokens = required;return Object.fromEntries(required.map(token=>[token,()=>read(token,locals)]));});
     const effect = (force = false)=>{
       if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshot(read(token,locals));});
       if (dead) {return;}
