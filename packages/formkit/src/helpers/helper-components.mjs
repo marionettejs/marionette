@@ -1,12 +1,12 @@
 // Portable DOM factories for the official FormKit 2.5 helper behaviors.
 // Schema shapes follow @formkit/vue and @formkit/react (MIT: LICENSE.formkit).
 import { View } from 'marionette';
-import { insertNode, removeNode } from './dom-operations.mjs';
+import { insertNode, removeNode } from '../utils/dom-operations.mjs';
 import { createSection, localize } from '@formkit/inputs';
 import { createIconHandler } from '@formkit/themes';
 import { token, undefine } from '@formkit/utils';
-import { renderSections, destroyWithRemovalRoot } from './section-renderer.mjs';
-import { subscribeReactiveStore } from './upstream-bindings.mjs';
+import { renderSections, destroyWithRemovalRoot } from '../schema/section-renderer.mjs';
+import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 
 const messages = createSection('messages', () => ({ $el: 'ul', if: '$fns.length($messages)' }));
 const message = createSection('message', () => ({

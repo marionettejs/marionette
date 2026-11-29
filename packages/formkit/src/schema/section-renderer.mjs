@@ -1,12 +1,12 @@
 // FormKit section-schema DOM interpreter.
 // Expression/provider pattern follows FormKit React 2.5 (MIT: LICENSE.formkit).
 import { View } from 'marionette';
-import { containsOutletTarget, insertNode, removeNode, displayContents, applyStyle } from './dom-operations.mjs';
-import { formKitScope, formKitDomRoot, formKitParent } from './provider-scope.mjs';
+import { containsOutletTarget, insertNode, removeNode, displayContents, applyStyle } from '../utils/dom-operations.mjs';
+import { formKitScope, formKitDomRoot, formKitParent } from '../runtime/provider-scope.mjs';
 import { compile, isConditional } from '@formkit/core';
 import { createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaValueKeys } from './schema-value.mjs';
-import { subscribeReactiveStore } from './upstream-bindings.mjs';
+import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 
 // Schema producers (including Pro) can expose non-enumerable getters.
 // Only project the schema node when removing control keys; spreading it loses

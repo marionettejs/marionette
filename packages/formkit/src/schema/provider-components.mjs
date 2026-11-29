@@ -1,5 +1,5 @@
 import { Application } from 'marionette';
-import { defaultConfig, loadFormKitConfig, normalizeConfig, formKitScope, providerBoundary } from './config-scope.mjs';
+import { defaultConfig, loadFormKitConfig, normalizeConfig, formKitScope, providerBoundary } from '../runtime/config-scope.mjs';
 
 function omit(props,keys) {return Object.fromEntries(Object.entries(props).filter(([key])=>!keys.includes(key)));}
 

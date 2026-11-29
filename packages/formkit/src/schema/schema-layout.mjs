@@ -1,12 +1,12 @@
-import { diagnostics } from './diagnostics.mjs';
-import { containsOutletTarget, insertNode, removeNode, displayContents } from './dom-operations.mjs';
-import {enumerableKeys, defineScopeProperties} from './scope-properties.mjs';
-import { providerBoundary, nativeFormKitFactory } from './provider-scope.mjs';
+import { diagnostics } from '../runtime/diagnostics.mjs';
+import { containsOutletTarget, insertNode, removeNode, displayContents } from '../utils/dom-operations.mjs';
+import {enumerableKeys, defineScopeProperties} from '../utils/scope-properties.mjs';
+import { providerBoundary, nativeFormKitFactory } from '../runtime/provider-scope.mjs';
 // Bounded DOM-layout composition over the existing sole FormKit node owner.
 import { compile } from '@formkit/core';
 import { createObserver } from '@formkit/observer';
 import { createSchemaController, schemaFieldKey, schemaChildScope, projectedFormKit, schemaIdentity } from './schema.mjs';
-import { subscribeReactiveStore } from './upstream-bindings.mjs';
+import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 import { renderSections, destroyWithRemovalRoot } from './section-renderer.mjs';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaValueKeys } from './schema-value.mjs';

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { mount } from '@mnjs/formkit';
-import { renderSections } from '../src/runtime/section-renderer.mjs';
+import { renderSections } from '../src/schema/section-renderer.mjs';
 
 it('clears an imperative schema slot first shown after a branch update', () => {
   const host = document.createElement('main');

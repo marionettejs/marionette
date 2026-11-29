@@ -4,10 +4,10 @@ import { fileURLToPath } from 'node:url';
 import { rollup } from 'rollup';
 import config from '../rollup.config.mjs';
 const root = new URL('../', import.meta.url);
-const runtime = fileURLToPath(new URL('src/runtime/', root));
+const source = fileURLToPath(new URL('src/', root));
 const bundle = await rollup(config);
 let required;
-try { required = bundle.watchFiles.filter(file => file.startsWith(runtime)); } finally { await bundle.close(); }
+try { required = bundle.watchFiles.filter(file => file.startsWith(source)); } finally { await bundle.close(); }
 const summary = JSON.parse(await readFile(new URL('coverage/coverage-summary.json', root), 'utf8'));
 assert(required.length > 0, 'Runtime coverage inventory must not be empty');
 for (const file of required) { assert(Object.hasOwn(summary, file), `Missing runtime coverage: ${file}`); }

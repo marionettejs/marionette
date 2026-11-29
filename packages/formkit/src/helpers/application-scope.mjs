@@ -1,5 +1,5 @@
-import { formKitScope } from './provider-scope.mjs';
-import { loadFormKitConfig, preparedDefaults } from './config-scope.mjs';
+import { formKitScope } from '../runtime/provider-scope.mjs';
+import { loadFormKitConfig, preparedDefaults } from '../runtime/config-scope.mjs';
 import { createConfig } from '@formkit/core';
 import { kebab } from '@formkit/utils';
 

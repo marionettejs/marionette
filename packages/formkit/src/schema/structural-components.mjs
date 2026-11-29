@@ -1,5 +1,5 @@
 import { destroyWithRemovalRoot } from './section-renderer.mjs';
-import { providerBoundary, formKitDomRoot } from './provider-scope.mjs';
+import { providerBoundary, formKitDomRoot } from '../runtime/provider-scope.mjs';
 
 export function createFormKitStructuralComponents(view,createSchemaOwner) {
   const FormKitSchema = args=>{

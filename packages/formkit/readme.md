@@ -438,7 +438,7 @@ release their dependencies. The report and tarball path are written to
 `test/tmp/package-result.json`.
 
 `lint` checks package files and the complete active runtime import graph with the
-repository's rules. The complete production graph is owned by `src/runtime`; lint rejects any
+repository's rules. The complete production graph is owned by `src/`; lint rejects any
 production import escaping the package source directory. `coverage` uses the
 same package-owned build graph. These focused tests
 are not comprehensive behavior or browser certification. See [design notes](https://github.com/marionettejs/marionette/tree/master/packages/formkit)
@@ -446,7 +446,16 @@ for source ownership and the remaining integration work.
 
 ## Scope
 
-Runtime code lives in `src/runtime` and the public entries import it locally.
+The package entries are `src/index.mjs` and `src/components.mjs`. The rest of
+`src/` is organized by responsibility:
+
+- `forms/`: form Views, composing fields and Regions, and submitting a Core tree.
+- `schema/`: projecting and interpreting FormKit schemas, sections, slots and component libraries.
+- `state/`: form values, edit completion, commits and projections.
+- `helpers/`: application startup helpers and the reusable messages, summary and icon components.
+- `runtime/`: upstream FormKit bindings, configuration and provider scope.
+- `utils/`: low-level DOM and property operations shared between modules.
+
 Installed bundles contain that runtime and do not import repository paths.
 Standard FormKit inputs and portable factories are included; no licensed Pro
 source or key is shipped.

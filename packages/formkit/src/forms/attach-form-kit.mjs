@@ -1,5 +1,5 @@
 import { MnObject, View } from 'marionette';
-import { createNativeSubmit } from './native-submit.mjs';
+import { createNativeSubmit } from './submit.mjs';
 
 export function createNativeFormAdapter({prepareEngine, connectValues, createFieldNode, createField, createSchemaOwner}) {
   const attached = new WeakSet(), fieldClasses = new WeakMap(), fragmentClasses = new WeakMap();

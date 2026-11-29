@@ -4,7 +4,7 @@
 import {createMessage,createClasses,generateClassList} from '@formkit/core';
 import {cloneAny,camel,undefine,shallowClone,eq,has,empty} from '@formkit/utils';
 import {createObserver} from '@formkit/observer';
-import {enumerableKeys} from './scope-properties.mjs';
+import {enumerableKeys} from '../utils/scope-properties.mjs';
 const __getOwnPropNames = Object.getOwnPropertyNames;
 const createInitializer = (factory, result) => function initialize() {
   if (factory) {

@@ -1,6 +1,6 @@
-import { diagnostics } from './diagnostics.mjs';
-import { containsOutletTarget, insertNode, removeNode, displayContents } from './dom-operations.mjs';
-import {enumerableKeys, defineScopeProperties} from './scope-properties.mjs';
+import { diagnostics } from '../runtime/diagnostics.mjs';
+import { containsOutletTarget, insertNode, removeNode, displayContents } from '../utils/dom-operations.mjs';
+import {enumerableKeys, defineScopeProperties} from '../utils/scope-properties.mjs';
 // Root form presentation slots; declared fields keep their sole Core owner.
 import {renderSections,destroyWithRemovalRoot} from './section-renderer.mjs';
 export function createRootSlots(view,provided = {}) {

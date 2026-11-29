@@ -1,4 +1,4 @@
-import { diagnostics } from './diagnostics.mjs';
+import { diagnostics } from '../runtime/diagnostics.mjs';
 // Marionette adapter conveniences, not additions to FormKit's upstream API.
 import { cloneAny, eq, isPojo } from '@formkit/utils';
 const merge = (base,patch)=>Object.fromEntries(Object.entries({...base,...patch}).map(([key,value])=>[key,isPojo(base?.[key]) && isPojo(patch[key]) ? merge(base[key],patch[key]) : value]));

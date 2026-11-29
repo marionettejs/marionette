@@ -1,6 +1,6 @@
 // $get returns FormKit's public context, not the Core node (Vue Schema contract).
 import { getNode, watchRegistry, stopWatch } from '@formkit/core';
-import { subscribeReactiveStore } from './upstream-bindings.mjs';
+import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 
 let evaluation;
 // Each compiler/binding owns its reads independently of partial renderer updates.
