@@ -12,3 +12,13 @@ void scope.then(value => new formkit.FormKitView(formkit.formOptionsForScope(val
 const helpers = components.createFormKitHelpers();
 void [value, invalid, helpers];
 mounted.destroy();
+
+import marionette = require('marionette');
+const owner = new marionette.View({ tagName: 'form' });
+const attached = formkit.attachFormKit<{ title: string }>(owner);
+const title: string = attached.getValues().title;
+attached.setValues({ title: 'Updated' });
+// @ts-expect-error The CJS declarations also reject the wrong field value.
+attached.setValues({ title: false });
+void title;
+owner.destroy();

@@ -35,3 +35,19 @@ const scope = await prepareFormKitScope({config: configured});
 const current: FormKitViewInstance = new FormKitView(formOptionsForScope(scope, {fields}));
 void [email, state, helpers, view, current, scope];
 mounted.destroy();
+
+// An ordinary View gets typed field, scope and submit operations without subclassing FormKitView.
+const { View } = await import('marionette');
+const { attachFormKit } = await import('@mnjs/formkit');
+const nativeOwner = new View({ tagName: 'form' });
+const native = attachFormKit<Signup>(nativeOwner, {
+  onSubmit(values) { const email: string = values.email; void email; },
+});
+const child = native.group('profile').field({ name: 'email' });
+child.updateField({ name: 'email', label: 'Email address' });
+native.setValues({ subscribed: true });
+// @ts-expect-error Native value updates retain the app's data shape.
+native.setValues({ subscribed: 'yes' });
+const submittedNative: Promise<void> = native.submit(new Event('submit'));
+void submittedNative;
+nativeOwner.destroy();
