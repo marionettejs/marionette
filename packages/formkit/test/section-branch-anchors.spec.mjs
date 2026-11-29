@@ -488,12 +488,16 @@ it('retires siblings from a help ref added without replacing the field', async()
   document.body.append(host);
   const field = { name: 'answer', label: 'Answer', help: 'Default help', value: 'draft text' };
   const refCalls = [];
+  let output;
   const custom = { ...field, sectionsSchema: { help: { attrs: { ref(element) {
     refCalls.push(!!element);
     if (element) {
-      const output = document.createElement('output');
+      output = document.createElement('output');
       output.textContent = 'Ref-owned status';
       element.after(output);
+    } else {
+      output?.remove();
+      output = undefined;
     }
   } } } } };
   const named = { ...custom, children: { help: { $el: 'strong', children: 'Named help' } } };

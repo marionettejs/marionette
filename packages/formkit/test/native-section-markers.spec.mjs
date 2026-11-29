@@ -68,15 +68,20 @@ it('switches conditional and dynamic branches without touching siblings or leaki
   } finally {region.destroy();host.remove();}
 });
 
-it('retains cleanup ownership when a custom section ref inserts a sibling', () => {
+it('lets a section ref own cleanup of the sibling it inserts', () => {
   const host = document.createElement('main');
   document.body.append(host);
   const region = new Region({ el: host });
   const form = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
   const kit = attachFormKit(form);
+  let sibling;
   const ref = el => {
-    if (!el) {return;}
-    const sibling = document.createElement('output');
+    if (!el) {
+      sibling?.remove();
+      sibling = undefined;
+      return;
+    }
+    sibling = document.createElement('output');
     sibling.textContent = 'ref-owned';
     el.after(sibling);
   };
@@ -90,6 +95,9 @@ it('retains cleanup ownership when a custom section ref inserts a sibling', () =
     form.showChildView('slot', fragment);
     const earlier = host.querySelector('#before');
     const later = host.querySelector('#after');
+    expect(host.querySelectorAll('output')).toHaveLength(1);
+    fragment.updateData({ visible: true, tag: 'strong' });
+    expect(host.querySelector('strong')?.textContent).toBe('Field');
     expect(host.querySelectorAll('output')).toHaveLength(1);
     fragment.updateData({ visible: false, tag: 'strong' });
     expect(host.querySelectorAll('output')).toHaveLength(0);

@@ -116,6 +116,8 @@ capture, even when its value is `null` or `undefined`. Changing or removing a
 callback releases it with `null`; removing the key restores automatic capture
 if the section is still mounted. A layout may include `meta: { section: 'name' }`,
 but standalone schemas do not create a public `data.refs` store.
+If a ref callback inserts its own sibling DOM, remove that DOM when the
+callback receives `null`. The renderer only removes content it owns.
 
 Field declarations accept both `onUpdateModelValue` and `'onUpdate:modelValue'`,
 including a callback without an explicit `value` or `modelValue`. Both callbacks

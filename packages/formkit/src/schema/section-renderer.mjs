@@ -33,22 +33,7 @@ function projectSchema(entry,omit = [],overrides = {}) {
   return Object.create(Object.getPrototypeOf(entry),descriptors);
 }
 
-// The default fallbacks for these stock slots each own one element and
-// cannot render siblings. Their existing outer slot sets the insertion point.
-const stockLeaves = new Map([
-  ['$slots.help', ['div', '$help']],
-  ['$slots.label', ['label', '$label']],
-  ['$slots.prefixIcon', ['label', '$prefixIcon && $_rawPrefixIcon']],
-  ['$slots.suffixIcon', ['span', '$suffixIcon && $_rawSuffixIcon']],
-]);
-function isOwnedStockLeaf(slot,yes,branch) {
-  const condition = ownValue(slot,'if'), leaf = stockLeaves.get(condition);
-  if (!leaf || yes !== condition || !isSchemaPojo(branch) ||
-      '$cmp' in branch || '$formkit' in branch || 'for' in branch || 'then' in branch || 'else' in branch) {return false;}
-  return ownValue(branch,'$el') === leaf[0] && ownValue(branch,'if') === leaf[1];
-}
-
-export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,slots = {},reuseRoot = false,ownStockLeaves = false,data = {},components = {},configScope,domRoot,parentNode}) {
+export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,slots = {},reuseRoot = false,data = {},components = {},configScope,domRoot,parentNode}) {
   let dead = false,rootUsed = false,removeDom = true,removedSubtree;const effects = new Set(),elements = new Set(),schemaCells = new WeakMap();
   const cellFor = entry=>{const source = entry[sectionSource] ?? entry;let cell = schemaCells.get(source);if (!cell) {cell = {current: source};schemaCells.set(source,cell);} return cell;};
   const helpOutlets = new WeakMap();
@@ -111,16 +96,22 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       if (raw) {apply(bag[source]);} else {valueBinding(bag[source],locals,owner,apply,key,deep);}
     }
   }
-  function createRange(parent,before,first = before) {
+  function createRange(parent,before) {
     const start = parent.ownerDocument.createComment('section'),end = parent.ownerDocument.createComment('/section');
-    insertNode(Dom,parent,start,first);insertNode(Dom,parent,end,before);
-    return {start,end,clear() {if (!removeDom) {return;} let n = start;while (n) {const next = n.nextSibling;removeNode(Dom,n);if (n === end) {break;}n = next;}}};
+    insertNode(Dom,parent,start,before);insertNode(Dom,parent,end,before);
+    return {start,end,clear() {if (removeDom) {removeNode(Dom,start);removeNode(Dom,end);}}};
   }
   function range(parent,before,owner) {const bounds = createRange(parent,before);owner.add(bounds.clear);return bounds;}
+  function insertionPoint(parent,before,owner) {
+    const end = parent.ownerDocument.createComment('/section');
+    insertNode(Dom,parent,end,before);
+    owner.add(()=>{if (removeDom) {removeNode(Dom,end);}});
+    return end;
+  }
   function destroyOwned(owner,callback) {
     if (removedSubtree && owner[destroyWithRemovalRoot]) {owner[destroyWithRemovalRoot](removedSubtree);} else {callback?.call(typeof owner === 'function' ? undefined : owner,removeDom);}
   }
-  function draw(entry,parent,before,locals,owner,childProps,ownedLeaf = false,restoreLeafBounds) {
+  function draw(entry,parent,before,locals,owner,childProps) {
     if (entry && typeof entry === 'object' && !Array.isArray(entry)) {const current = cellFor(entry).current;if (current !== (entry[sectionSource] ?? entry)) {entry = projectSchema(entry,[],{attrs: current.attrs,bind: current.bind});}}
     if (entry == null || entry === false) {return;}
     if (Array.isArray(entry)) {for (const child of entry) {draw(child,parent,before,locals,owner,childProps);} return;}
@@ -180,26 +171,17 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       },true);return;
     }
     if (Object.hasOwn(entry,'if')) {
-      let bounds = ownedLeaf ? undefined : range(parent,before,owner);
-      const restoreBounds = ownedLeaf ? element=>{
-        if (bounds) {return;}
-        const attached = element?.parentNode === parent;
-        const at = attached ? element.nextSibling : before;
-        bounds = createRange(parent,at,attached ? element : at);
-      } : undefined;
-      if (ownedLeaf) {owner.add(()=>bounds?.clear());}
+      const end = insertionPoint(parent,before,owner);
       let child = scope(),previous;
       owner.add(()=>child.destroy());
       const yes = Object.hasOwn(entry,'then') ? entry.then : projectSchema(entry,['if']);
       const helpCell = isHelpOutlet(entry) ? cellFor(entry) : undefined;
       const renderBranch = flag=>{
         child.destroy();child = scope();metric('structuralChanges');
-        if (ownedLeaf && !ownStockLeaves) {restoreBounds();}
         const branch = flag ? yes : (helpCell?.current ?? entry).else;
-        const owned = ownStockLeaves && !flag && isOwnedStockLeaf(entry,yes,branch);
-        draw(branch,parent,bounds?.end ?? before,locals,child,childProps,owned,ownedLeaf && !bounds ? restoreBounds : undefined);
+        draw(branch,parent,end,locals,child,childProps);
       };
-      if (helpCell && bounds) {
+      if (helpCell) {
         let redraws = helpOutlets.get(helpCell);
         if (!redraws) {helpOutlets.set(helpCell,redraws = new Set());}
         const redraw = ()=>{if (!previous) {renderBranch(false);}};
@@ -276,8 +258,8 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     if (entry.$el === null) {draw(entry.children,parent,before,locals,owner);return;}
     if (entry.$el === 'text') {draw(entry.children,parent,before,locals,owner);return;}
     if (typeof entry.$el === 'string' && entry.$el.startsWith('$')) {
-      const bounds = range(parent,before,owner);let child = scope(),previous;owner.add(()=>child.destroy());
-      binding(entry.$el,locals,owner,tag=>{if (tag === previous) {return;}previous = tag;child.destroy();child = scope();if (tag != null) {draw(projectSchema(entry,[],{$el: tag}),parent,bounds.end,locals,child,childProps);}});return;
+      const end = insertionPoint(parent,before,owner);let child = scope(),previous;owner.add(()=>child.destroy());
+      binding(entry.$el,locals,owner,tag=>{if (tag === previous) {return;}previous = tag;child.destroy();child = scope();if (tag != null) {draw(projectSchema(entry,[],{$el: tag}),parent,end,locals,child,childProps);}});return;
     }
     if (typeof entry.$el !== 'string') {throw new TypeError('Section tag must resolve to a string');}
     const reuse = reuseRoot && !rootUsed && parent === host && host.tagName.toLowerCase() === entry.$el;
@@ -373,7 +355,6 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       for (const name of previous) {if (!ownedAttrs.has(name)) {removeAttr(name,undefined);ownedAttrs.delete(name);}}
     };
     const record = {cell: cellFor(entry),apply: applyAttrs};
-    if (restoreLeafBounds) {record.restoreBounds = ()=>restoreLeafBounds(element);}
     elements.add(record);owner.add(()=>elements.delete(record));applyAttrs(entry);if (syncAutomaticRef && !ownedAttrs.has('ref')) {syncAutomaticRef(true);}
     if (childProps) {const update = ()=>applyAttrs(record.cell.current);registerEffect(update,locals,owner);}
     if (!reuse && entry.children !== undefined) {
@@ -388,7 +369,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   const unsubscribe = subscribeReactiveStore(context,()=>{if (dead) {return;}metric('contextNotifications');for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}});
   // Attribute-only schema changes retain DOM and mount-owned plugin resources.
   // The stock help outlet can also change its fallback tag without redrawing its siblings.
-  const setSchema = (next,stock = ownStockLeaves)=>{
+  const setSchema = next=>{
     if (dead) {return false;}
     const pairs = [],changedHelp = new Set(),changedHelpTags = new WeakSet(),nextByOld = new WeakMap(),oldByNext = new WeakMap();
     const match = (before,after,replaceHelpTag = false)=>{
@@ -425,12 +406,6 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       pairs.push([before,after]);return true;
     };
     if (!match(schema,next)) {return false;}
-    if (ownStockLeaves && !stock) {
-      // A late section override may add a ref that inserts siblings. Restore
-      // its cleanup boundaries in place before running any new attributes.
-      ownStockLeaves = false;
-      for (const record of elements) {record.restoreBounds?.();}
-    }
     for (const [before,after] of pairs) {const cell = cellFor(before);cell.current = after;schemaCells.set(after,cell);}
     schema = next;
     const existing = changedHelp.size ? [...elements] : elements;
