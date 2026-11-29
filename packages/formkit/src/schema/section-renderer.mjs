@@ -45,7 +45,18 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     owner.add(()=>{effects.delete(effect);for (let outlet = outlets;outlet;outlet = outlet.parent) {outlet.effects.delete(effect);}});
   }
   const metric = key=>{if (metrics?.enabled) {metrics[key] = (metrics[key] ?? 0) + 1;}};
-  function scope() {const disposers = [];return {add: fn=>disposers.push(fn),destroy() {for (const fn of disposers.splice(0).reverse()) {fn();}}};}
+  function scope() {
+    let disposers;
+    return {
+      add(fn) {(disposers ??= []).push(fn);},
+      destroy() {
+        const pending = disposers;disposers = undefined;
+        for (let i = (pending?.length ?? 0) - 1; i >= 0; i--) {
+          const fn = pending[i];fn();
+        }
+      },
+    };
+  }
   const root = scope();
   function read(path,locals) {
     let object = locals,owner;const parts = path.split('.');
@@ -364,7 +375,12 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       const descendants = scope();
       // Remove this owned element as one subtree, as browser renderers do.
       // Descendant resources still dispose, retaining detached DOM ancestry.
-      owner.add(()=>{const previous = removeDom,subtree = removedSubtree;if (removeDom) {removedSubtree = element;}removeDom = false;try {descendants.destroy();} finally {removeDom = previous;removedSubtree = subtree;}});
+      owner.add(()=>{
+        if (!removeDom) {descendants.destroy();return;}
+        const previous = removedSubtree;
+        removeDom = false;removedSubtree = element;
+        try {descendants.destroy();} finally {removeDom = true;removedSubtree = previous;}
+      });
       draw(entry.children,element,null,locals,descendants);
     } else {draw(entry.children,element,null,locals,owner);}
   }

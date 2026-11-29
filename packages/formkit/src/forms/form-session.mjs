@@ -1,4 +1,4 @@
-import { createNode } from '@formkit/core';
+import { createNode, reset as resetNode } from '@formkit/core';
 import { createI18nPlugin, en } from '@formkit/i18n';
 import { createLibraryPlugin, inputs as nativeInputs } from '@formkit/inputs';
 import * as nativeRules from '@formkit/rules';
@@ -93,6 +93,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
   };
   return {
     context, values, observeFieldCommits, whenPendingEditsSettled,
+    reset() {values.batch('resetForm', () => resetNode(context.node));},
     signal: lifetime.signal, rootAttached, hostAttached, retryFieldMounts, close, dispose,
     createValueProjection: (projectionOptions, operations = {}) => createValueProjection({
       signal: lifetime.signal,

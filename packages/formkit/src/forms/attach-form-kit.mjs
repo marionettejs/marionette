@@ -237,6 +237,7 @@ function createNativeFormAdapter() {
       getFormState: session.values.getFormState,
       setValues: session.values.setValues,
       setErrors: session.values.setErrors,
+      reset: session.reset,
       observeFieldCommits: session.observeFieldCommits,
       whenPendingEditsSettled: session.whenPendingEditsSettled,
       createValueProjection: options => session.createValueProjection(options),

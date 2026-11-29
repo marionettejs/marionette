@@ -51,8 +51,9 @@ The consumer supplies `saveProfile`. The owning View emits
 respond. `setValues(patch, { notify: false })` suppresses the change event, not
 state notifications.
 
-Use `profile.form.setValues()` to update values without rebuilding the form, or a
-field View's `updateField()` to change its options in place. Emptying a Region
+Use `profile.form.setValues()` to update values without rebuilding the form,
+or `profile.form.reset()` to restore its initial values. Use a field View's
+`updateField()` to change its options in place. Emptying a Region
 destroys the current child by Marionette's normal lifecycle. Calling `render()`
 again on the form View replaces its Region children;
 it is not how you update existing controls. For schema fragments within a form,

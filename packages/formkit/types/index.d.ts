@@ -324,6 +324,8 @@ export interface NativeForm<Values extends object = FormValues> extends NativeFo
   getFormState(): FormState;
   setValues(values: Partial<Values>, options?: SetValuesOptions): void;
   setErrors(errors?: ErrorMessages, fieldErrors?: ErrorMessages): void;
+  /** Restore initial values, marking form changes and field commits with reset provenance. */
+  reset(): void;
   observeFieldCommits(observer: FieldCommitObserver): () => void;
   whenPendingEditsSettled(options?: PendingEditsOptions): Promise<void>;
   createValueProjection(options: ValueProjectionOptions<Values>): ValueProjection;

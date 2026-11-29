@@ -48,6 +48,7 @@ child.updateField({ label: 'Email address', disabled: true });
 // @ts-expect-error Patches still type-check known input options.
 child.updateField({ disabled: 123 });
 native.setValues({ subscribed: true });
+native.reset();
 // @ts-expect-error Native value updates retain the app's data shape.
 native.setValues({ subscribed: 'yes' });
 const submittedNative: Promise<void> = native.submit(new Event('submit'));
