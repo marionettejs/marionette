@@ -147,13 +147,18 @@ function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
       return {update,destroy,[destroyWithRemovalRoot]: root=>destroy(false,root)};
     };
   } else if ((node.type !== 'input' && Array.isArray(spec.children ?? []))) {slots.default = ({parent,before})=>{anchor = el.ownerDocument.createComment('group fields');insertNode(Dom,parent,anchor,before);return (remove = true)=>{if (remove) {removeNode(Dom,anchor);}};};} else {for (const name of Object.keys(currentSlots)) {slots[name] = renderSlot(name);}}
+  const renderFieldSections = (schema,library) => renderSections({
+    Dom,host: el,schema,context: node.context,metrics: view[diagnostics],programs: view._sectionPrograms,
+    configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,
+    components: resolveComponentLibrary(node,view.components,library),slots,
+  });
   const redraw = next=>{
     if (dead) {return;}
     const nextSchema = schemaFor(node,next.sectionsSchema);
     if (next.library === field.spec.library && renderer?.setSchema(nextSchema)) {return;}
     for (const child of children.values()) {removeNode(Dom,child.el);} for (const content of defaultScopes.values()) {removeNode(Dom,content.host);}
     redrawing = true;try {renderer?.destroy();} finally {redrawing = false;}anchor = undefined;
-    renderer = renderSections({Dom,host: el,schema: nextSchema,context: node.context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,next.library),slots});
+    renderer = renderFieldSections(nextSchema,next.library);
     for (const [parent,content] of defaultScopes) {if (!content.active) {defaultScopes.delete(parent);disposeDefault(content,true);removeNode(Dom,content.host);}}
     if (anchor && !next[schemaChildScope]) {reconcile(view,node,children,next.children ?? [],anchor,initial ?? {});}
     present?.(el);
@@ -244,7 +249,7 @@ function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
   const inputReceipt = node.on('modelUpdated',()=>{field.spec.onInputRaw?.(node.context?.value,node);field.spec.onInput?.(node.context?.value,node);if (isModeled(field.spec)) {const value = shallowClone(node.value);field.spec.onUpdateModelValue?.(value);field.spec['onUpdate:modelValue']?.(value);field.spec.onChange?.(value,node);}});
   const schemaReceipt = node.on('schema',event=>{if (event.origin !== node || dead || schemaQueued) {return;}schemaQueued = true;queueMicrotask(()=>{schemaQueued = false;if (!dead) {redraw(field.spec);}});});
   queueMicrotask(notifyMounted);
-  try {spec.onNode?.(node);renderer = renderSections({Dom,host: el,schema: schemaFor(node,spec.sectionsSchema),context: node.context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,spec.library),slots});field.update(spec);present?.(el);return field;} catch (error) {try {field.destroy();} catch { /* Preserve the construction error. */ } throw error;}
+  try {spec.onNode?.(node);renderer = renderFieldSections(schemaFor(node,spec.sectionsSchema),spec.library);field.update(spec);present?.(el);return field;} catch (error) {try {field.destroy();} catch { /* Preserve the construction error. */ } throw error;}
 }
 
 const generalProps = new Set([...runtimeProps,'label','help','disabled','validationVisibility','slots','definition','defaultValue','onUpdateModelValue','onChange','sync','dynamic','ignore','preserve']);
@@ -367,6 +372,7 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
   const scope = {node: parent,_formKitDom: Dom,fields: new Map(),[diagnostics]: view[diagnostics],_fieldAnchor: anchor,_schemaParent: parent,_schemaDataOnly: true,_schemaValuesRoot: valuesRoot,
     _domRoot: domRoot ?? parent.props.__root,_providerScope: configScope,_anonymousKeys: new WeakMap(),nextFieldId: view.nextFieldId,
     definitions: view.definitions,plugins: view.plugins,config: view.config,claimFieldName: view.claimFieldName,_countCore: view._countCore,_inputCompletionScope: view._inputCompletionScope,_pendingFieldMounts: view._pendingFieldMounts,
+    _sectionPrograms: view._sectionPrograms,
     _configScopes: {get: node=>node === parent ? configScope : view._configScopes.get(node),set: (node,value)=>view._configScopes.set(node,value)},
     setFields(specs) {validateFields(specs,this.definitions);reconcile(this,parent,this.fields,specs,anchor,parent.value ?? {});}
   };

@@ -33,7 +33,21 @@ function projectSchema(entry,omit = [],overrides = {}) {
   return Object.create(Object.getPrototypeOf(entry),descriptors);
 }
 
-export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,slots = {},data = {},components = {},configScope,domRoot,parentNode}) {
+const sectionProgramLimit = 64;
+function sectionProgram(programs,source) {
+  let plan = programs.get(source);
+  if (!plan) {
+    const evaluate = compile(source);
+    let requirements;
+    evaluate.provide(tokens=>{requirements = tokens;return {};});
+    plan = {evaluate,requirements};
+    if (programs.size === sectionProgramLimit) {programs.delete(programs.keys().next().value);}
+    programs.set(source,plan);
+  }
+  return plan;
+}
+
+export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,programs,slots = {},data = {},components = {},configScope,domRoot,parentNode}) {
   let dead = false,removeDom = true,removedSubtree;const effects = new Set(),elements = new Set(),schemaCells = new WeakMap();
   const cellFor = entry=>{const source = entry[sectionSource] ?? entry;let cell = schemaCells.get(source);if (!cell) {cell = {current: source};schemaCells.set(source,cell);} return cell;};
   const helpOutlets = new WeakMap();
@@ -82,8 +96,18 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     const equal = (a,b)=>Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && Object.is(v,b[i][1])) : Object.is(a,b);
     // A plain name/path uses the same scoped lookup as the compiler's single token.
     const plainPath = /^\$(?!(?:get|slots|attrs|reset|node)(?:\.|$))[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*$/.test(value) ? value.slice(1) : undefined;
-    if (plainPath) {tokens = [plainPath];}
-    const fn = plainPath ? ()=>read(plainPath,locals) : compile(value).provide(required=>{tokens = required;return Object.fromEntries(required.map(token=>[token,()=>read(token,locals)]));});
+    let fn;
+    if (plainPath) {
+      tokens = [plainPath];fn = ()=>read(plainPath,locals);
+    } else {
+      const provide = required=>{tokens = required;return Object.fromEntries(required.map(token=>[token,()=>read(token,locals)]));};
+      // Core's call/tail compiler can retain user results and a mutable provider.
+      // Share only plans without parentheses, never the token bag for a binding.
+      if (programs && !value.includes('(')) {
+        const {evaluate,requirements} = sectionProgram(programs,value), localTokens = provide(requirements);
+        fn = ()=>evaluate(localTokens);
+      } else {fn = compile(value).provide(provide);}
+    }
     const effect = (force = false)=>{
       if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshot(read(token,locals));});
       if (dead) {return;}

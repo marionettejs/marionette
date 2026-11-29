@@ -36,6 +36,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
     _domRoot: hostRoot.nodeType === 9 || hostRoot.host ? hostRoot : el.ownerDocument,
     _anonymousKeys: new WeakMap(),
     _configScopes: new WeakMap(),
+    _sectionPrograms: new Map(),
     _pendingFieldMounts: pendingFieldMounts,
     nextFieldId: () => `mnjs-formkit-${cid}-${++fieldId}`,
     _schemaData: {...options.data, get values() {return context.node.value;}},
@@ -87,6 +88,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
     close();
     placements.clear();
     pendingFieldMounts.clear();
+    context._sectionPrograms.clear();
     tracker?.destroy();
     context._inputCompletionScope.destroy();
     values.destroy();
