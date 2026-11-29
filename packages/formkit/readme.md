@@ -5,7 +5,7 @@ View owns the form and its Core nodes, so replacing a Region also cleans up the
 form. No Vue or React runtime is required.
 
 This 0.1.0 candidate targets Marionette 5.2.0 and FormKit 2.9.0. It is not
-published to npm. See [Scope](#scope) for the supported feature set.
+published to npm. Start with the [FormKit authoring guide](https://github.com/marionettejs/marionette/blob/9bf01714a069c535fb5fd760a7028ba36cf13f4a/packages/formkit/guide.md) for runnable examples, or see [Scope](#scope) for the supported feature set.
 
 ## Compose a form with Views and Regions
 
@@ -144,10 +144,13 @@ and the remaining runtime formatting are separate work.
 `attachFormKit` captures the owning View's `Dom` provider at setup. Library-owned
 HTML elements, normalized attributes, buffers, placement, replacement and removal
 use that provider and receiver through direct fields, schema scopes, slots,
-Provider/LazyProvider and helpers. Configure each owning View and Region explicitly;
-configuration is not automatically inherited between unrelated owners. Standalone
-helpers capture the configured default `View.Dom` when created. Foreign component
-factories retain responsibility for their own renderers.
+Provider/LazyProvider and helpers. Configure the default runtime with `setDomApi`
+before creating forms. For an isolated runtime, configure its `View` with
+`runtime.View.setDomApi(provider)` and pass `{ runtime }` to `attachFormKit`.
+The form, its group and row owners, and its registered schema Views must share
+that runtime's View DOM provider. An outer hosting Region can use its own
+placement provider. Standalone helpers capture the configured default `View.Dom`
+when created. Foreign component factories own their renderers.
 
 Required element operations are `createElement`, `createBuffer`, `setAttributes`,
 `moveEl`, `appendContents`, `replaceEl`, `detachEl` and `detachContents`. A missing

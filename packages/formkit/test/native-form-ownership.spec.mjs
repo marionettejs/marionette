@@ -108,3 +108,47 @@ it('uses the isolated Marionette runtime for generated child Views', () => {
     appHost.remove();
   }
 });
+
+it('composes a form View with its own DataApi and keeps the runtime and DOM boundary', async() => {
+  const runtime = createMarionette();
+  const { DomApi } = runtime;
+  const serialize = vi.fn(model => ({ title: model.displayName }));
+  const Owner = runtime.View.extend({
+    tagName: 'form',
+    template: ({ title }) => `<h2>${title}</h2><div class="field"></div>`,
+    regions: { field: '.field' },
+  }).setDataApi({ serialize });
+  const model = { displayName: 'Claim review' };
+  const owner = new Owner({ model });
+  const wrongDom = new (Owner.extend({}).setDomApi({
+    createElement(tag) { return DomApi.createElement.call(this, tag); },
+  }))();
+  const host = document.createElement('main');
+  document.body.append(host);
+  const region = new runtime.Region({ el: host });
+  const onSubmit = vi.fn();
+  try {
+    expect(owner.Data).not.toBe(runtime.View.prototype.Data);
+    expect(owner.Dom).toBe(runtime.View.prototype.Dom);
+    expect(() => attachFormKit(owner)).toThrow(/same Marionette runtime/);
+    expect(() => attachFormKit(wrongDom, { runtime })).toThrow(/same Marionette runtime/);
+
+    const form = attachFormKit(owner, { runtime, onSubmit });
+    region.show(owner);
+    const field = owner.showChildView('field', form.field({ name: 'decision', defaultValue: 'ready' }));
+    expect(serialize).toHaveBeenCalledWith(model);
+    expect(owner.el.querySelector('h2').textContent).toBe('Claim review');
+    expect(field).toBeInstanceOf(runtime.View);
+    expect(field.Dom).toBe(owner.Dom);
+    await form.submit(new Event('submit', { cancelable: true }));
+    expect(onSubmit.mock.calls[0][0]).toEqual({ decision: 'ready' });
+    region.empty();
+    expect(field.isDestroyed()).toBe(true);
+    expect(form.node.children).toHaveLength(0);
+  } finally {
+    region.destroy();
+    owner.destroy();
+    wrongDom.destroy();
+    host.remove();
+  }
+});

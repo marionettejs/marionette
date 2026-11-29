@@ -8,7 +8,7 @@ function createNativeFormAdapter() {
 
   return function attachFormKit(view, settings = {}) {
     const RuntimeView = settings.runtime?.View ?? View;
-    if (!(view instanceof RuntimeView) || view.Dom !== RuntimeView.prototype.Dom || view.Data !== RuntimeView.prototype.Data) {
+    if (!(view instanceof RuntimeView) || view.Dom !== RuntimeView.prototype.Dom) {
       throw new TypeError('FormKit needs the same Marionette runtime as its form View');
     }
     if (view.isDestroyed() || attached.has(view) || view.el.tagName !== 'FORM') {
