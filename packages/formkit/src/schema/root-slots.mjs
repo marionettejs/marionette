@@ -33,21 +33,17 @@ export function createRootSlots(view,provided = {}) {
     if (name === 'fields') {throw new TypeError('The root fields slot is reserved');}
     slots[name] = args=>{
       if (typeof content === 'function') {
-        const outlets = [];
-        const renderFields = (parent = args.parent,before = args.before)=>{const dispose = fields({parent,before});outlets.push(dispose);return dispose;};
+        let outlet;
+        const renderFields = (parent = args.parent,before = args.before)=>(outlet = fields({parent,before}));
         let result;
         try {
           result = content({...args,renderFields});
         } catch (error) {
-          for (const dispose of outlets) {
-            try {dispose();} catch { /* Preserve the slot error. */ }
-          }
+          try {outlet?.();} catch { /* Preserve the slot error. */ }
           throw error;
         }
         const destroy = (remove = true,bulkRemovalRoot)=>{
-          for (const dispose of outlets) {
-            if (bulkRemovalRoot) {dispose[destroyWithRemovalRoot](bulkRemovalRoot);} else {dispose(remove);}
-          }
+          if (bulkRemovalRoot) {outlet?.[destroyWithRemovalRoot](bulkRemovalRoot);} else {outlet?.(remove);}
           if (typeof result === 'function') {result(remove);} else {result?.destroy?.(remove);}
         };
         return {update: next=>{if (typeof result === 'object') {result?.update?.(next);}},destroy,[destroyWithRemovalRoot]: root=>destroy(false,root)};

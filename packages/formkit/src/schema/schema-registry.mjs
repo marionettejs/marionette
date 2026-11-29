@@ -4,38 +4,42 @@ import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 
 let evaluation;
 // Each compiler/binding owns its reads independently of partial renderer updates.
-export function createSchemaDependencies() {
-  const owner = Symbol('schema dependencies');
-  let dependencies, closed = false;
-  return {
-    run(read) {
-      const previous = evaluation, frame = {owner, used: undefined};
-      evaluation = frame;
-      try {
-        return read();
-      } finally {
-        evaluation = previous;
-        for (const entry of dependencies ?? []) {
-          if (closed || !frame.used?.has(entry)) {
-            entry.release(owner);
-          }
+class SchemaDependencies {
+  dependencies;
+  closed = false;
+
+  run(read) {
+    const previous = evaluation, frame = {owner: this, used: undefined};
+    evaluation = frame;
+    try {
+      return read();
+    } finally {
+      evaluation = previous;
+      for (const entry of this.dependencies ?? []) {
+        if (this.closed || !frame.used?.has(entry)) {
+          entry.release(this);
         }
-        if (closed) {
-          for (const entry of frame.used ?? []) {
-            entry.release(owner);
-          }
+      }
+      if (this.closed) {
+        for (const entry of frame.used ?? []) {
+          entry.release(this);
         }
-        dependencies = closed ? undefined : frame.used;
       }
-    },
-    destroy() {
-      closed = true;
-      for (const entry of dependencies ?? []) {
-        entry.release(owner);
-      }
-      dependencies = undefined;
+      this.dependencies = this.closed ? undefined : frame.used;
     }
-  };
+  }
+
+  destroy() {
+    this.closed = true;
+    for (const entry of this.dependencies ?? []) {
+      entry.release(this);
+    }
+    this.dependencies = undefined;
+  }
+}
+
+export function createSchemaDependencies() {
+  return new SchemaDependencies();
 }
 
 export function createSchemaRegistry(onChange) {

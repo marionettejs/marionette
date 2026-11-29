@@ -144,3 +144,38 @@ it('removes relocated fields and layout from a sibling when the form is destroye
     sibling.remove();
   }
 });
+
+it('releases the latest fields outlet when a slot reopens it and throws', () => {
+  const host = document.createElement('main');
+  const first = document.createElement('section'), second = document.createElement('section');
+  const a = document.createElement('span'), b = document.createElement('span');
+  first.append(a);
+  second.append(b);
+  document.body.append(host, first, second);
+  const form = mount({ host, fields: [{ name: 'answer', value: 'draft' }], formProps: { actions: false } });
+  const input = host.querySelector('input');
+  const failure = new Error('reopened slot failed');
+  try {
+    expect(() => form.setSlots({
+      default({ renderFields }) {
+        const close = renderFields(first, a);
+        expect(first.querySelector('input')).toBe(input);
+        close();
+        expect(Array.from(first.childNodes)).toEqual([a]);
+        renderFields(second, b);
+        expect(second.querySelector('input')).toBe(input);
+        throw failure;
+      },
+    })).toThrow(failure);
+    expect(Array.from(first.childNodes)).toEqual([a]);
+    expect(Array.from(second.childNodes)).toEqual([b]);
+    form.setSlots({});
+    expect(host.querySelector('input')).toBe(input);
+    expect(input.value).toBe('draft');
+  } finally {
+    form.destroy();
+    host.remove();
+    first.remove();
+    second.remove();
+  }
+});
