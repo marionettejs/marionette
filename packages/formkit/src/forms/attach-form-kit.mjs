@@ -1,49 +1,48 @@
-import { MnObject, View } from 'marionette';
+import { View } from 'marionette';
+import { createField, createFieldNode, createSchemaOwner } from './field-renderer.mjs';
+import { createFormSession } from './form-session.mjs';
 import { createNativeSubmit } from './submit.mjs';
 
-export function createNativeFormAdapter({prepareEngine, connectValues, createFieldNode, createField, createSchemaOwner}) {
+function createNativeFormAdapter() {
   const attached = new WeakSet(), fieldClasses = new WeakMap(), fragmentClasses = new WeakMap();
 
   return function attachFormKit(view, settings = {}) {
-    const {View: RuntimeView, MnObject: RuntimeObject} = settings.runtime ?? {View,MnObject};
+    const RuntimeView = settings.runtime?.View ?? View;
     if (!(view instanceof RuntimeView) || view.Dom !== RuntimeView.prototype.Dom || view.Data !== RuntimeView.prototype.Data) {
       throw new TypeError('FormKit needs the same Marionette runtime as its form View');
     }
     if (view.isDestroyed() || attached.has(view) || view.el.tagName !== 'FORM') {
       throw new TypeError('FormKit needs one live form View');
     }
-    const engine = new RuntimeObject(), fieldViews = new Map(), structures = new Map();
+    const fieldViews = new Map(), structures = new Map();
     const namesByParent = new WeakMap(), stopOwnership = new WeakMap(), closing = new WeakSet();
-    Object.assign(engine, {
-      Dom: view.Dom, el: view.el,
-      claimFieldName(parent,name) {
-        let names = namesByParent.get(parent);
-        if (!names) {names = new Set();namesByParent.set(parent,names);}
-        if (names.has(name)) {throw new TypeError('Unique sibling field names required: ' + name);}
-        names.add(name);
-        return () => names.delete(name);
-      },
-    });
+    const claimFieldName = (parent, name) => {
+      let names = namesByParent.get(parent);
+      if (!names) {names = new Set();namesByParent.set(parent,names);}
+      if (names.has(name)) {throw new TypeError('Unique sibling field names required: ' + name);}
+      names.add(name);
+      return () => names.delete(name);
+    };
     const id = view.el.id;
     if (id && settings.formProps?.id && id !== settings.formProps.id) {
       throw new TypeError('FormKit id must match the form View element');
     }
     const formProps = id ? {...settings.formProps,id} : settings.formProps;
-    prepareEngine(engine, {...settings,formProps});
-    const lifetime = new AbortController();
-    const submit = createNativeSubmit(engine.node,lifetime.signal);
+    const session = createFormSession({el: view.el, Dom: view.Dom, cid: view.cid, claimFieldName}, {...settings,formProps});
+    const context = session.context;
+    const submit = createNativeSubmit(context.node, session.signal);
     // The native owner supports stock submit phases, not replacement Core handlers.
-    engine.node.context.handlers.submit = submit;
-    if (!id) {view.Dom.setAttributes(view.el,{id: engine.node.props.id});}
+    context.node.context.handlers.submit = submit;
+    if (!id) {view.Dom.setAttributes(view.el,{id: context.node.props.id});}
     attached.add(view);
     const live = parent => {
-      if (engine._ending || engine.isDestroyed() || closing.has(parent) || (parent !== engine.node && !structures.has(parent))) {
+      if (session.signal.aborted || closing.has(parent) || (parent !== context.node && !structures.has(parent))) {
         throw new Error('Cannot use a released FormKit scope');
       }
     };
     const createStructure = (parent, spec, initial) => {
       live(parent);
-      const node = createFieldNode(engine, parent, spec, initial);
+      const node = createFieldNode(context, parent, spec, initial);
       structures.set(node, parent);
       return node;
     };
@@ -84,15 +83,13 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
         forget();
       });
     };
-    const attachedToDom = () => {if (!engine._ending) {engine.trigger('attach');}};
-    view.on('attach', attachedToDom);
-    if (view.isAttached()) {queueMicrotask(() => {if (view.isAttached()) {attachedToDom();}});}
-    const end = () => {engine._ending = true;lifetime.abort();};
-    view.once('before:destroy', end);
+    view.on('attach', session.rootAttached);
+    if (view.isAttached()) {queueMicrotask(() => {if (view.isAttached()) {session.rootAttached();}});}
+    view.once('before:destroy', session.close);
     view.once('destroy', () => {
-      end();
-      release(engine.node);
-      engine.destroy();
+      session.close();
+      release(context.node);
+      session.dispose();
       attached.delete(view);
     });
     const scope = parent => ({
@@ -110,7 +107,7 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
         const rows = new Map();
         let source;
         const syncOrder = () => {
-          if (!source || !structures.has(list) || engine._ending) {return;}
+          if (!source || !structures.has(list) || session.signal.aborted) {return;}
           const byModel = new Map([...rows.values()].map(({owner, node}) => [owner.model, node]));
           let index = 0;
           for (const model of source.Data.models(source.collection)) {
@@ -177,12 +174,12 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
           renderFragment(fragmentView) {
             if (owner) {return;}
             live(parent);
-            owner = createSchemaOwner(engine, {
+            owner = createSchemaOwner(context, {
               host: fragmentView.el, context: parent.context, parentNode: parent,
-              configScope: engine._configScopes.get(parent), domRoot: engine._domRoot,
+              configScope: context._configScopes.get(parent), domRoot: context._domRoot,
               props: {schema,data,library},
             });
-            if (fragmentView.isDestroyed() || engine._ending) {owner.destroy();}
+            if (fragmentView.isDestroyed() || session.signal.aborted) {owner.destroy();}
           },
           applyData(next) {
             if (child.isDestroyed()) {return;}
@@ -191,7 +188,7 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
             owner?.update({schema,data,library});
           },
         });
-        child.on('attach', () => engine.trigger('attach'));
+        child.on('attach', session.hostAttached);
         fieldViews.set(child, parent);
         child.once('before:destroy', () => {fieldViews.delete(child);owner?.destroy();});
         return child;
@@ -212,14 +209,14 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
           renderField(fieldView) {
             if (field) {return;}
             live(parent);
-            const node = createFieldNode(engine,parent,spec,parent.value ?? {});
+            const node = createFieldNode(context,parent,spec,parent.value ?? {});
             try {
-              field = createField(node,spec,engine,undefined,undefined,undefined,fieldView.el);
+              field = createField(node,spec,context,undefined,undefined,undefined,fieldView.el);
             } catch (error) {
               if (node.context) {node.destroy();}
               throw error;
             }
-            if (fieldView.isDestroyed() || engine._ending) {field.destroy();}
+            if (fieldView.isDestroyed() || session.signal.aborted) {field.destroy();}
           },
           applyField(next) {
             if (child.isDestroyed()) {return;}
@@ -232,16 +229,24 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
             spec = next;
           },
         });
-        child.on('attach', () => engine.trigger('fields:attached'));
+        child.on('attach', session.hostAttached);
         fieldViews.set(child, parent);
         child.once('before:destroy', () => {fieldViews.delete(child);field?.destroy();});
         return child;
       },
     });
     return {
-      ...scope(engine.node),
-      ...connectValues(engine),
+      ...scope(context.node),
+      getValues: session.values.getValues,
+      getFormState: session.values.getFormState,
+      setValues: session.values.setValues,
+      setErrors: session.values.setErrors,
+      observeFieldCommits: session.observeFieldCommits,
+      whenPendingEditsSettled: session.whenPendingEditsSettled,
+      createValueProjection: options => session.createValueProjection(options),
       submit,
     };
   }
 }
+
+export const attachFormKit = /* @__PURE__ */ createNativeFormAdapter();

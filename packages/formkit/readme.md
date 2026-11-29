@@ -449,7 +449,8 @@ for source ownership and the remaining integration work.
 The package entries are `src/index.mjs` and `src/components.mjs`. The rest of
 `src/` is organized by responsibility:
 
-- `forms/`: form Views, composing fields and Regions, and submitting a Core tree.
+- `forms/`: Marionette View and Region composition, the shared FormKit session, and field rendering.
+  The View owns placement and teardown; the session builds one Core tree and coordinates edits, values and submission.
 - `schema/`: projecting and interpreting FormKit schemas, sections, slots and component libraries.
 - `state/`: form values, edit completion, commits and projections.
 - `helpers/`: application startup helpers and the reusable messages, summary and icon components.

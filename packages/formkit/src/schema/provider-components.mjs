@@ -3,7 +3,7 @@ import { defaultConfig, loadFormKitConfig, normalizeConfig, formKitScope, provid
 
 function omit(props,keys) {return Object.fromEntries(Object.entries(props).filter(([key])=>!keys.includes(key)));}
 
-export function createFormKitProviders(view) {
+export function createFormKitProviders(publish) {
   const FormKitProvider = ({props,configScope,renderChildren})=>{
     // The stable lexical envelope lets new descendants see replacement options
     // without recreating existing Core nodes or overwriting their values/config.
@@ -30,12 +30,12 @@ export function createFormKitProviders(view) {
           signal.throwIfAborted();
           return normalizeConfig(settings.defaultConfig === false ? loaded : defaultConfig(loaded));
         },
-        onStart(_application,_options,next) {show(next);view.trigger('provider:ready',this);},
+        onStart(_application,_options,next) {show(next);publish?.('provider:ready',this);},
         onStop: clear
       });
       application = new Loader();settingsProps.onProvider?.(application);return application;
     };
-    const report = error=>view.trigger('provider:error',error,application);
+    const report = error=>publish?.('provider:error',error,application);
     if (inheritedOptions) {show({options: inheritedOptions,definitions: configScope.definitions});} else {getApplication().start().catch(report);}
     return {update(next) {
       attrs = omit(next,['configFile','defaultConfig','onProvider']);

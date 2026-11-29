@@ -169,7 +169,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
   let renderer,observer,controller,dead = false,pending = false;
   const destroy = ()=>teardown();
   const teardown = bulkRemovalRoot=>{
-    if (dead) {return;}dead = true;expressions.clear();form.off('before:destroy',destroy);delete form._placeSchemaFields;delete form._layoutController;registry.destroy();controller?.destroy();observer?.kill();
+    if (dead) {return;}dead = true;expressions.clear();delete form._placeSchemaFields;delete form._layoutController;registry.destroy();controller?.destroy();observer?.kill();
     // Restore owned fields before removing their presentation-only containers.
     if (!form._ending) {for (const field of form.fields.values()) {insertNode(Dom,form._fieldAnchor.parentNode,field.el,form._fieldAnchor);}}
     const outside = bulkRemovalRoot && !containsOutletTarget(bulkRemovalRoot,host);
@@ -185,7 +185,6 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     observer.watch(current=>current.value,()=>{
       if (pending || dead) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!dead) {renderer.update();}});
     });
-    form.on('before:destroy',destroy);
   } catch (error) {try {destroy();} catch { /* Preserve the construction error. */ } throw error;}
   const api = {destroy,[destroyWithRemovalRoot]: teardown,get fieldAnchor() {return host.parentNode ? host : form._fieldAnchor;},detach() {removeNode(Dom,host);},place() {if (dead) {return;} const anchor = form._fieldAnchor;if (host.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,host,anchor);}form._placeSchemaFields();},updateData(nextScope = {}) {if (dead) {return;} for (const key of Object.keys(layoutData)) {if (!reserved.has(key)) {delete layoutData[key];}} for (const [key,value] of Object.entries(nextScope)) {if (!reserved.has(key)) {layoutData[key] = value;}}controller.updateData(layoutData);renderer.update();form._placeSchemaFields();},get destroyed() {return dead;}};
   form._layoutController = api;return api;
