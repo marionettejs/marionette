@@ -7,6 +7,47 @@ form. No Vue or React runtime is required.
 This 0.1.0 candidate targets Marionette 5.2.0 and FormKit 2.9.0. It is not
 published to npm. See [Scope](#scope) for the supported feature set.
 
+## Compose a form with Views and Regions
+
+Use `attachFormKit` when the screen should own the form layout. An ordinary
+Marionette View provides the form element and decides which child Views to show.
+FormKit keeps their values and validation in a single Core tree.
+
+```js
+import { Region, View } from 'marionette';
+import { attachFormKit } from '@mnjs/formkit';
+
+const ProfileView = View.extend({
+  tagName: 'form',
+  template: () => '<div class="email"></div><button type="submit">Save</button>',
+  regions: { email: '.email' },
+  events: {
+    submit(event) { return form.submit(event); },
+  },
+  onRender() {
+    this.showChildView('email', form.field({
+      name: 'email',
+      label: 'Email',
+      type: 'email',
+      validation: 'required|email',
+    }));
+  },
+});
+const profile = new ProfileView();
+const form = attachFormKit(profile, {
+  onSubmit(values) { return saveProfile(values); },
+});
+const region = new Region({ el: 'main' });
+region.show(profile);
+```
+
+The consumer supplies `saveProfile`. Use `form.setValues()` to update values without
+rebuilding the form, or a field View's `updateField()` to change its options in
+place. Emptying a Region destroys the current child by Marionette's normal
+lifecycle. Calling `render()` again on the form View replaces its Region children;
+it is not how you update existing controls. For schema fragments within a form,
+show the View returned by `form.schema(fragment)` in an ordinary Region.
+
 ## Use an existing Region
 
 ```js

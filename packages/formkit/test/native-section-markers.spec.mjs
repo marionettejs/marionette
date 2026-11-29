@@ -1,0 +1,105 @@
+import { expect, it } from 'vitest';
+import { Region, View } from 'marionette';
+import { attachFormKit } from '../src/index.mjs';
+
+const countComments = root => {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
+  let total=0;
+  while (walker.nextNode()) {total++;}
+  return total;
+};
+
+it('renders stock inputs as owned Views and destroys their nodes', () => {
+  const fields = [
+    {name:'text',type:'text',label:'Text'},
+    {name:'notes',type:'textarea',label:'Notes'},
+    {name:'choice',type:'select',label:'Choice',options:['One','Two']},
+    {name:'options',type:'radio',label:'Options',options:['One','Two']},
+    {name:'checks',type:'checkbox',label:'Checks',options:['One','Two']},
+  ];
+  const host=document.createElement('main');
+  document.body.append(host);
+  const region=new Region({el:host});
+  const form=new View({
+    tagName:'form',template:()=>fields.map(({name})=>`<div data-field="${name}"></div>`).join(''),
+    regions:Object.fromEntries(fields.map(({name})=>[name,`[data-field="${name}"]`])),
+  });
+  const kit=attachFormKit(form);
+  try {
+    region.show(form);
+    for (const spec of fields) {
+      const child = form.showChildView(spec.name, kit.field(spec));
+      expect(child.el.querySelector('input,select,textarea')).not.toBeNull();
+    }
+    expect(kit.node.children).toHaveLength(fields.length);
+    region.empty();
+    expect(kit.node.children).toHaveLength(0);
+    expect(host.childNodes).toHaveLength(0);
+  } finally {region.destroy();host.remove();}
+});
+
+it('switches conditional and dynamic branches without touching siblings or leaking markers', () => {
+  const host=document.createElement('main');
+  document.body.append(host);
+  const region=new Region({el:host});
+  const form=new View({tagName:'form',template:()=>'<div class="slot"></div>',regions:{slot:'.slot'}});
+  const kit=attachFormKit(form);
+  try {
+    region.show(form);
+    const fragment=kit.schema([
+      {$el:'button',attrs:{id:'before'},children:'Before'},
+      {if:'$live',then:{$el:'$tag',attrs:{id:'switch'},children:['One',{$el:'span',children:'Two'}]},else:{$el:'p',attrs:{id:'placeholder'},children:'Empty'}},
+      {$el:'button',attrs:{id:'after'},children:'After'},
+    ],{data:{live:true,tag:'div'}});
+    form.showChildView('slot',fragment);
+    const before=host.querySelector('#before'),after=host.querySelector('#after');
+    before.focus();
+    expect(host.querySelector('#switch').tagName).toBe('DIV');
+    fragment.updateData({live:true,tag:'p'});
+    expect(host.querySelector('#switch').tagName).toBe('P');
+    fragment.updateData({live:false,tag:'p'});
+    expect(host.querySelector('#switch')).toBeNull();
+    expect(host.querySelector('#placeholder')).not.toBeNull();
+    expect(host.querySelector('#before')).toBe(before);
+    expect(host.querySelector('#after')).toBe(after);
+    expect(document.activeElement).toBe(before);
+    form.getRegion('slot').empty();
+    expect(countComments(host)).toBe(0);
+  } finally {region.destroy();host.remove();}
+});
+
+it('retains cleanup ownership when a custom section ref inserts a sibling', () => {
+  const host = document.createElement('main');
+  document.body.append(host);
+  const region = new Region({ el: host });
+  const form = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
+  const kit = attachFormKit(form);
+  const ref = el => {
+    if (!el) {return;}
+    const sibling = document.createElement('output');
+    sibling.textContent = 'ref-owned';
+    el.after(sibling);
+  };
+  try {
+    region.show(form);
+    const fragment = kit.schema([
+      { $el: 'span', attrs: { id: 'before' } },
+      { if: '$visible', then: { $el: '$tag', attrs: { ref }, children: 'Field' } },
+      { $el: 'span', attrs: { id: 'after' } },
+    ], { data: { visible: true, tag: 'p' } });
+    form.showChildView('slot', fragment);
+    const earlier = host.querySelector('#before');
+    const later = host.querySelector('#after');
+    expect(host.querySelectorAll('output')).toHaveLength(1);
+    fragment.updateData({ visible: false, tag: 'strong' });
+    expect(host.querySelectorAll('output')).toHaveLength(0);
+    expect(host.querySelector('#before')).toBe(earlier);
+    expect(host.querySelector('#after')).toBe(later);
+    fragment.updateData({ visible: true, tag: 'strong' });
+    expect(host.querySelector('strong')?.textContent).toBe('Field');
+    expect(host.querySelectorAll('output')).toHaveLength(1);
+  } finally {
+    region.destroy();
+    host.remove();
+  }
+});

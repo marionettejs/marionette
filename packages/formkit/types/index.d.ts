@@ -1,5 +1,5 @@
 import type {
-  ViewConfiguration, ViewConstructor, ViewInstance
+  CollectionViewInstance, createMarionette, ViewConfiguration, ViewConstructor, ViewInstance
 } from 'marionette';
 import type {
   ErrorMessages, FormKitConfig, FormKitFrameworkContext,
@@ -285,3 +285,53 @@ export declare function prepareFormKitScope(
 export declare function formOptionsForScope<Values extends object = FormValues>(
   scope: FormKitScope, form?: FormKitViewOptions<Values>
 ): FormKitViewOptions<Values>;
+
+/** Local candidate contract for an ordinary Marionette-owned form. */
+export interface NativeContainerOptions<Value> {
+  /** Defaults to the lifetime of the parent scope. */
+  owner?: ViewInstance;
+  defaultValue?: Value;
+  preserve?: boolean;
+}
+export interface NativeFormScope {
+  readonly node: FormKitNode;
+  group(name: string, options?: NativeContainerOptions<FormValues> & { ignore?: boolean }): NativeFormScope;
+  list(name: string, options?: NativeContainerOptions<unknown[]>): NativeFormList;
+  /** Create a child View; its Core field joins the form on first render. */
+  field(spec: FieldSpec): NativeFieldView;
+  schema(fragment: Schema, options?: {
+    data?: Record<string, unknown>;
+    views?: Record<string, ViewConstructor>;
+  }): ViewInstance & { updateData(data: Record<string, unknown>): ViewInstance };
+}
+export type NativeFieldView = ViewInstance & {
+  /** Update the same input; use a new Region child for a different field identity. */
+  updateField(spec: FieldSpec): NativeFieldView;
+};
+export interface NativeFormList {
+  readonly node: FormKitNode;
+  row(owner: ViewInstance, key?: string | number, options?: {
+    defaultValue?: FormValues;
+    index?: number;
+    preserve?: boolean;
+  }): NativeFormScope;
+  /** Use source collection order for the payload, independent of presentation sorting/filtering. */
+  follow(collectionView: CollectionViewInstance): void;
+}
+export interface NativeForm<Values extends object = FormValues> extends NativeFormScope {
+  getValues(): Values;
+  getFormState(): FormState;
+  setValues(values: Partial<Values>, options?: SetValuesOptions): void;
+  setErrors(errors?: ErrorMessages, fieldErrors?: ErrorMessages): void;
+  observeFieldCommits(observer: FieldCommitObserver): () => void;
+  whenPendingEditsSettled(options?: PendingEditsOptions): Promise<void>;
+  createValueProjection(options: ValueProjectionOptions<Values>): ValueProjection;
+  /** Run stock FormKit submit phases; customize them with callbacks and submit hooks. */
+  submit(event: Event): Promise<void>;
+}
+export type NativeFormOptions<Values extends object> = FormKitConfigOptions &
+  Pick<FormOptions<Values>, 'values' | 'onSubmit' | 'onSubmitInvalid' | 'onSubmitRaw' | 'defaultConfig' | 'formProps'> &
+  { domRoot?: Document | ShadowRoot; runtime?: Pick<ReturnType<typeof createMarionette>, 'View' | 'MnObject'> };
+export declare function attachFormKit<Values extends object = FormValues>(
+  view: ViewInstance, options?: NativeFormOptions<Values>
+): NativeForm<Values>;

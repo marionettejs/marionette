@@ -1,3 +1,4 @@
+import { createNativeFormAdapter } from './native-form-spike.mjs';
 import { diagnostics } from './diagnostics.mjs';
 import { insertNode, removeNode, displayContents } from './dom-operations.mjs';
 import {enumerableKeys, defineScopeProperties} from './scope-properties.mjs';
@@ -67,8 +68,8 @@ function schemaFor(node,sections) {const schema = node.props.definition.schema;r
 const stockTextSchema = nativeInputs.text.schema;
 const isStockTextSchema = (node, sections) => sections == null && node.props.definition.schema === stockTextSchema;
 
-function createField(node,spec,view,initial,renderDefault,present) {
-  const Dom = view._formKitDom, el = Dom.createElement('div');Dom.setAttributes(el, {'data-mnjs-formkit-field': String(node.name)});
+function createField(node,spec,view,initial,renderDefault,present,ownerEl) {
+  const Dom = view._formKitDom, el = ownerEl ?? Dom.createElement('div');Dom.setAttributes(el, {'data-mnjs-formkit-field': String(node.name)});
   const initialVisibility = nativeProps(spec,node.props.definition);
   const initialDefinitionProps = node.props.definition.props ?? [];
   const initialPromotedKeys = Array.isArray(initialDefinitionProps) ? initialDefinitionProps : Object.keys(initialDefinitionProps);
@@ -190,7 +191,7 @@ function createField(node,spec,view,initial,renderDefault,present) {
     const previous = field.spec;field.spec = next;
     if (next.__schemaScope !== previous.__schemaScope || next.__schemaData !== previous.__schemaData) {for (const slot of slotControllers) {slot.setScope(next);}}
     if (next !== previous && isModeled(next) && !eq(modelValue(next),modelValue(previous)) && !eq(node.value,modelValue(next))) {node.input(cloneAny(modelValue(next)),false);}
-  },disposeView(remove = true,bulkRemovalRoot) {if (dead) {return;}dead = true;view._pendingFieldMounts.delete(notifyMounted);node.off(inputReceipt);node.off(schemaReceipt);node.off(visibilityReceipt);renderer?.destroy(remove,bulkRemovalRoot);for (const content of defaultScopes.values()) {content.dispose?.(remove);}defaultScopes.clear();for (const slot of slotControllers) {slot.destroy(remove,bulkRemovalRoot);} for (const child of children.values()) {child.disposeView(remove,bulkRemovalRoot);} if (remove) {removeNode(Dom,el);}},disposeNodes(parentFirst = false) {if (parentFirst) {node.destroy();} for (const child of children.values()) {child.disposeNodes(parentFirst);}children.clear();view._anonymousKeys.delete(node);if (!parentFirst) {node.destroy();}},destroy() {if (dead) {return;}field.disposeView();field.disposeNodes();}};
+  },disposeView(remove = true,bulkRemovalRoot) {if (dead) {return;}dead = true;view._pendingFieldMounts.delete(notifyMounted);node.off(inputReceipt);node.off(schemaReceipt);node.off(visibilityReceipt);renderer?.destroy(remove,bulkRemovalRoot);for (const content of defaultScopes.values()) {content.dispose?.(remove);}defaultScopes.clear();for (const slot of slotControllers) {slot.destroy(remove,bulkRemovalRoot);} for (const child of children.values()) {child.disposeView(remove,bulkRemovalRoot);} if (remove && !ownerEl) {removeNode(Dom,el);}},disposeNodes(parentFirst = false) {if (parentFirst) {node.destroy();} for (const child of children.values()) {child.disposeNodes(parentFirst);}children.clear();view._anonymousKeys.delete(node);if (!parentFirst) {node.destroy();}},destroy() {if (dead) {return;}field.disposeView();field.disposeNodes();}};
   const inputReceipt = node.on('modelUpdated',()=>{field.spec.onInputRaw?.(node.context?.value,node);field.spec.onInput?.(node.context?.value,node);if (isModeled(field.spec)) {const value = shallowClone(node.value);field.spec.onUpdateModelValue?.(value);field.spec['onUpdate:modelValue']?.(value);field.spec.onChange?.(value,node);}});
   const schemaReceipt = node.on('schema',event=>{if (event.origin !== node || dead || schemaQueued) {return;}schemaQueued = true;queueMicrotask(()=>{schemaQueued = false;if (!dead) {redraw(field.spec);}});});
   queueMicrotask(notifyMounted);
@@ -233,7 +234,15 @@ function createFieldNode(view,parent,spec,initial,configScope = view._configScop
   const scopedOptions = configScope?.options;
   if (props.validationVisibility === undefined) {delete props.validationVisibility;}
   if (attrs.validationVisibility === undefined) {delete attrs.validationVisibility;}
-  const node = createNode({parent: props.ignore ? null : parent,plugins: [completion.plugin,...(scopedOptions ? [...(view[diagnostics].enabled ? [view._countCore] : []),...(scopedOptions.plugins ?? [])] : view.plugins),...(spec.plugins ?? [])],index: spec.index,sync: !!(spec.sync ?? spec.dynamic),config: {...(scopedOptions ? scopedOptions.config : {...(view.config.rootConfig ? {rootConfig: view.config.rootConfig} : {}),...(props.ignore ? view.config : {})}),...spec.config},name: spec.name,value,props: {...props,type,attrs,__root: domRoot,id: props.id ?? `mnjs-formkit-${view.cid}-${++view._fieldId}`,__slots: Array.isArray(children) ? {default: ()=>[]} : Object.fromEntries(Object.keys(children ?? {}).map(name=>[name,name === 'default' ? ()=>[] : true]))}});
+  const releaseName = !props.ignore && spec.name != null && view.claimFieldName?.(parent,String(spec.name));
+  let node;
+  try {
+    node = createNode({parent: props.ignore ? null : parent,plugins: [completion.plugin,...(scopedOptions ? [...(view[diagnostics].enabled ? [view._countCore] : []),...(scopedOptions.plugins ?? [])] : view.plugins),...(spec.plugins ?? [])],index: spec.index,sync: !!(spec.sync ?? spec.dynamic),config: {...(scopedOptions ? scopedOptions.config : {...(view.config.rootConfig ? {rootConfig: view.config.rootConfig} : {}),...(props.ignore ? view.config : {})}),...spec.config},name: spec.name,value,props: {...props,type,attrs,__root: domRoot,id: props.id ?? `mnjs-formkit-${view.cid}-${++view._fieldId}`,__slots: Array.isArray(children) ? {default: ()=>[]} : Object.fromEntries(Object.keys(children ?? {}).map(name=>[name,name === 'default' ? ()=>[] : true]))}});
+  } catch (error) {
+    if (releaseName) {releaseName();}
+    throw error;
+  }
+  if (releaseName) {node.on('destroyed',releaseName);}
   if (configScope) {view._configScopes.set(node,configScope);}
   return node;
 }
@@ -347,7 +356,7 @@ function createSchemaOwner(view,{host,props,context,parentNode,configScope,domRo
   const Dom = view._formKitDom, anchor = host.ownerDocument.createComment('schema fields');insertNode(Dom,host,anchor);
   Object.assign(scope,{node: parent,_formKitDom: Dom,fields: new Map(),[diagnostics]: view[diagnostics],_fieldAnchor: anchor,_schemaParent: parent,_schemaDataOnly: true,
     _domRoot: domRoot ?? parent.props.__root,_providerScope: configScope,_anonymousKeys: new WeakMap(),_fieldId: 0,
-    definitions: view.definitions,plugins: view.plugins,config: view.config,_countCore: view._countCore,_inputCompletionScope: view._inputCompletionScope,_pendingFieldMounts: view._pendingFieldMounts,
+    definitions: view.definitions,plugins: view.plugins,config: view.config,claimFieldName: view.claimFieldName,_countCore: view._countCore,_inputCompletionScope: view._inputCompletionScope,_pendingFieldMounts: view._pendingFieldMounts,
     _configScopes: {get: node=>node === parent ? configScope : view._configScopes.get(node),set: (node,value)=>view._configScopes.set(node,value)},
     setFields(specs) {validateFields(specs,this.definitions);reconcile(this,parent,this.fields,specs,anchor,parent.value ?? {});}
   });
@@ -384,6 +393,19 @@ function ensureFormKitSetup(view) {
   pendingFormKitSetup.delete(view);
   initializeFormKit.call(view, options);
 }
+
+const commitObservation = {
+  observeFieldCommits(callback) {
+    if (this._ending || this.isDestroyed() || !this.node.context) { return () => {}; }
+    this._commitTracker ??= createFieldCommitTracker(this.node, this[diagnostics], this._inputCompletionScope);
+    return this._commitTracker.observe(callback);
+  },
+  whenPendingEditsSettled(options) {
+    if (this._ending || this.isDestroyed() || !this.node.context) { return Promise.reject(new DOMException('FormKit edit observation ended.', 'AbortError')); }
+    this._commitTracker ??= createFieldCommitTracker(this.node, this[diagnostics], this._inputCompletionScope);
+    return this._commitTracker.whenSettled(options);
+  },
+};
 
 export const FormKitView = /* @__PURE__ */ View.extend({
   constructor: function FormKitViewOwner(options = {}) {
@@ -462,16 +484,7 @@ export const FormKitView = /* @__PURE__ */ View.extend({
     this._layoutController?.updateData(this._schemaData);this._rootRenderer.refresh();for (const field of this.fields.values()) {field.refresh();} return this;
   },
   createValueProjection(options) { return createValueProjection(this, options); },
-  observeFieldCommits(callback) {
-    if (this._ending || this.isDestroyed() || !this.node.context) { return () => {}; }
-    this._commitTracker ??= createFieldCommitTracker(this.node, this[diagnostics], this._inputCompletionScope);
-    return this._commitTracker.observe(callback);
-  },
-  whenPendingEditsSettled(options) {
-    if (this._ending || this.isDestroyed() || !this.node.context) { return Promise.reject(new DOMException('FormKit edit observation ended.', 'AbortError')); }
-    this._commitTracker ??= createFieldCommitTracker(this.node, this[diagnostics], this._inputCompletionScope);
-    return this._commitTracker.whenSettled(options);
-  },
+  ...commitObservation,
   getValues() { return this._facade.getValues(); },
   getFormState() { return this._facade.getFormState(); },
   setValues(values,options) { return this._facade.setValues(values,options); },
@@ -524,7 +537,7 @@ Object.defineProperty(FormKitView.prototype, 'formMessages', {
   get() { return this.el.querySelector(':scope > .formkit-messages'); },
 });
 
-function initializeFormKit(options) {
+function prepareFormEngine(options) {
   if (options.defaultConfig !== false) {options = withPreparedDefaults(options);}
   this._formKitDom = this.Dom;
   const customConfig = Object.keys(options.config ?? {}).some(key => key !== 'rootConfig') ||
@@ -573,7 +586,6 @@ function initializeFormKit(options) {
   if (this._providerScope) {this._configScopes.set(this.node,this._providerScope);}
   this.config = this.node.config;
   this._sectionsSchema = options.sectionsSchema ?? options.formProps?.sectionsSchema;
-  const schemaReceipt = this.node.on('schema',event=>{if (event.origin === this.node) {queueMicrotask(()=>{if (!this._ending) {this._redrawRootSections();}});}});
   this.once('attach',()=>{if (!this._ending) {this.node.emit('mounted');}});
   const retryFieldMounts = ()=>{
     // Retry only parked fields. Preserve the separate microtask for each
@@ -590,7 +602,33 @@ function initializeFormKit(options) {
   this.node.context.handlers.submit = this._onSubmit;
   this.specs = options.fields ?? [];
   this._directSpecs = this.specs;this._schemaSpecs = [];
-  this.on('before:destroy', () => { this._ending = true; this._pendingFieldMounts.clear(); this.node.off(schemaReceipt); this._commitTracker?.destroy(); this._inputCompletionScope.destroy(); this._facade.destroy(); this.node.destroy(); this._layoutController?.[destroyWithRemovalRoot](this.el); this._rootRenderer?.destroy(false,this.el); for (const field of this.fields.values()) {field.disposeView(false,this.el);} for (const field of this.fields.values()) {field.disposeNodes(true);} this.fields.clear(); this._anonymousKeys = new WeakMap(); this._formKitDom.detachContents(this.el); });
+}
+
+function disposeFormEngine(engine) {
+  engine._ending = true;
+  engine._pendingFieldMounts.clear();
+  engine._commitTracker?.destroy();
+  engine._inputCompletionScope.destroy();
+  engine._facade.destroy();
+  engine.node.destroy();
+}
+
+function initializeFormKit(options) {
+  prepareFormEngine.call(this, options);
+  const schemaReceipt = this.node.on('schema',event=>{
+    if (event.origin === this.node) {queueMicrotask(()=>{if (!this._ending) {this._redrawRootSections();}});}
+  });
+  this.on('before:destroy', () => {
+    this.node.off(schemaReceipt);
+    disposeFormEngine(this);
+    this._layoutController?.[destroyWithRemovalRoot](this.el);
+    this._rootRenderer?.destroy(false,this.el);
+    for (const field of this.fields.values()) {field.disposeView(false,this.el);}
+    for (const field of this.fields.values()) {field.disposeNodes(true);}
+    this.fields.clear();
+    this._anonymousKeys = new WeakMap();
+    this._formKitDom.detachContents(this.el);
+  });
   try {this._renderRoot();} catch (error) {try {this.destroy();} catch { /* Preserve the construction error. */ } throw error;}
 }
 
@@ -602,3 +640,24 @@ export function mount(options = {}) {
   try {region.show(form);} catch (error) {form.destroy();region.destroy();throw error;}
   return { form, node: form.node, setSchema: nextSchema=>form.setSchema(nextSchema), updateData: nextData=>form.updateData(nextData), setSlots: nextSlots=>form.setSlots(nextSlots), setSectionsSchema: sections=>form.setSectionsSchema(sections), getValues: ()=>form.getValues(), createValueProjection: projectionOptions=>form.createValueProjection(projectionOptions), observeFieldCommits: callback=>form.observeFieldCommits(callback), whenPendingEditsSettled: settlementOptions=>form.whenPendingEditsSettled(settlementOptions), setValues: (nextValues,valueOptions)=>form.setValues(nextValues,valueOptions), getFormState: ()=>form.getFormState(), setErrors: (errors,fieldErrors)=>form.setErrors(errors,fieldErrors), clearErrors: ()=>form.node.clearErrors(), setFields: specs => form.setFields(specs), reset: () => form.resetForm(), submit: () => form.submit(), destroy: () => region.destroy() };
 }
+
+
+// Scratch-only public shape, kept out of the installed entry point.
+export const attachFormKitSpike = createNativeFormAdapter({
+  prepareEngine: (engine, options) => {
+    prepareFormEngine.call(engine, options);
+    engine.once('before:destroy', () => disposeFormEngine(engine));
+  },
+  connectValues(engine) {
+    const {getValues,getFormState,setValues,setErrors} = engine._facade;
+    Object.assign(engine,commitObservation,{setValues});
+    return {
+      getValues,getFormState,setErrors,
+      setValues(values,options) {setValues(values,options);},
+      observeFieldCommits: engine.observeFieldCommits.bind(engine),
+      whenPendingEditsSettled: engine.whenPendingEditsSettled.bind(engine),
+      createValueProjection: options => createValueProjection(engine,options),
+    };
+  },
+  createFieldNode, createField, createSchemaOwner,
+});

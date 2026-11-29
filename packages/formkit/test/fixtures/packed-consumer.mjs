@@ -11,10 +11,42 @@ const imported = await import('@mnjs/formkit');
 const required = require('@mnjs/formkit');
 const components = await import('@mnjs/formkit/components');
 const cjsComponents = require('@mnjs/formkit/components');
-const names = ['FormKitView', 'bindings', 'defaultConfig', 'formOptionsForScope', 'mount', 'prepareFormKitScope'];
+const names = ['FormKitView', 'attachFormKit', 'bindings', 'defaultConfig', 'formOptionsForScope', 'mount', 'prepareFormKitScope'];
 assert.deepEqual(Object.keys(imported).sort(), names);
 assert.deepEqual(Object.keys(required).sort(), names);
 assert.deepEqual(Object.keys(components).sort(), Object.keys(cjsComponents).sort());
+async function verifyAttachedForm(api, { View, Region }) {
+  const host = document.createElement('main');
+  document.body.append(host);
+  const region = new Region({ el: host });
+  const owner = new View({
+    tagName: 'form',
+    template: () => '<div class="name"></div>',
+    regions: { name: '.name' }
+  });
+  const kit = api.attachFormKit(owner);
+  try {
+    region.show(owner);
+    owner.showChildView('name', kit.field({ name: 'answer', label: 'Answer' }));
+    const input = host.querySelector('input[name="answer"]');
+    assert.ok(input);
+    input.value = 'Packed native edit';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await kit.whenPendingEditsSettled();
+    assert.deepEqual(kit.getValues(), { answer: 'Packed native edit' });
+    region.empty();
+    assert.equal(kit.node.children.length, 0);
+    assert.equal(host.childNodes.length, 0);
+    return true;
+  } finally {
+    region.destroy();
+    host.remove();
+  }
+}
+const attachedForms = {
+  esm: await verifyAttachedForm(imported, await import('marionette')),
+  cjs: await verifyAttachedForm(required, require('marionette')),
+};
 for (const api of [imported, required]) {
   const Base = api.FormKitView;
   assert.equal(Object.hasOwn(Base.prototype, 'initialize'), false);
@@ -343,4 +375,4 @@ const retainedAttrs = Object.fromEntries(
 );
 
 dom.window.close();
-console.log(JSON.stringify({ esm: 'passed', commonjs: 'passed', components: 'passed', encapsulatedExports: 'passed', mountUpdateDestroy: 'passed', dependencyVersions, wrapperConditions, fixedKeyNames, anonymousEquivalence, retainedAttrs }));
+console.log(JSON.stringify({ esm: 'passed', commonjs: 'passed', components: 'passed', encapsulatedExports: 'passed', mountUpdateDestroy: 'passed', dependencyVersions, wrapperConditions, fixedKeyNames, anonymousEquivalence, retainedAttrs, attachedForms }));
