@@ -189,13 +189,15 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     }
     if (Object.hasOwn(entry,'if')) {
       const end = borrowedEnd ?? insertionPoint(parent,before,owner);
-      let child = scope(),previous;
-      owner.add(()=>child.destroy());
+      let child,previous;
+      owner.add(()=>child?.destroy());
       const yes = Object.hasOwn(entry,'then') ? entry.then : projectSchema(entry,['if']);
       const helpCell = isHelpOutlet(entry) ? cellFor(entry) : undefined;
       const renderBranch = flag=>{
-        child.destroy();child = scope();metric('structuralChanges');
+        child?.destroy();child = undefined;metric('structuralChanges');
         const branch = flag ? yes : (helpCell?.current ?? entry).else;
+        if (branch == null || branch === false) {return;}
+        child = scope();
         // Only a directly nested conditional borrows this branch boundary.
         draw(branch,parent,end,locals,child,childProps,end);
       };

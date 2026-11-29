@@ -68,14 +68,16 @@ it('switches conditional and dynamic branches without touching siblings or leaki
   } finally {region.destroy();host.remove();}
 });
 
-it('lets a section ref own cleanup of the sibling it inserts', () => {
+it('reuses its conditional boundary and lets a ref clean up its own sibling', () => {
   const host = document.createElement('main');
   document.body.append(host);
   const region = new Region({ el: host });
   const form = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
   const kit = attachFormKit(form);
+  const calls = [];
   let sibling;
   const ref = el => {
+    calls.push(el?.tagName ?? null);
     if (!el) {
       sibling?.remove();
       sibling = undefined;
@@ -91,21 +93,35 @@ it('lets a section ref own cleanup of the sibling it inserts', () => {
       { $el: 'span', attrs: { id: 'before' } },
       { if: '$visible', then: { $el: '$tag', attrs: { ref }, children: 'Field' } },
       { $el: 'span', attrs: { id: 'after' } },
-    ], { data: { visible: true, tag: 'p' } });
+    ], { data: { visible: false, tag: 'p' } });
     form.showChildView('slot', fragment);
     const earlier = host.querySelector('#before');
     const later = host.querySelector('#after');
+    const boundary = earlier.nextSibling;
+    expect(boundary.nodeType).toBe(Node.COMMENT_NODE);
+    expect(boundary.nextSibling).toBe(later);
+    expect(calls).toEqual([]);
+
+    fragment.updateData({ visible: true, tag: 'p' });
     expect(host.querySelectorAll('output')).toHaveLength(1);
+    expect(calls).toEqual(['P']);
     fragment.updateData({ visible: true, tag: 'strong' });
     expect(host.querySelector('strong')?.textContent).toBe('Field');
     expect(host.querySelectorAll('output')).toHaveLength(1);
     fragment.updateData({ visible: false, tag: 'strong' });
     expect(host.querySelectorAll('output')).toHaveLength(0);
+    expect(calls).toEqual(['P', null, 'STRONG', null]);
+    expect(earlier.nextSibling).toBe(boundary);
+    expect(boundary.nextSibling).toBe(later);
     expect(host.querySelector('#before')).toBe(earlier);
     expect(host.querySelector('#after')).toBe(later);
     fragment.updateData({ visible: true, tag: 'strong' });
     expect(host.querySelector('strong')?.textContent).toBe('Field');
     expect(host.querySelectorAll('output')).toHaveLength(1);
+    expect(later.previousSibling).toBe(boundary);
+    form.getRegion('slot').empty();
+    expect(calls).toEqual(['P', null, 'STRONG', null, 'STRONG', null]);
+    expect(countComments(host)).toBe(0);
   } finally {
     region.destroy();
     host.remove();
@@ -155,6 +171,36 @@ it('keeps one outer insertion point for a keyed schema loop and retains the focu
     form.getRegion('slot').empty();
     expect(countComments(host)).toBe(0);
   } finally {
+    region.destroy();
+    host.remove();
+  }
+});
+
+it('releases a prepared branch ref when a later child throws without replacing the original error', () => {
+  const error = new Error('Broken child View');
+  const Broken = View.extend({ template() { throw error; } });
+  const refs = [];
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const view = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
+  const kit = attachFormKit(view);
+  const fragment = kit.schema({
+    if: '$visible', then: [
+      { $el: 'output', attrs: { ref: el => refs.push(el) } },
+      { $cmp: 'Broken' },
+    ],
+  }, { data: { visible: true }, views: { Broken } });
+  try {
+    region.show(view);
+    expect(() => view.showChildView('slot', fragment)).toThrow(error);
+    expect(refs).toHaveLength(2);
+    expect(refs[0].localName).toBe('output');
+    expect(refs[0].isConnected).toBe(false);
+    expect(refs[1]).toBeNull();
+    expect(host.querySelector('output')).toBeNull();
+    expect(countComments(host)).toBe(0);
+  } finally {
+    fragment.destroy();
     region.destroy();
     host.remove();
   }
