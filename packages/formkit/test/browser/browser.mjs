@@ -9,6 +9,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { build } from 'vite';
 import { stockKitchen } from './kitchen-browser.mjs';
 import { dynamicList } from './dynamic-list-browser.mjs';
+import { validationSummary } from './summary-browser.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const work = fileURLToPath(new URL('../tmp/browser', import.meta.url));
@@ -202,6 +203,7 @@ try {
         if (arm === 'marionette') { cases.stockDescriptions = stockDescriptions; }
         cases.stockKitchen = () => stockKitchen(browser, arm, origin);
         cases.dynamicList = () => dynamicList(browser, arm, origin);
+        cases.validationSummary = () => validationSummary(browser, arm, origin);
         for (const [scenario, test] of Object.entries(cases)) {
           const identity = { engine, version: browser.version(), arm, scenario };
           const observed = {};
