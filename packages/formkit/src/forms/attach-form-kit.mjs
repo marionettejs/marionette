@@ -15,7 +15,7 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
     const engine = new RuntimeObject(), fieldViews = new Map(), structures = new Map();
     const namesByParent = new WeakMap(), stopOwnership = new WeakMap(), closing = new WeakSet();
     Object.assign(engine, {
-      Dom:view.Dom, el:view.el,
+      Dom: view.Dom, el: view.el,
       claimFieldName(parent,name) {
         let names = namesByParent.get(parent);
         if (!names) {names = new Set();namesByParent.set(parent,names);}
@@ -34,7 +34,7 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
     const submit = createNativeSubmit(engine.node,lifetime.signal);
     // The native owner supports stock submit phases, not replacement Core handlers.
     engine.node.context.handlers.submit = submit;
-    if (!id) {view.Dom.setAttributes(view.el,{id:engine.node.props.id});}
+    if (!id) {view.Dom.setAttributes(view.el,{id: engine.node.props.id});}
     attached.add(view);
     const live = parent => {
       if (engine._ending || engine.isDestroyed() || closing.has(parent) || (parent !== engine.node && !structures.has(parent))) {
@@ -99,14 +99,14 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
       node: parent,
       group(name, {owner, defaultValue, ignore = false, preserve} = {}) {
         validateOwner(owner);
-        const group = createStructure(parent,{name,type:'group',defaultValue,ignore,preserve},parent.value ?? {});
+        const group = createStructure(parent,{name,type: 'group',defaultValue,ignore,preserve},parent.value ?? {});
         connectOwner(group,owner);
         return scope(group);
       },
-      list(name, {owner, defaultValue = [], preserve} = {}) {
-        validateOwner(owner);
-        const list = createStructure(parent,{name,type:'list',defaultValue,preserve},parent.value ?? {});
-        connectOwner(list,owner);
+      list(name, {owner: listOwner, defaultValue: listDefaultValue = [], preserve: listPreserve} = {}) {
+        validateOwner(listOwner);
+        const list = createStructure(parent,{name,type: 'list',defaultValue: listDefaultValue, preserve: listPreserve},parent.value ?? {});
+        connectOwner(list,listOwner);
         const rows = new Map();
         let source;
         const syncOrder = () => {
@@ -127,8 +127,8 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
             validateOwner(owner);
             if (rows.has(key)) {throw new Error('Duplicate form row key');}
             if (key == null) {throw new Error('Form rows need a model or an explicit key');}
-            const row = createStructure(list,{type:'group',defaultValue,index,preserve},{});
-            rows.set(key, {owner, node:row});
+            const row = createStructure(list,{type: 'group',defaultValue,index,preserve},{});
+            rows.set(key, {owner, node: row});
             connectOwner(row,owner,() => rows.delete(key));
             return scope(row);
           },
@@ -159,7 +159,7 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
           FragmentView = RuntimeView.extend({
             template() {},
             attachElContent() {this.getOption('renderFragment')(this);},
-            updateData(data) {this.getOption('applyData')(data);return this;},
+            updateData(nextData) {this.getOption('applyData')(nextData);return this;},
           }).setRenderer(() => undefined);
           fragmentClasses.set(RuntimeView,FragmentView);
         }
@@ -169,20 +169,20 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
             throw new TypeError('Schema View must use the form Marionette runtime');
           }
           const regionName = `schema-view-${++outlet}`;
-          const region = child.addRegion(regionName, {el:host});
+          const region = child.addRegion(regionName, {el: host});
           region.show(new ViewClass(props));
           return {destroy: () => child.removeRegion(regionName)};
         }]));
         const child = new FragmentView({
-          renderFragment(child) {
+          renderFragment(fragmentView) {
             if (owner) {return;}
             live(parent);
             owner = createSchemaOwner(engine, {
-              host:child.el, context:parent.context, parentNode:parent,
-              configScope:engine._configScopes.get(parent), domRoot:engine._domRoot,
-              props:{schema,data,library},
+              host: fragmentView.el, context: parent.context, parentNode: parent,
+              configScope: engine._configScopes.get(parent), domRoot: engine._domRoot,
+              props: {schema,data,library},
             });
-            if (child.isDestroyed() || engine._ending) {owner.destroy();}
+            if (fragmentView.isDestroyed() || engine._ending) {owner.destroy();}
           },
           applyData(next) {
             if (child.isDestroyed()) {return;}
@@ -209,17 +209,17 @@ export function createNativeFormAdapter({prepareEngine, connectValues, createFie
         }
         let field;
         const child = new FieldView({
-          renderField(child) {
+          renderField(fieldView) {
             if (field) {return;}
             live(parent);
             const node = createFieldNode(engine,parent,spec,parent.value ?? {});
             try {
-              field = createField(node,spec,engine,undefined,undefined,undefined,child.el);
+              field = createField(node,spec,engine,undefined,undefined,undefined,fieldView.el);
             } catch (error) {
               if (node.context) {node.destroy();}
               throw error;
             }
-            if (child.isDestroyed() || engine._ending) {field.destroy();}
+            if (fieldView.isDestroyed() || engine._ending) {field.destroy();}
           },
           applyField(next) {
             if (child.isDestroyed()) {return;}

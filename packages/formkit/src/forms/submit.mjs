@@ -8,7 +8,7 @@ const loading = createMessage({key: 'loading', value: true, visible: false});
 function untilDestroyed(promise, signal) {
   return new Promise((resolve,reject) => {
     const abort = () => resolve();
-    signal.addEventListener('abort', abort, {once:true});
+    signal.addEventListener('abort', abort, {once: true});
     if (signal.aborted) {
       signal.removeEventListener('abort', abort);
       abort();
@@ -40,7 +40,7 @@ export function createNativeSubmit(node, signal) {
       if (signal.aborted || current !== attempt) {return;}
     }
     const mark = field => {
-      if (!signal.aborted) {field.store.set(createMessage({key:'submitted',value:true,visible:false}));}
+      if (!signal.aborted) {field.store.set(createMessage({key: 'submitted',value: true,visible: false}));}
     };
     node.walk(mark);
     mark(node);
@@ -53,9 +53,9 @@ export function createNativeSubmit(node, signal) {
       if (typeof node.props.onSubmitInvalid === 'function') {node.props.onSubmitInvalid(node);}
       if (!signal.aborted && node.props.incompleteMessage !== false) {
         node.store.set(createMessage({
-          key:'incomplete', blocking:false, type:'ui',
-          value:node.props.incompleteMessage || 'Form incomplete.',
-          meta:{localize:node.props.incompleteMessage === undefined, i18nArgs:[{node}], showAsMessage:true},
+          key: 'incomplete', blocking: false, type: 'ui',
+          value: node.props.incompleteMessage || 'Form incomplete.',
+          meta: {localize: node.props.incompleteMessage === undefined, i18nArgs: [{node}], showAsMessage: true},
         }));
       }
       return;

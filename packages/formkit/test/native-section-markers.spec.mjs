@@ -4,27 +4,27 @@ import { attachFormKit } from '../src/index.mjs';
 
 const countComments = root => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
-  let total=0;
+  let total = 0;
   while (walker.nextNode()) {total++;}
   return total;
 };
 
 it('renders stock inputs as owned Views and destroys their nodes', () => {
   const fields = [
-    {name:'text',type:'text',label:'Text'},
-    {name:'notes',type:'textarea',label:'Notes'},
-    {name:'choice',type:'select',label:'Choice',options:['One','Two']},
-    {name:'options',type:'radio',label:'Options',options:['One','Two']},
-    {name:'checks',type:'checkbox',label:'Checks',options:['One','Two']},
+    {name: 'text',type: 'text',label: 'Text'},
+    {name: 'notes',type: 'textarea',label: 'Notes'},
+    {name: 'choice',type: 'select',label: 'Choice',options: ['One','Two']},
+    {name: 'options',type: 'radio',label: 'Options',options: ['One','Two']},
+    {name: 'checks',type: 'checkbox',label: 'Checks',options: ['One','Two']},
   ];
-  const host=document.createElement('main');
+  const host = document.createElement('main');
   document.body.append(host);
-  const region=new Region({el:host});
-  const form=new View({
-    tagName:'form',template:()=>fields.map(({name})=>`<div data-field="${name}"></div>`).join(''),
-    regions:Object.fromEntries(fields.map(({name})=>[name,`[data-field="${name}"]`])),
+  const region = new Region({el: host});
+  const form = new View({
+    tagName: 'form',template: ()=>fields.map(({name})=>`<div data-field="${name}"></div>`).join(''),
+    regions: Object.fromEntries(fields.map(({name})=>[name,`[data-field="${name}"]`])),
   });
-  const kit=attachFormKit(form);
+  const kit = attachFormKit(form);
   try {
     region.show(form);
     for (const spec of fields) {
@@ -39,25 +39,25 @@ it('renders stock inputs as owned Views and destroys their nodes', () => {
 });
 
 it('switches conditional and dynamic branches without touching siblings or leaking markers', () => {
-  const host=document.createElement('main');
+  const host = document.createElement('main');
   document.body.append(host);
-  const region=new Region({el:host});
-  const form=new View({tagName:'form',template:()=>'<div class="slot"></div>',regions:{slot:'.slot'}});
-  const kit=attachFormKit(form);
+  const region = new Region({el: host});
+  const form = new View({tagName: 'form',template: ()=>'<div class="slot"></div>',regions: {slot: '.slot'}});
+  const kit = attachFormKit(form);
   try {
     region.show(form);
-    const fragment=kit.schema([
-      {$el:'button',attrs:{id:'before'},children:'Before'},
-      {if:'$live',then:{$el:'$tag',attrs:{id:'switch'},children:['One',{$el:'span',children:'Two'}]},else:{$el:'p',attrs:{id:'placeholder'},children:'Empty'}},
-      {$el:'button',attrs:{id:'after'},children:'After'},
-    ],{data:{live:true,tag:'div'}});
+    const fragment = kit.schema([
+      {$el: 'button',attrs: {id: 'before'},children: 'Before'},
+      {if: '$live',then: {$el: '$tag',attrs: {id: 'switch'},children: ['One',{$el: 'span',children: 'Two'}]},else: {$el: 'p',attrs: {id: 'placeholder'},children: 'Empty'}},
+      {$el: 'button',attrs: {id: 'after'},children: 'After'},
+    ],{data: {live: true,tag: 'div'}});
     form.showChildView('slot',fragment);
-    const before=host.querySelector('#before'),after=host.querySelector('#after');
+    const before = host.querySelector('#before'),after = host.querySelector('#after');
     before.focus();
     expect(host.querySelector('#switch').tagName).toBe('DIV');
-    fragment.updateData({live:true,tag:'p'});
+    fragment.updateData({live: true,tag: 'p'});
     expect(host.querySelector('#switch').tagName).toBe('P');
-    fragment.updateData({live:false,tag:'p'});
+    fragment.updateData({live: false,tag: 'p'});
     expect(host.querySelector('#switch')).toBeNull();
     expect(host.querySelector('#placeholder')).not.toBeNull();
     expect(host.querySelector('#before')).toBe(before);
