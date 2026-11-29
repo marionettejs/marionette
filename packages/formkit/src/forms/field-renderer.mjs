@@ -321,12 +321,12 @@ function fieldIdentity(view,parent,spec,index) {
   if (!keys.has(key)) {keys.set(key,Symbol('anonymous field'));}
   return keys.get(key);
 }
-export function fieldEntries(view,parent,specs) {
+function fieldEntries(view,parent,specs) {
   const entries = specs.map((spec,index)=>[fieldIdentity(view,parent,spec,index),spec]);
   if (new Set(entries.map(([key])=>key)).size !== entries.length) {throw new TypeError('Unique sibling field keys required');}
   return entries;
 }
-export function reconcile(view,parent,map,specs,anchor,initial,placeFirst) {
+export function reconcile(view,parent,map,specs,anchor,initial) {
   const entries = fieldEntries(view,parent,specs);
   for (const [key,spec] of entries) {const existing = map.get(key);if (existing && (existing.node.props.type !== (spec.type ?? 'text') || !Object.is(existing.spec.key,spec.key))) {existing.destroy();map.delete(key);}}
   const names = new Set(entries.map(([key])=>key));
@@ -334,8 +334,7 @@ export function reconcile(view,parent,map,specs,anchor,initial,placeFirst) {
   for (const [key,spec] of entries) {
     let field = map.get(key);
     if (!field) {
-      const node = view._initialNodes?.get(parent)?.get(key) ?? createFieldNode(view,parent,spec,initial);
-      view._initialNodes?.get(parent)?.delete(key);
+      const node = createFieldNode(view,parent,spec,initial);
       const value = Object.hasOwn(initial ?? {},spec.name) ? initial[spec.name] : (modelValue(spec) !== undefined ? cloneAny(modelValue(spec)) : cloneAny(spec.defaultValue));
       field = createField(node,spec,view,value);map.set(key,field);
     } else {field.update(spec);}
@@ -355,7 +354,6 @@ export function reconcile(view,parent,map,specs,anchor,initial,placeFirst) {
   const elements = entries.map(([key])=>map.get(key).el).filter(element=>!element.parentNode || element.parentNode === anchor.parentNode);
   const active = anchor.getRootNode().activeElement ?? anchor.ownerDocument.activeElement;
   const pivot = elements.findIndex(element=>element.contains(active));
-  if (placeFirst?.(elements,pivot)) {return;}
   const place = (first,last,cursor)=>{for (let i = last;i >= first;i--) {const element = elements[i];if (element.nextSibling !== cursor) {insertNode(view._formKitDom,anchor.parentNode,element,cursor);}cursor = element;}};
   // Moving a focused ancestor with insertBefore blurs it in real browsers.
   // Keep that retained subtree attached; move only its siblings around it.
@@ -381,16 +379,19 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
     scope._ending = true;
     stopAttachment();
     unsubscribe();
-    if (bulkRemovalRoot) {
-      scope._layoutController?.[destroyWithRemovalRoot](bulkRemovalRoot);
-    } else {
-      scope._layoutController?.destroy();
+    try {
+      if (bulkRemovalRoot) {
+        scope._layoutController?.[destroyWithRemovalRoot](bulkRemovalRoot);
+      } else {
+        scope._layoutController?.destroy();
+      }
+      for (const field of scope.fields.values()) {field.disposeView(removeDom, bulkRemovalRoot);}
+    } finally {
+      for (const field of scope.fields.values()) {field.disposeNodes();}
+      scope.fields.clear();
+      scope._anonymousKeys = new WeakMap();
+      if (removeDom) {removeNode(Dom, anchor);}
     }
-    for (const field of scope.fields.values()) {field.disposeView(removeDom, bulkRemovalRoot);}
-    for (const field of scope.fields.values()) {field.disposeNodes();}
-    scope.fields.clear();
-    scope._anonymousKeys = new WeakMap();
-    if (removeDom) {removeNode(Dom, anchor);}
   };
   const refresh = ()=>{if (!dead) {scope._layoutController?.updateData(current?.data ?? {});}};
   const changed = ()=>{if (dead || pending) {return;}pending = true;queueMicrotask(()=>{pending = false;refresh();});};
@@ -410,7 +411,10 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
       createLayoutController({form: scope,schema: next.schema ?? [],data: scope._schemaData,components: scope.components,slots});
     } else {refresh();}
   };
-  try {update(props);attached();queueMicrotask(attached);} catch (error) {dispose();throw error;}
+  try {update(props);attached();queueMicrotask(attached);} catch (error) {
+    try {dispose();} catch { /* Preserve the schema construction error. */ }
+    throw error;
+  }
   return {update,refresh,destroy(remove = true,root) {if (dead) {return;}removeDom = remove;bulkRemovalRoot = root ?? (remove ? host : undefined);dispose();}};
 }
 

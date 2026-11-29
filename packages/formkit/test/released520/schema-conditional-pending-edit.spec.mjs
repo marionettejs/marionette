@@ -1,7 +1,7 @@
-import { diagnostics, metricsOf } from '../diagnostics.mjs';
+import { destroyReceipts, openForm } from '../fixtures/native-form-consumer.mjs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { Region } from 'marionette';
-import { FormKitView } from '@mnjs/formkit';
+import { Region, View } from 'marionette';
+import { attachFormKit } from '@mnjs/formkit';
 
 const owners = [];
 afterEach(() => {
@@ -17,31 +17,28 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
   vi.useFakeTimers();
   const host = document.createElement('main');
   document.body.append(host);
-  const region = new Region({ el: host });
+  const destroyed = destroyReceipts();
+  const { kit: form, owner: view, region } = openForm({ attachFormKit }, { Region, View }, { host });
   owners.push(region);
-  const view = new FormKitView({
-    [diagnostics]: true,
-    formProps: { actions: false },
-    data: { shown: true },
-    schema: [
-      { $formkit: 'text', if: '$shown', name: 'conditional', key: 'conditional',
-        label: 'Conditional', value: 'Conditional initial', config: { delay: 80 } },
-      { $formkit: 'text', name: 'sibling', key: 'sibling',
-        label: 'Sibling', value: 'Sibling initial', config: { delay: 30 } }
-    ]
-  });
-  region.show(view);
+  destroyed.watch(form.node);
+  const watch = node => destroyed.watch(node);
+  const fragment = view.showChildView('fields', form.schema([
+    { $formkit: 'text', if: '$shown', name: 'conditional', key: 'conditional',
+      label: 'Conditional', value: 'Conditional initial', config: { delay: 80 }, onNode: watch },
+    { $formkit: 'text', name: 'sibling', key: 'sibling',
+      label: 'Sibling', value: 'Sibling initial', config: { delay: 30 }, onNode: watch },
+  ], { data: { shown: true } }));
   const facts = [], changes = [];
-  view.observeFieldCommits(fact => facts.push(fact));
+  form.observeFieldCommits(fact => facts.push(fact));
   view.on('form:change', values => changes.push(structuredClone(values)));
   const settle = async() => {
-    const fence = view.whenPendingEditsSettled();
+    const fence = form.whenPendingEditsSettled();
     await vi.runAllTimersAsync();
     await fence;
   };
   await settle();
-  const oldNode = view.node.at('conditional');
-  const siblingNode = view.node.at('sibling');
+  const oldNode = form.node.at('conditional');
+  const siblingNode = form.node.at('sibling');
   const oldInput = host.querySelector('input[name="conditional"]');
   const siblingInput = host.querySelector('input[name="sibling"]');
   expect(oldNode).toBeDefined();
@@ -70,7 +67,7 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
   expect(oldInput.value).toBe('Retired pending edit');
   expect(oldNode.isSettled).toBe(false);
   let resolved = false;
-  const pending = view.whenPendingEditsSettled().then(() => { resolved = true; });
+  const pending = form.whenPendingEditsSettled().then(() => { resolved = true; });
   // Only the disappearing field is pending here; the sibling cannot mask an unqueued edit.
   await vi.advanceTimersByTimeAsync(10);
   expect(resolved).toBe(false);
@@ -82,13 +79,13 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
   expect(oldNode.value).toBe('Conditional prior');
   expect(siblingNode.value).toBe('Sibling prior');
 
-  view.updateData({ shown: false });
+  fragment.updateData({ shown: false });
   await vi.advanceTimersByTimeAsync(0);
   expect(host.querySelector('input[name="conditional"]')).toBeNull();
   expect(oldInput.isConnected).toBe(false);
-  expect(view.node.at('conditional')).toBeUndefined();
-  expect(Object.hasOwn(view.getValues(), 'conditional')).toBe(false);
-  expect(view.node.at('sibling')).toBe(siblingNode);
+  expect(form.node.at('conditional')).toBeUndefined();
+  expect(Object.hasOwn(form.getValues(), 'conditional')).toBe(false);
+  expect(form.node.at('sibling')).toBe(siblingNode);
   expect(host.querySelector('input[name="sibling"]')).toBe(siblingInput);
   expect(siblingInput.isConnected).toBe(true);
   expect(resolved).toBe(false);
@@ -100,7 +97,7 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
   await vi.advanceTimersByTimeAsync(1);
   await pending;
   expect(resolved).toBe(true);
-  expect(view.getValues()).toEqual({ sibling: 'Surviving pending edit' });
+  expect(form.getValues()).toEqual({ sibling: 'Surviving pending edit' });
   const surviving = facts.filter(fact => fact.node === siblingNode);
   expect(surviving.map(fact => [fact.path, fact.value, fact.generation])).toEqual([
     [['sibling'], 'Surviving pending edit', siblingFact.generation]
@@ -109,21 +106,21 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
 
   // Cross the removed producer's original deadline, not merely its DOM removal.
   await vi.advanceTimersByTimeAsync(100);
-  expect(view.getValues()).toEqual({ sibling: 'Surviving pending edit' });
+  expect(form.getValues()).toEqual({ sibling: 'Surviving pending edit' });
   expect(facts.some(fact => fact.value === 'Retired pending edit')).toBe(false);
   expect(changes.some(values => values.conditional === 'Retired pending edit')).toBe(false);
   type(siblingInput, 'Sibling next');
   await settle();
-  expect(view.node.at('sibling')).toBe(siblingNode);
+  expect(form.node.at('sibling')).toBe(siblingNode);
   expect(host.querySelector('input[name="sibling"]')).toBe(siblingInput);
   expect(facts.filter(fact => fact.node === siblingNode).map(fact => [fact.value, fact.generation])).toEqual([
     ['Surviving pending edit', siblingFact.generation],
     ['Sibling next', siblingFact.generation]
   ]);
 
-  view.updateData({ shown: true });
+  fragment.updateData({ shown: true });
   await settle();
-  const freshNode = view.node.at('conditional');
+  const freshNode = form.node.at('conditional');
   const freshInput = host.querySelector('input[name="conditional"]');
   expect(freshNode).toBeDefined();
   expect(freshNode).not.toBe(oldNode);
@@ -131,7 +128,7 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
   expect(freshInput).not.toBe(oldInput);
   expect(freshInput.isConnected).toBe(true);
   expect(freshInput.value).toBe('Conditional initial');
-  expect(view.node.at('sibling')).toBe(siblingNode);
+  expect(form.node.at('sibling')).toBe(siblingNode);
   expect(host.querySelector('input[name="sibling"]')).toBe(siblingInput);
   expect(siblingInput.value).toBe('Sibling next');
   const deliveredBefore = facts.length;
@@ -143,8 +140,8 @@ it('retires a conditionally hidden pending edit without retiring its sibling, th
   expect(freshFacts[0].value).toBe('Fresh generation edit');
   expect(freshFacts[0].generation).not.toBe(oldFact.generation);
   expect(facts.some(fact => fact.value === 'Retired pending edit')).toBe(false);
-  expect(view.getValues()).toEqual({ conditional: 'Fresh generation edit', sibling: 'Sibling next' });
+  expect(form.getValues()).toEqual({ conditional: 'Fresh generation edit', sibling: 'Sibling next' });
   region.destroy();
   expect(host.childNodes).toHaveLength(0);
-  expect(metricsOf(view).coreNodesCreated).toBe(metricsOf(view).coreNodesDestroyed);
+  destroyed.assertComplete(4);
 });

@@ -1,12 +1,15 @@
-import { diagnostics, metricsOf } from '../diagnostics.mjs';
+import { destroyReceipts } from '../fixtures/native-form-consumer.mjs';
+import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { Region } from 'marionette';
 
 const owners = [];
 function create(fields, values) {
-  const host = document.createElement('main');
-  document.body.append(host);
-  const api = mount({ host, fields, values, [diagnostics]: true, formProps: { actions: false } });
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const owner = createAttachedFormView({ values }, fields);
+  region.show(owner);
+  const api = { ...owner.form, owner, destroy: () => region.destroy() };
   owners.push(api);
   return { api, host };
 }
@@ -54,7 +57,7 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
     await settle(api); callback.mockClear();
     const node = api.node.at('answer'); const input = host.querySelector('input');
     await edit(api, input, 'Edited');
-    api.setFields([{ name: 'answer', modelValue: 'External', 'onUpdate:modelValue': callback }]);
+    api.owner.getChildView('0').updateField({ modelValue: 'External' });
     await settle(api);
     expect(callback.mock.calls).toEqual([['Edited'], ['External']]);
     expect(api.node.at('answer')).toBe(node); expect(host.querySelector('input')).toBe(input);
@@ -64,7 +67,7 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
     const callback = vi.fn();
     const { api } = create([{ name: 'answer', [callbackKey]: callback }], { answer: 'Start' });
     await settle(api); callback.mockClear();
-    const changed = vi.fn(); api.form.on('form:change', changed);
+    const changed = vi.fn(); api.owner.on('form:change', changed);
     api.setValues({ answer: 'External' }, { notify: false });
     await settle(api);
     expect(api.getValues()).toEqual({ answer: 'External' });
@@ -90,7 +93,7 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
     const path = type === 'group' ? 'box.answer' : 'box.0';
     const node = api.node.at(path); const input = host.querySelector('input');
     await edit(api, input, 'Edited');
-    api.setFields([{ ...fields[0], children: [{ ...child, label: 'Updated' }] }]);
+    api.owner.getChildView('0').updateField({ children: [{ ...child, label: 'Updated' }] });
     await settle(api);
     expect(callback.mock.calls).toEqual([['Edited']]);
     expect(api.node.at(path)).toBe(node); expect(host.querySelector('input')).toBe(input);
@@ -103,10 +106,13 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
     const result = create([{ name: 'answer', 'onUpdate:modelValue': callback }], { answer: 'Start' });
     api = result.api; await settle(api); callback.mockClear();
     const input = result.host.querySelector('input');
+    const destroyed = destroyReceipts();
+    destroyed.watch(api.node);
+    destroyed.watch(api.node.at('answer'));
     await edit(api, input, 'Edited');
     expect(callback.mock.calls).toEqual([['Edited']]);
-    expect(api.form.isDestroyed()).toBe(true);
-    expect(metricsOf(api).coreNodesCreated).toBe(metricsOf(api).coreNodesDestroyed);
+    expect(api.owner.isDestroyed()).toBe(true);
+    destroyed.assertComplete(2);
     input.value = 'Late'; input.dispatchEvent(new Event('input', { bubbles: true }));
     await Promise.resolve();
     expect(callback).toHaveBeenCalledTimes(1);

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { openAnswer } from '../fixtures/open-answer.mjs';
 import { createNode } from '@formkit/core';
 const owners = [];
 function create() {
-  const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields: [{ name: 'answer', config: { delay: 20 } }], values: { answer: 'Start' }, formProps: { actions: false } });
-  owners.push(api); return api;
+  const api = openAnswer({ values: { answer: 'Start' } }, { name: 'answer', config: { delay: 20 } });
+  owners.push(api);
+  return api;
 }
 afterEach(() => { owners.splice(0).reverse().forEach(api => api.destroy()); document.body.replaceChildren(); vi.useRealTimers(); });
 

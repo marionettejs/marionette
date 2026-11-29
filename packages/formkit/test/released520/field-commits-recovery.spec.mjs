@@ -1,12 +1,16 @@
-import { diagnostics, metricsOf } from '../diagnostics.mjs';
+import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { Region } from 'marionette';
 
 const owners = [];
 function create(fields, values, options = {}) {
-  const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields, values, formProps: { actions: false }, ...options });
-  owners.push(api); return { api, host };
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const owner = createAttachedFormView({ values, ...options }, fields);
+  region.show(owner);
+  const api = { ...owner.form, owner, destroy: () => region.destroy() };
+  owners.push(api);
+  return { api, host };
 }
 afterEach(() => {
   owners.splice(0).reverse().forEach(api => api.destroy());
@@ -36,7 +40,7 @@ describe('captured field commits and pending-edit fence', () => {
     const { api } = create([{ name: 'box', type: 'group', children: [{ name: 'a' }, { name: 'b' }] }], { box: { a: '0', b: '0' } });
     const facts = [], whole = [];
     api.observeFieldCommits(fact => facts.push(fact));
-    api.form.on('form:change', values => whole.push(structuredClone(values)));
+    api.owner.on('form:change', values => whole.push(structuredClone(values)));
     api.node.at('box.b').input('2'); api.node.at('box.a').input('1');
     await api.whenPendingEditsSettled();
     expect(facts.map(fact => [fact.path, fact.value])).toEqual([[['box', 'b'], '2'], [['box', 'a'], '1']]);
@@ -56,7 +60,7 @@ describe('captured field commits and pending-edit fence', () => {
     await Promise.resolve(); expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(Math.max(...nodes.map(node => node.props.delay)));
     await pending;
-    const changes = []; api.form.on('form:change', value => changes.push(value));
+    const changes = []; api.owner.on('form:change', value => changes.push(value));
     api.setValues(remote, { notify: false }); const incomingFence = api.whenPendingEditsSettled();
     await vi.advanceTimersByTimeAsync(Math.max(...nodes.map(node => node.props.delay))); await incomingFence;
     expect(api.getValues()).toEqual(remote); expect(changes).toEqual([]);
@@ -96,7 +100,7 @@ describe('field commit ownership, data and conservative provenance', () => {
     const { api } = create([{ name: 'answer' }], { answer: 'Start' }); const facts = [];
     api.observeFieldCommits(fact => facts.push(fact));
     api.node.at('answer').input('Core', false); await api.whenPendingEditsSettled();
-    const whole = vi.fn(); api.form.on('form:change', whole);
+    const whole = vi.fn(); api.owner.on('form:change', whole);
     api.setValues({ answer: 'External' }, { source: 'user', notify: false }); await api.whenPendingEditsSettled();
     expect(whole).not.toHaveBeenCalled();
     const count = facts.length; api.setValues({ answer: 'External' }, { notify: false }); await api.whenPendingEditsSettled();
@@ -166,7 +170,7 @@ describe('field commit ownership, data and conservative provenance', () => {
   it('retires replaced generations and cancels their queued facts', async() => {
     const { api } = create([{ name: 'answer', key: 'old' }], { answer: 'Start' }); const facts = [];
     api.observeFieldCommits(fact => facts.push(fact)); const old = api.node.at('answer'); old.input('first', false); await api.whenPendingEditsSettled();
-    const generation = facts[0].generation; old.input('canceled', false); api.setFields([{ name: 'answer', key: 'new' }]); await api.whenPendingEditsSettled();
+    const generation = facts[0].generation; old.input('canceled', false); api.owner.showChildView('0', api.field({ name: 'answer', key: 'new' })); await api.whenPendingEditsSettled();
     const next = api.node.at('answer'); next.input('next', false); await api.whenPendingEditsSettled();
     expect(facts.some(fact => fact.value === 'canceled')).toBe(false);
     expect(facts.at(-1).node).toBe(next); expect(next).not.toBe(old); expect(facts.at(-1).generation).not.toBe(generation);
@@ -200,21 +204,36 @@ describe('field commit ownership, data and conservative provenance', () => {
     await expect(api.whenPendingEditsSettled()).rejects.toMatchObject({ name: 'AbortError' });
   });
 
-  it('supports AbortSignal reasons and releases fence-only receipts', async() => {
-    vi.useFakeTimers(); const { api } = create([{ name: 'answer', config: { delay: 20 } }], { answer: 'Start' }, { [diagnostics]: true });
-    api.node.at('answer').input('Pending'); const controller = new AbortController(); const reason = new Error('caller canceled');
-    const pending = api.whenPendingEditsSettled({ signal: controller.signal }); const outcome = pending.then(() => ({ resolved: true }), error => ({ resolved: false, error })); controller.abort(reason);
-    const result = await outcome; expect(result.resolved).toBe(false); expect(result.error).toBe(reason);
-    expect(metricsOf(api).fieldCommitReceipts).toBe(0); expect(metricsOf(api).fieldCommitSnapshots).toBe(0);
+  it('supports AbortSignal reasons and releases the caller abort listener', async() => {
+    vi.useFakeTimers(); const { api } = create([{ name: 'answer', config: { delay: 20 } }], { answer: 'Start' });
+    api.node.at('answer').input('Pending');
+    const controller = new AbortController(), reason = new Error('caller canceled');
+    const off = vi.spyOn(controller.signal, 'removeEventListener');
+    const pending = api.whenPendingEditsSettled({ signal: controller.signal });
+    const outcome = pending.then(() => ({ resolved: true }), error => ({ resolved: false, error }));
+    controller.abort(reason);
+    expect(await outcome).toEqual({ resolved: false, error: reason });
+    expect(off).toHaveBeenCalledWith('abort', expect.any(Function));
     await vi.advanceTimersByTimeAsync(20);
+    await api.whenPendingEditsSettled();
   });
 
-  it('does no opt-in observation work by default and no snapshots for a fence-only wait', async() => {
-    const { api } = create([{ name: 'answer' }], { answer: 'Start' }, { [diagnostics]: true }); api.node.at('answer').input('Core', false); await api.node.settled;
-    expect(Object.hasOwn(metricsOf(api), 'fieldCommitSnapshots')).toBe(false);
-    await api.whenPendingEditsSettled(); expect(metricsOf(api).fieldCommitSnapshots).toBe(0); expect(metricsOf(api).fieldCommitReceipts).toBe(0);
-    const stop = api.observeFieldCommits(() => {}); expect(metricsOf(api).fieldCommitSnapshots).toBeGreaterThan(0); stop();
-    expect(metricsOf(api).fieldCommitReceipts).toBe(0);
+  it('does not capture values for a fence-only wait', async() => {
+    const { api } = create([{ name: 'answer' }], { answer: 'Start' });
+    const captured = vi.fn(() => 1);
+    await api.node.at('answer').input({ get payload() {return captured();} }, false);
+    await Promise.resolve();
+    // Core and field bindings may legitimately read the value during input.
+    // Count only the fence and observer operations after that input settled.
+    captured.mockClear();
+    await api.whenPendingEditsSettled();
+    expect(captured).not.toHaveBeenCalled();
+    const stop = api.observeFieldCommits(() => {});
+    expect(captured).toHaveBeenCalled();
+    stop();
+    captured.mockClear();
+    await api.whenPendingEditsSettled();
+    expect(captured).not.toHaveBeenCalled();
   });
 
   it('does not wait for asynchronous validation', async() => {
@@ -227,7 +246,7 @@ describe('field commit ownership, data and conservative provenance', () => {
   it('keeps synthetic DOM edits and direct Core writes from another DOM handler unknown', async() => {
     const { api, host } = create([{ name: 'answer' }], { answer: 'Start' }); const facts = []; api.observeFieldCommits(fact => facts.push(fact));
     const input = host.querySelector('input'); input.value = 'DOM'; input.dispatchEvent(new Event('input', { bubbles: true })); await api.whenPendingEditsSettled();
-    const custom = document.createElement('input'); api.form.el.append(custom);
+    const custom = document.createElement('input'); api.owner.el.append(custom);
     custom.addEventListener('input', () => api.node.at('answer').input('Direct', false)); custom.dispatchEvent(new Event('input', { bubbles: true })); await api.whenPendingEditsSettled();
     expect(facts.map(fact => [fact.value, fact.source])).toEqual([['DOM', 'unknown'], ['Direct', 'unknown']]);
   });
@@ -249,7 +268,7 @@ describe('field commit ownership, data and conservative provenance', () => {
 describe('reentrant topology preserves surviving observation', () => {
   it('retires one field inside delivery while continuing its surviving sibling', async() => {
     const { api } = create([{ name: 'a' }, { name: 'b' }], { a: '0', b: '0' }); const facts = []; const survivor = api.node.at('b');
-    api.observeFieldCommits(fact => { facts.push([fact.path, fact.value]); if (fact.path[0] === 'a') { api.setFields([{ name: 'b' }]); } });
+    api.observeFieldCommits(fact => { facts.push([fact.path, fact.value]); if (fact.path[0] === 'a') { api.owner.getRegion('0').empty(); } });
     api.node.at('a').input('A', false); survivor.input('B', false); await api.whenPendingEditsSettled();
     expect(facts).toEqual([[['a'], 'A'], [['b'], 'B']]); expect(api.node.at('b')).toBe(survivor);
     survivor.input('next', false); await api.whenPendingEditsSettled(); expect(facts.at(-1)).toEqual([['b'], 'next']);
@@ -301,7 +320,7 @@ describe('public group settlement and retirement boundaries', () => {
     vi.useFakeTimers(); const { api } = create([{ name: 'box', type: 'group', children: [{ name: 'a', config: { delay: 20 } }, { name: 'b', config: { delay: 20 } }] }], { box: { a: '0', b: '0' } });
     const facts = []; api.observeFieldCommits(fact => facts.push(fact)); const group = api.node.at('box');
     api.node.at('box.a').input('local-a'); api.node.at('box.b').input('local-b'); const exactGroupPromise = group.settled;
-    const fence = api.whenPendingEditsSettled(); api.setFields([]); await vi.advanceTimersByTimeAsync(20); await fence;
+    const fence = api.whenPendingEditsSettled(); api.owner.getRegion('0').empty(); await vi.advanceTimersByTimeAsync(20); await fence;
     expect(api.getValues()).toEqual({}); expect(facts).toEqual([]);
     await vi.advanceTimersByTimeAsync(20); await exactGroupPromise;
     expect(facts).toEqual([]); expect(api.getValues()).toEqual({});

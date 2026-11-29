@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { Application, View } from 'marionette';
-import { attachFormKit, mount } from '@mnjs/formkit';
+import { Application, Region, View } from 'marionette';
+import { attachFormKit } from '@mnjs/formkit';
 
 it('reads live form and group values from a Marionette Region without mirroring data', async() => {
   const host = document.body.appendChild(document.createElement('main'));
@@ -126,24 +126,24 @@ it('reads live form and group values from a Marionette Region without mirroring 
 
 it('leaves explicit data aliases in an ordinary FormKitSchema component alone', () => {
   const host = document.body.appendChild(document.createElement('main'));
-  const form = mount({
-    host,
-    schema: {
-      $cmp: 'FormKitSchema',
-      props: {
-        '__raw__schema': [
-          { $el: 'span', attrs: { class: 'schema-values' }, children: '$values' },
-          { $el: 'span', attrs: { class: 'schema-value' }, children: '$value' },
-        ],
-        data: { values: 'Given values', value: 'Given value' },
-      },
+  const region = new Region({ el: host });
+  const owner = new View({ tagName: 'form', template: () => '<div class="layout"></div>', regions: { layout: '.layout' } });
+  const form = attachFormKit(owner);
+  region.show(owner);
+  owner.showChildView('layout', form.schema({
+    $cmp: 'FormKitSchema',
+    props: {
+      '__raw__schema': [
+        { $el: 'span', attrs: { class: 'schema-values' }, children: '$values' },
+        { $el: 'span', attrs: { class: 'schema-value' }, children: '$value' },
+      ],
+      data: { values: 'Given values', value: 'Given value' },
     },
-    formProps: { actions: false },
-  });
+  }));
   try {
     expect(host.querySelector('.schema-values').textContent).toBe('Given values');
     expect(host.querySelector('.schema-value').textContent).toBe('Given value');
-  } finally { form.destroy(); host.remove(); }
+  } finally { region.destroy(); host.remove(); }
 });
 
 it('keeps the attached form values distinct from an ignored Core group', async() => {

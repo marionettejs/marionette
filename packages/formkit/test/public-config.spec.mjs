@@ -1,8 +1,8 @@
-import { FormApplication } from './fixtures/form-application.mjs';
+import { AttachedFormApplication, createAttachedFormView } from './fixtures/attached-form-application.mjs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Region } from 'marionette';
 import { inputs } from '@formkit/inputs';
-import { FormKitView, defaultConfig, mount } from '@mnjs/formkit';
+import { defaultConfig } from '@mnjs/formkit';
 
 const owners = [];
 const requiredField = { name: 'answer', label: 'Answer', validation: 'required', validationVisibility: 'live' };
@@ -16,19 +16,14 @@ function host() {
   return target;
 }
 const roots = {
-  mount(options, form) {
+  attached(options, { fields, ...settings }) {
     const target = host();
-    own(mount({ ...options, ...form, host: target }));
-    return target;
-  },
-  view(options, form) {
-    const target = host();
-    own(new Region({ el: target })).show(new FormKitView({ ...options, ...form }));
+    own(new Region({ el: target })).show(createAttachedFormView({ ...options, ...settings }, fields));
     return target;
   },
   async application(options, form) {
     const target = host();
-    const app = own(new FormApplication({ region: { el: target }, config: options, form }));
+    const app = own(new AttachedFormApplication({ region: { el: target }, config: options, form }));
     await expect(app.start()).resolves.toBe(true);
     return target;
   },
@@ -43,7 +38,7 @@ it.each(Object.keys(roots))('%s uses the supplied locale and honors explicit con
     fr: { validation: { required: 'French required sentinel' } },
     es: { validation: { required: 'Spanish required sentinel' } },
   };
-  const form = { fields: [requiredField], formProps: { actions: false } };
+  const form = { fields: [requiredField] };
   const french = await roots[root]({ locale: 'fr', locales }, form);
   await vi.waitFor(() => expect(french.textContent).toContain('French required sentinel'), { timeout: 300 });
   const spanish = await roots[root]({ locale: 'fr', config: { locale: 'es' }, locales }, form);
@@ -55,7 +50,7 @@ it.each(Object.keys(roots))('%s runs prepared defaultConfig validation once', as
   const target = await roots[root](defaultConfig({
     rules: { checked },
     messages: { en: { validation: { checked: 'Checked once sentinel' } } },
-  }), { fields: [{ ...requiredField, validation: 'checked', value: 'ready' }], formProps: { actions: false } });
+  }), { fields: [{ ...requiredField, validation: 'checked', value: 'ready' }] });
   await vi.waitFor(() => expect(target.textContent).toContain('Checked once sentinel'), { timeout: 300 });
   expect(checked).toHaveBeenCalledTimes(1);
 });
@@ -72,7 +67,6 @@ it.each(Object.keys(roots))('%s keeps field and rule overrides made after prepar
   const overrides = { rules: { checked }, inputs: { customInput: inputs.text } };
   const form = {
     fields: [{ ...requiredField, type: 'custom-input', validation: 'checked', value: 'ready' }],
-    formProps: { actions: false },
   };
   const target = root === 'application' ? await roots[root](prepared, { ...form, ...overrides }) :
     await roots[root]({ ...prepared, ...overrides }, form);
@@ -85,27 +79,26 @@ it.each(Object.keys(roots))('%s keeps field and rule overrides made after prepar
 
 it('uses prepared plugins verbatim in an explicitly raw pipeline', async() => {
   const checked = vi.fn(() => false);
-  const target = roots.mount({ ...defaultConfig({
+  const target = roots.attached({ ...defaultConfig({
     rules: { checked },
     messages: { en: { validation: { checked: 'Raw sentinel' } } },
   }), defaultConfig: false }, {
     fields: [{ ...requiredField, validation: 'checked', value: 'ready' }],
-    formProps: { actions: false },
   });
   await vi.waitFor(() => expect(target.textContent).toContain('Raw sentinel'), { timeout: 300 });
   expect(checked).toHaveBeenCalledTimes(1);
 });
 
-it.each(['mount', 'application'])('%s preserves explicitly contributed plugin lists and blocks invalid Save', async(root) => {
+it.each(['attached', 'application'])('%s preserves explicitly contributed plugin lists and blocks invalid Save', async(root) => {
   const checked = vi.fn(() => false), submitted = vi.fn(), invalid = vi.fn();
   const prepared = defaultConfig({
     rules: { checked },
     messages: { en: { validation: { checked: 'Plugin list sentinel' } } },
   });
   const field = { ...requiredField, validation: 'checked', value: 'ready' };
-  const form = { fields: [field], formProps: { actions: false }, onSubmit: submitted, onSubmitInvalid: invalid };
+  const form = { fields: [field], onSubmit: submitted, onSubmitInvalid: invalid };
   const plugins = [...prepared.plugins];
-  const target = root === 'application' ? await roots.application(defaultConfig(), { ...form, plugins }) : roots.mount({ plugins }, form);
+  const target = root === 'application' ? await roots.application(defaultConfig(), { ...form, plugins }) : roots.attached({ plugins }, form);
   await vi.waitFor(() => expect(target.textContent).toContain('Plugin list sentinel'), { timeout: 300 });
   expect(checked).toHaveBeenCalledTimes(1);
   target.querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
@@ -125,7 +118,7 @@ it.each(Object.keys(roots))('%s preserves distinct inherited and local rules and
   const form = {
     fields: [{ ...requiredField, type: 'inherited-input', validation: 'enrolled', value: 'ready' },
       { ...requiredField, name: 'local', type: 'local-input', validation: 'checked', value: 'ready' }],
-    formProps: { actions: false }, onSubmit: submitted, onSubmitInvalid: invalid,
+    onSubmit: submitted, onSubmitInvalid: invalid,
   };
   const target = root === 'application' ? await roots.application(prepared, { ...form, ...overrides }) :
     await roots[root]({ ...prepared, ...overrides }, form);
@@ -151,7 +144,7 @@ it('preserves plain Application rules and inputs when a prepared child adds its 
       { ...requiredField, type: 'inherited-input', value: 'ready', validation: 'enrolled' },
       { ...requiredField, name: 'other', value: 'ready', validation: 'local' },
     ],
-    formProps: { actions: false }, onSubmit: submitted, onSubmitInvalid: invalid,
+    onSubmit: submitted, onSubmitInvalid: invalid,
   });
   await vi.waitFor(() => expect(target.textContent).toContain('Organization rule sentinel'), { timeout: 300 });
   expect(enrolled).toHaveBeenCalledTimes(1);
@@ -165,7 +158,7 @@ it('does not let implicit prepared English override an Application locale', asyn
   const inherited = { locale: 'fr', locales: {
     fr: { validation: { required: 'French Application sentinel' } },
   } };
-  const form = { fields: [requiredField], formProps: { actions: false } };
+  const form = { fields: [requiredField] };
   const french = await roots.application(inherited, { ...defaultConfig(), ...form });
   await vi.waitFor(() => expect(french.textContent).toContain('French Application sentinel'), { timeout: 300 });
   const english = await roots.application(inherited, { ...defaultConfig({ locale: 'en' }), ...form });

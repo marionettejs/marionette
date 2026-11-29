@@ -1,18 +1,43 @@
 import { expect, it } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { attachFormKit } from '@mnjs/formkit';
+import { Region, View } from 'marionette';
+import { openForm } from './fixtures/native-form-consumer.mjs';
 import { renderSections } from '../src/schema/section-renderer.mjs';
+
+function show({ host, schema, data, fields, ...options }) {
+  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, { host, ...options });
+  try {
+    const fragment = schema ? owner.showChildView('fields', kit.schema(schema, { data })) : undefined;
+    const field = fields ? owner.showChildView('fields', kit.field(fields[0])) : undefined;
+    return {
+      ...kit, field,
+      updateData: next => fragment.updateData(next),
+      clearFragment: () => owner.getRegion('fields').empty(),
+      destroy: () => region.destroy(),
+    };
+  } catch (error) {
+    region.destroy();
+    throw error;
+  }
+}
 
 it('clears an imperative schema slot first shown after a branch update', () => {
   const host = document.createElement('main');
-  const form = mount({
+  const form = show({
     host, data: { enabled: true },
-    schema: { if: '$enabled', then: { $el: 'b' }, else: '$slots.append' },
-    schemaSlots: {
-      append({ parent, before }) {
-        const output = document.createElement('output');
-        output.textContent = 'Slot output';
-        parent.insertBefore(output, before);
-        return remove => { if (remove) { output.remove(); } };
+    schema: {
+      $cmp: 'FormKitSchema',
+      props: {
+        '__raw__schema': { if: '$enabled', then: { $el: 'b' }, else: '$slots.append' },
+        data: { enabled: '$enabled' },
+        slots: {
+          append({ parent, before }) {
+            const output = document.createElement('output');
+            output.textContent = 'Slot output';
+            parent.insertBefore(output, before);
+            return remove => { if (remove) { output.remove(); } };
+          },
+        },
       },
     },
   });
@@ -33,7 +58,7 @@ it('clears an imperative schema slot first shown after a branch update', () => {
 it('clears component children rendered alongside their conditional ancestor', () => {
   const host = document.createElement('main');
   let output;
-  const form = mount({
+  const form = show({
     host, data: { enabled: true },
     schema: [{ $el: 'strong', attrs: { id: 'unrelated' }, children: 'Keep me' },
       { if: '$enabled', then: { $el: 'div', attrs: { id: 'outer' }, children: {
@@ -82,7 +107,7 @@ it.each([
   host.append(wrapper);
   let inner, form;
   try {
-    form = mount({
+    form = show({
       host: wrapper, data: { enabled: true },
       schema: { if: '$enabled', then: { $el: 'div', attrs: { id: 'shadow-owner' }, children: {
         $cmp: 'Outlets', children: { $el: 'output', children: 'Owned' },
@@ -114,7 +139,7 @@ it('cleans an outlet nested inside the built-in FormKitRoot when its branch hide
   const external = document.createElement('aside');
   const independent = document.createElement('small');
   external.append(independent);
-  const form = mount({
+  const form = show({
     host, data: { enabled: true },
     schema: { if: '$enabled', then: { $el: 'div', children: {
       $cmp: 'FormKitRoot', children: { $cmp: 'Portal', children: { $el: 'output' } },
@@ -143,7 +168,7 @@ it.each([
   }, form => form.destroy()],
   ['a replaced nested schema', {
     schema: { $cmp: 'FormKitSchema', props: { schema: [{ $el: 'div', children: portal }] } },
-  }, form => form.setSchema(undefined)],
+  }, form => form.clearFragment()],
   ['a named help slot inside a destroyed form', {
     fields: [{ name: 'answer', help: 'Help', children: { help: portal } }],
   }, form => form.destroy()],
@@ -155,7 +180,7 @@ it.each([
   const external = document.createElement('aside');
   const independent = document.createElement('small');
   external.append(independent);
-  const form = mount({
+  const form = show({
     host, data: { enabled: true }, ...declaration,
     components: { Portal({ renderChildren }) { renderChildren(external); } },
   });
@@ -191,7 +216,7 @@ it.each(authoredOutletSchemas.flatMap(([name, children])=>[
   const external = document.createElement('aside');
   const independent = document.createElement('small');
   external.append(independent);
-  const form = mount({
+  const form = show({
     host, data: { enabled: true },
     schema: { if: '$enabled', then: { $el: 'div', children } },
     components: { Portal({ renderChildren }) { renderChildren(external); } },
@@ -210,7 +235,7 @@ it('runs the factory-selected outlet disposer before remaining outlets', () => {
   const host = document.createElement('main');
   const external = document.createElement('aside');
   const teardown = [];
-  const form = mount({
+  const form = show({
     host, data: { enabled: true },
     schema: { if: '$enabled', then: { $cmp: 'Both', children: {
       $el: 'output', attrs: { ref: '$register' },
@@ -237,7 +262,7 @@ it('runs the factory-selected outlet disposer before remaining outlets', () => {
 it('respects explicit slot retention when a factory is torn down', () => {
   const host = document.createElement('main');
   const external = document.createElement('aside');
-  const form = mount({
+  const form = show({
     host, data: { enabled: true },
     schema: { if: '$enabled', then: { $el: 'div', children: {
       $cmp: 'Portal', slots: { details: { $el: 'output', children: 'Keep this output' } },
@@ -270,7 +295,7 @@ it.each([
   const external = document.createElement('aside');
   const independent = document.createElement('small');
   external.append(independent);
-  const form = mount({
+  const form = show({
     host,
     data: { enabled: true },
     schema: { if: '$enabled', then: { $el: 'div', children: {
@@ -315,7 +340,7 @@ it('opens initially empty stock help without creating its own markers or replaci
   const host = document.createElement('main');
   document.body.append(host);
   const field = { name: 'answer', label: 'Answer', delay: 0 };
-  const form = mount({ host, fields: [field], formProps: { actions: false } });
+  const form = show({ host, fields: [field], formProps: { actions: false } });
   try {
     await form.node.settled;
     const input = host.querySelector('input');
@@ -330,7 +355,7 @@ it('opens initially empty stock help without creating its own markers or replaci
       return n;
     };
     const empty = openCount();
-    form.setFields([{ ...field, help: 'Explanation' }]);
+    form.field.updateField({ help: 'Explanation' });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(host.textContent).toContain('Explanation');
     expect(openCount()).toBe(empty);
@@ -343,7 +368,7 @@ it('opens initially empty stock help without creating its own markers or replaci
     expect(descriptions()).toContain('Local message');
     expect(host.querySelector('input')).toBe(input);
     expect(document.activeElement).toBe(input);
-    form.setFields([field]);
+    form.field.updateField({ help: undefined });
     node.clearErrors();
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(host.textContent).not.toContain('Explanation');
@@ -360,7 +385,7 @@ it('opens initially empty stock help without creating its own markers or replaci
 
 it('keeps explicitly customized conditional branches on the general path', async() => {
   const host = document.createElement('main');
-  const form = mount({ host, fields: [{
+  const form = show({ host, fields: [{
     name: 'answer', label: 'Answer',
     children: { label: { $el: 'strong', children: 'Named slot' } },
     sectionsSchema: { inner: { attrs: { 'data-section-custom': 'yes' } } },
@@ -378,18 +403,18 @@ it('keeps explicitly customized conditional branches on the general path', async
 it('reuses a stock section after adding and removing a named help slot', async() => {
   const host = document.createElement('main');
   const field = { name: 'answer', help: 'Default help' };
-  const form = mount({ host, fields: [field] });
+  const form = show({ host, fields: [field] });
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   try {
     await form.node.settled;
     const original = host.querySelector('input');
     const help = () => [...host.querySelectorAll('div')].filter(el => el.textContent === 'Default help').length;
     expect(help()).toBeGreaterThan(0);
-    form.setFields([{ ...field, children: { help: { $el: 'strong', children: 'Custom help' } } }]);
+    form.field.updateField({ children: { help: { $el: 'strong', children: 'Custom help' } } });
     await flush();
     expect(host.querySelector('strong')?.textContent).toBe('Custom help');
     expect(host.textContent).not.toContain('Default help');
-    form.setFields([field]);
+    form.field.updateField({ children: undefined });
     await flush();
     expect(host.querySelector('strong')).toBeNull();
     expect(help()).toBeGreaterThan(0);
@@ -405,7 +430,7 @@ it('does not sweep an independent element left by a configured help slot', async
   const field = { name: 'answer', help: 'Default help' };
   const custom = { ...field, children: { help: { $cmp: 'StatusOnDestroy' } } };
   let status;
-  const form = mount({
+  const form = show({
     host, fields: [custom], components: {
       StatusOnDestroy({ host: slotContent }) {
         return { destroy(remove) {
@@ -423,11 +448,11 @@ it('does not sweep an independent element left by a configured help slot', async
   try {
     await form.node.settled;
     expect(host.querySelector('output')).toBeNull();
-    form.setFields([field]);
+    form.field.updateField({ children: undefined });
     await flush();
     expect(host.querySelector('output')).toBe(status);
     expect(host.textContent).toContain('Default help');
-    form.setFields([custom]);
+    form.field.updateField(custom);
     await flush();
     expect(host.querySelector('output')).toBe(status);
     expect(host.textContent).not.toContain('Default help');
@@ -440,7 +465,7 @@ it('does not sweep an independent element left by a configured help slot', async
 it('retains active stock help and calls its late ref cleanup without remounting', async() => {
   const host = document.createElement('main');
   const field = { name: 'answer', help: 'Default help' };
-  const form = mount({ host, fields: [field] });
+  const form = show({ host, fields: [field] });
   const seen = [];
   try {
     await form.node.settled;
@@ -448,7 +473,7 @@ it('retains active stock help and calls its late ref cleanup without remounting'
     const described = input.getAttribute('aria-describedby');
     const help = host.querySelector(`[id="${described}"]`);
     expect(help?.textContent).toBe('Default help');
-    form.setFields([{ ...field, sectionsSchema: { help: { attrs: { ref: node => seen.push(node) } } } }]);
+    form.field.updateField({ sectionsSchema: { help: { attrs: { ref: node => seen.push(node) } } } });
     expect(host.querySelector('input')).toBe(input);
     expect(seen).toEqual([help]);
   } finally {
@@ -463,14 +488,20 @@ it('keeps keyed controls and their accessible labels attached during row reorder
   document.body.append(host);
   const left = { key: 'left', name: 'left', id: 'left', label: 'Left' };
   const right = { key: 'right', name: 'right', id: 'right', label: 'Right' };
-  const form = mount({ host, fields: [left, right] });
+  const form = show({
+    host,
+    schema: {
+      $formkit: 'text', for: ['field', '$fields'], key: '$field.key', name: '$field.name', id: '$field.id', label: '$field.label',
+    },
+    data: { fields: [left, right] },
+  });
   try {
     await form.node.settled;
     const control = host.querySelector('#right');
     control.value = 'editing';
     control.focus();
     control.setSelectionRange(2, 4);
-    form.setFields([right, left]);
+    form.updateData({ fields: [right, left] });
     expect([...host.querySelectorAll('input')].map(el => el.id)).toEqual(['right', 'left']);
     expect(host.querySelector('#right')).toBe(control);
     expect(host.querySelector('label[for="right"]').control).toBe(control);
@@ -501,7 +532,7 @@ it('retires siblings from a help ref added without replacing the field', async()
     }
   } } } } };
   const named = { ...custom, children: { help: { $el: 'strong', children: 'Named help' } } };
-  const form = mount({ host, fields: [field], formProps: { actions: false } });
+  const form = show({ host, fields: [field], formProps: { actions: false } });
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   try {
     await form.node.settled;
@@ -509,16 +540,16 @@ it('retires siblings from a help ref added without replacing the field', async()
     const defaultHelp = [...host.querySelectorAll('div')].find(el => el.textContent === 'Default help');
     input.focus();
     input.setSelectionRange(2, 5);
-    form.setFields([custom]);
+    form.field.updateField(custom);
     await flush();
     expect(defaultHelp.isConnected).toBe(true);
     expect(host.querySelectorAll('output')).toHaveLength(1);
     for (let i = 0; i < 2; i++) {
-      form.setFields([named]);
+      form.field.updateField(named);
       await flush();
       expect(host.querySelector('strong')?.textContent).toBe('Named help');
       expect(host.querySelectorAll('output')).toHaveLength(0);
-      form.setFields([custom]);
+      form.field.updateField({ ...custom, children: undefined });
       await flush();
       expect(host.querySelector('strong')).toBeNull();
       expect(host.querySelectorAll('output')).toHaveLength(1);
@@ -541,25 +572,25 @@ it('keeps the control and connects help that first appears after a late section 
   const refValues = [];
   const ref = el => refValues.push(el);
   const custom = { ...field, sectionsSchema: { help: { attrs: { ref } } } };
-  const form = mount({ host, fields: [field], formProps: { actions: false } });
+  const form = show({ host, fields: [field], formProps: { actions: false } });
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   try {
     await form.node.settled;
     const input = host.querySelector('input');
     input.focus();
     input.setSelectionRange(2, 5);
-    form.setFields([custom]);
+    form.field.updateField(custom);
     await flush();
     expect(input.hasAttribute('aria-describedby')).toBe(false);
     expect(refValues).toEqual([]);
-    form.setFields([{ ...custom, help: 'Late explanation' }]);
+    form.field.updateField({ ...custom, help: 'Late explanation' });
     await flush();
     const help = document.getElementById(input.getAttribute('aria-describedby'));
     expect(help?.textContent).toBe('Late explanation');
     expect(refValues).toEqual([help]);
     expect(document.activeElement).toBe(input);
     expect([input.selectionStart, input.selectionEnd]).toEqual([2, 5]);
-    form.setFields([custom]);
+    form.field.updateField({ ...custom, help: undefined });
     await flush();
     expect(refValues).toEqual([help, null]);
     expect(input.hasAttribute('aria-describedby')).toBe(false);
@@ -579,7 +610,7 @@ it('keeps the control while a stock prefix icon is customized, toggled and activ
   const field = { name: 'answer', id: 'answer-icon', value: 'draft text', prefixIcon: svg,
     onPrefixIconClick() { clicks++; },
   };
-  const form = mount({ host, fields: [field], formProps: { actions: false } });
+  const form = show({ host, fields: [field], formProps: { actions: false } });
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   const ref = el => refValues.push(el);
   const custom = { ...field, sectionsSchema: { prefixIcon: { attrs: { ref } } } };
@@ -589,17 +620,17 @@ it('keeps the control while a stock prefix icon is customized, toggled and activ
     expect(host.querySelector('svg')).not.toBeNull();
     input.focus();
     input.setSelectionRange(2, 5);
-    form.setFields([custom]);
+    form.field.updateField(custom);
     await flush();
     const icon = refValues[0];
     expect(icon?.querySelector('svg')).not.toBeNull();
     icon.click();
     expect(clicks).toBe(1);
-    form.setFields([{ ...custom, prefixIcon: '' }]);
+    form.field.updateField({ prefixIcon: '' });
     await flush();
     expect(host.querySelector('svg')).toBeNull();
     expect(refValues).toEqual([icon, null]);
-    form.setFields([custom]);
+    form.field.updateField(custom);
     await flush();
     const restored = refValues[2];
     expect(restored?.querySelector('svg')).not.toBeNull();

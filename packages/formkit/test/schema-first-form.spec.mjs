@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
-import { attachFormKit, FormKitView } from '@mnjs/formkit';
+import { attachFormKit } from '@mnjs/formkit';
 
 const phoneSelected = '$values.channel == "phone"';
 const contactSchema = [
@@ -38,7 +38,7 @@ function edit(control, value) {
   control.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-it.each(['legacy', 'native'])('runs a complete schema-first %s form through validation, submit and Region teardown', async(mode) => {
+it('runs a complete schema-first form through validation, submit and Region teardown', async() => {
   const host = document.body.appendChild(document.createElement('main'));
   const root = new Region({ el: host });
   const submitted = vi.fn(), invalid = vi.fn();
@@ -50,15 +50,14 @@ it.each(['legacy', 'native'])('runs a complete schema-first %s form through vali
     onAttach() {mountedNotes.push(this);},
     onDestroy() {destroyedNotes.push(this);},
   });
-  const schema = mode === 'native' ? [
+  const schema = [
     ...contactSchema,
     { if: phoneSelected, then: { $cmp: 'PhoneNote', props: { text: 'We will call this number.' } } },
     { $cmp: 'FormKitMessages' },
-  ] : contactSchema;
+  ];
   const settings = { values: { channel: 'email' }, onSubmit: submitted, onSubmitInvalid: invalid };
-  const view = mode === 'native' ? new ContactForm({ settings, schema, views: { PhoneNote } }) :
-    new FormKitView({ ...settings, schema, formProps: { submitLabel: 'Save' } });
-  const form = mode === 'native' ? view.form : view;
+  const view = new ContactForm({ settings, schema, views: { PhoneNote } });
+  const form = view.form;
 
   try {
     root.show(view);
@@ -87,11 +86,9 @@ it.each(['legacy', 'native'])('runs a complete schema-first %s form through vali
     const phoneNode = form.node.at('contact.phone');
     const phoneDestroyed = vi.fn();
     phoneNode.on('destroyed', phoneDestroyed);
-    if (mode === 'native') {
-      expect(host.querySelector('.phone-note')?.textContent).toBe('We will call this number.');
-      expect(mountedNotes).toHaveLength(1);
-      expect(mountedNotes[0]).toBeInstanceOf(PhoneNote);
-    }
+    expect(host.querySelector('.phone-note')?.textContent).toBe('We will call this number.');
+    expect(mountedNotes).toHaveLength(1);
+    expect(mountedNotes[0]).toBeInstanceOf(PhoneNote);
 
     edit(name, 'Alex');
     edit(phone, '555-0100');
@@ -113,22 +110,18 @@ it.each(['legacy', 'native'])('runs a complete schema-first %s form through vali
     expect(control('phone')).toBeNull();
     expect(form.node.at('contact.phone')).toBeUndefined();
     expect(phoneDestroyed).toHaveBeenCalledTimes(1);
-    if (mode === 'native') {
-      expect(host.querySelector('.phone-note')).toBeNull();
-      expect(destroyedNotes).toEqual(mountedNotes);
-    }
+    expect(host.querySelector('.phone-note')).toBeNull();
+    expect(destroyedNotes).toEqual(mountedNotes);
     submit();
     await vi.waitFor(() => expect(submitted).toHaveBeenCalledTimes(2));
     expect(submitted.mock.calls[1][0]).toEqual({ channel: 'email', contact: { name: 'Alex Chen' } });
 
-    if (mode === 'native') {
-      edit(channel, 'phone');
-      await form.whenPendingEditsSettled();
-      expect(mountedNotes).toHaveLength(2);
-      expect(mountedNotes[1]).not.toBe(mountedNotes[0]);
-    }
+    edit(channel, 'phone');
+    await form.whenPendingEditsSettled();
+    expect(mountedNotes).toHaveLength(2);
+    expect(mountedNotes[1]).not.toBe(mountedNotes[0]);
     const coreNodes = [form.node, form.node.at('contact'), form.node.at('contact.name'), form.node.at('channel')];
-    if (mode === 'native') {coreNodes.push(form.node.at('contact.phone'));}
+    coreNodes.push(form.node.at('contact.phone'));
     const destroyed = coreNodes.map(node => {
       const stop = vi.fn();
       node.on('destroyed', stop);

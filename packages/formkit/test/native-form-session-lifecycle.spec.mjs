@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
-import { attachFormKit, FormKitView } from '@mnjs/formkit';
+import { attachFormKit } from '@mnjs/formkit';
 
 it.each(['direct field', 'schema fragment', 'nested schema fragment'])(
   'emits the root mounted only when the form View attaches: %s',
@@ -83,20 +83,29 @@ it('cancels a native projection when its View is destroyed during a read', async
 });
 
 
-it('preserves the legacy redraw notification and retires values at View destruction', async() => {
-  const view = new FormKitView({ fields: [{ name: 'notes' }] });
-  view.render();
-  const events = [];
-  view.on('fields:attached', () => events.push('fields'));
-  view.setSectionsSchema({ messages: { $el: 'aside' } });
-  expect(events).toEqual(['fields']);
-
-  const projection = view.createValueProjection({ read: () => ({ notes: 'never written' }) });
-  view.off('before:destroy');
-  view.destroy();
-  expect(projection.disposed).toBe(true);
-  await expect(projection.request()).rejects.toMatchObject({ name: 'AbortError' });
-  expect(view.node.children).toHaveLength(0);
+it('releases the session even if the owning View removes its before:destroy listeners', async() => {
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const owner = new View({
+    tagName: 'form',
+    template: () => '<div class="field"></div>',
+    regions: { field: '.field' },
+  });
+  try {
+    const form = attachFormKit(owner);
+    region.show(owner);
+    owner.showChildView('field', form.field({ name: 'notes' }));
+    const note = form.node.at('notes');
+    const destroyed = [];
+    note.on('destroyed', () => destroyed.push(note));
+    const projection = form.createValueProjection({ read: () => ({ notes: 'never written' }) });
+    owner.off('before:destroy');
+    region.empty();
+    expect(destroyed).toEqual([note]);
+    expect(projection.disposed).toBe(true);
+    await expect(projection.request()).rejects.toMatchObject({ name: 'AbortError' });
+    expect(form.node.children).toHaveLength(0);
+  } finally {region.destroy();host.remove();}
 });
 
 it('does not expose session cancellation or write overrides to native callers', async() => {

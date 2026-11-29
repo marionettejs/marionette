@@ -1,6 +1,7 @@
-import { diagnostics, metricsOf } from './diagnostics.mjs';
+import { destroyReceipts, openForm } from './fixtures/native-form-consumer.mjs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { attachFormKit } from '@mnjs/formkit';
+import { Region, View } from 'marionette';
 
 const owners = [];
 afterEach(() => {
@@ -10,18 +11,36 @@ function create(candidate, options = {}) {
   const host = document.createElement('main'); document.body.append(host);
   let current;
   const submitted = [];
-  const api = mount({
-    host, [diagnostics]: true, formProps: { actions: false }, data: { candidate },
-    schema: [
-      { $formkit: 'text', name: '$candidate', key: 'renamed', id: 'dynamic-name-input',
-        label: 'Dynamic name', config: { delay: 80 }, onNode: node => { current = node; } },
-      { $formkit: 'text', name: 'sibling', id: 'dynamic-name-sibling' }
-    ],
-    onSubmit: values => submitted.push(structuredClone(values)),
-    ...options
+  const destroyed = destroyReceipts();
+  const watch = node => destroyed.watch(node);
+  const { schema, fields } = { schema: [
+    { $formkit: 'text', name: '$candidate', key: 'renamed', id: 'dynamic-name-input',
+      label: 'Dynamic name', config: { delay: 80 }, onNode(node) { current = node; watch(node); } },
+    { $formkit: 'text', name: 'sibling', id: 'dynamic-name-sibling', onNode: watch },
+  ], ...options };
+  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, {
+    host, onSubmit: values => submitted.push(structuredClone(values)),
   });
+  watch(kit.node);
+  let fragment;
+  const api = {
+    ...kit,
+    updateData: next => fragment.updateData(next),
+    submit: () => kit.submit(new Event('submit', { cancelable: true })),
+    destroy: () => region.destroy(),
+  };
+  try {
+    if (schema !== undefined) {
+      fragment = owner.showChildView('fields', kit.schema(schema, { data: { candidate } }));
+    } else {
+      owner.showChildView('fields', kit.field(fields[0]));
+    }
+  } catch (error) {
+    region.destroy();
+    throw error;
+  }
   owners.push(api);
-  return { api, host, submitted, current: () => current };
+  return { api, host, submitted, destroyed, current: () => current };
 }
 function type(input, value) {
   input.value = value; input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -32,7 +51,7 @@ async function settle(api) {
   await fence;
 }
 it.each([undefined, null, ''])('renders an anonymous input when the name expression resolves to %s', async candidate => {
-  const { api, host, current } = create(candidate);
+  const { api, host, current, destroyed } = create(candidate);
   await api.whenPendingEditsSettled();
   const node = current(), input = host.querySelector('#dynamic-name-input');
   expect(node).toBeDefined(); expect(input).not.toBeNull();
@@ -40,7 +59,7 @@ it.each([undefined, null, ''])('renders an anonymous input when the name express
   expect(input.name).toBe(node.name);
   expect(api.node.at(node.name)).toBe(node);
   expect(host.querySelectorAll('input')).toHaveLength(2);
-  api.destroy(); expect(metricsOf(api).coreNodesCreated).toBe(metricsOf(api).coreNodesDestroyed);
+  api.destroy(); destroyed.assertComplete();
 });
 it('keeps a numeric zero expression a named field', async() => {
   const { api, host, current } = create(0);
@@ -68,7 +87,7 @@ it('preserves a raw dollar-prefixed schema name without evaluating it', async() 
 });
 it('retains one anonymous owner and pending edit across empty, undefined and null expression results', async() => {
   vi.useFakeTimers();
-  const { api, host, current } = create('');
+  const { api, host, current, destroyed } = create('');
   const facts = []; api.observeFieldCommits(fact => facts.push(fact));
   await settle(api);
   const node = current(), input = host.querySelector('#dynamic-name-input');
@@ -88,11 +107,11 @@ it('retains one anonymous owner and pending edit across empty, undefined and nul
     ['Anonymous first', generation], ['Anonymous pending', generation], ['Anonymous next', generation]
   ]);
   expect(api.getValues()[node.name]).toBe('Anonymous next');
-  api.destroy(); expect(metricsOf(api).coreNodesCreated).toBe(metricsOf(api).coreNodesDestroyed);
+  api.destroy(); destroyed.assertComplete();
 });
 it.each([['', 'after'], [undefined, 'before'], [null, 'before']])('retires fixed-key generations through %s and returns to name %s without stale submit values', async(anonymousName, returnName) => {
   vi.useFakeTimers();
-  const { api, host, current, submitted } = create('before');
+  const { api, host, current, submitted, destroyed } = create('before');
   const facts = []; api.observeFieldCommits(fact => facts.push(fact));
   await settle(api);
   const before = current(), beforeInput = host.querySelector('#dynamic-name-input');
@@ -134,5 +153,5 @@ it.each([['', 'after'], [undefined, 'before'], [null, 'before']])('retires fixed
   const submit = api.submit(); await vi.runAllTimersAsync(); await submit;
   expect(submitted).toEqual([{ [returnName]: 'Current named value', sibling: 'Sibling next' }]);
   expect(api.getValues()).toEqual(submitted[0]);
-  api.destroy(); expect(metricsOf(api).coreNodesCreated).toBe(metricsOf(api).coreNodesDestroyed);
+  api.destroy(); destroyed.assertComplete();
 });

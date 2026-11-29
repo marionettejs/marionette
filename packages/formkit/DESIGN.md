@@ -5,9 +5,9 @@ component helpers. Each module format has its own TypeScript declarations.
 Marionette is a peer dependency; the FormKit packages share a pinned Core
 version because the pending-edit API depends on Core scheduling.
 
-A `FormKitView` owns the form's Core node tree and renders it through the
-configured Marionette DOM provider. Showing it in a Region lets Marionette
-control attachment and destruction. Schema rendering, binding adaptation and
+An ordinary Marionette View owns its form template and Regions.
+`attachFormKit` connects a single Core node tree to that View's lifetime. Its
+configured Marionette DOM provider renders FormKit fields and schema fragments. Schema rendering, binding adaptation and
 value observation are package-owned; the runtime does not require Vue or React.
 Foreign component factories own their renderer and cleanup.
 

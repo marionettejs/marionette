@@ -1,9 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { openAnswer } from '../fixtures/open-answer.mjs';
 const owners = [];
 function create() {
-  const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields: [{ name: 'answer', config: { delay: 20 } }], values: { answer: 'Start' }, formProps: { actions: false } }); owners.push(api); return api;
+  const api = openAnswer({ values: { answer: 'Start' } }, { name: 'answer', config: { delay: 20 } });
+  owners.push(api);
+  return api;
 }
 afterEach(() => { owners.reverse().forEach(api => api.destroy()); owners.length = 0; document.body.replaceChildren(); vi.useRealTimers(); });
 it.each([{ prepend: true, before: true }, { prepend: true, before: false }, { prepend: false, before: true }, { prepend: false, before: false }])('retains work scheduled around normal middleware next %j', async({ prepend, before }) => {

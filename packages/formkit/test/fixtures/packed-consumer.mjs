@@ -10,7 +10,7 @@ const imported = await import('@mnjs/formkit');
 const required = require('@mnjs/formkit');
 const components = await import('@mnjs/formkit/components');
 const cjsComponents = require('@mnjs/formkit/components');
-const names = ['FormKitView', 'attachFormKit', 'bindings', 'defaultConfig', 'formOptionsForScope', 'mount', 'prepareFormKitScope'];
+const names = ['attachFormKit', 'bindings', 'defaultConfig', 'formOptionsForScope', 'prepareFormKitScope'];
 const arms = [
   ['esm', imported, await import('marionette')],
   ['cjs', required, require('marionette')],

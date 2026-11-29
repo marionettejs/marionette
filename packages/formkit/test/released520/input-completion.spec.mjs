@@ -1,11 +1,17 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { Region } from 'marionette';
+import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
 import { createNode } from '@formkit/core';
 import { inputs } from '@formkit/inputs';
 const owners = [];
 function create(fields = [{ name: 'answer', config: { delay: 20 } }]) {
-  const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields, values: { answer: 'Start' }, formProps: { actions: false } }); owners.push(api); return api;
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const owner = createAttachedFormView({ values: { answer: 'Start' } }, fields);
+  region.show(owner);
+  const api = { ...owner.form, owner, region, destroy: () => region.destroy() };
+  owners.push(api);
+  return api;
 }
 afterEach(() => { owners.reverse().forEach(api => api.destroy()); owners.length = 0; document.body.replaceChildren(); vi.useRealTimers(); });
 it('waits for the actual delay selected by a later public input listener', async() => {
@@ -44,7 +50,7 @@ it.each(['child', 'add', 'calm'])('does not confuse synchronous %s propagation w
   vi.useFakeTimers(); const api = create([{ name: 'box', type: 'group', config: { delay: 80 }, children: [{ name: 'a' }] }]);
   const group = api.node.at('box'); group.input({ a: 'delayed' }); const raw = []; group.on('commitRaw', event => raw.push(event.payload));
   if (operation === 'child') { api.node.at('box.a').input('child', false); }
-  if (operation === 'add') { api.setFields([{ name: 'box', type: 'group', config: { delay: 80 }, children: [{ name: 'a' }, { name: 'b', defaultValue: 'B' }] }]); }
+  if (operation === 'add') { api.owner.getChildView('0').updateField({ children: [{ name: 'a' }, { name: 'b', defaultValue: 'B' }] }); }
   if (operation === 'calm') { group.calm({ name: 'a', value: 'manual' }); }
   group.input({ a: 'immediate', ...(operation === 'add' ? { b: 'B' } : {}) }, false);
   let done = false; const fence = api.whenPendingEditsSettled().then(() => { done = true; });
@@ -52,8 +58,8 @@ it.each(['child', 'add', 'calm'])('does not confuse synchronous %s propagation w
   await vi.advanceTimersByTimeAsync(60); await fence; expect(raw.length).toBe(before + 1);
 });
 it('keeps plugin-started work pending across Core initialization', async() => {
-  vi.useFakeTimers(); const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields: [{ name: 'answer', config: { delay: 20 }, plugins: [node => { node.on('created', () => node.input('plugin')); }] }], values: { answer: 'Start' }, formProps: { actions: false } }); owners.push(api);
+  vi.useFakeTimers();
+  const api = create([{ name: 'answer', config: { delay: 20 }, plugins: [node => { node.on('created', () => node.input('plugin')); }] }]);
   let done = false; const fence = api.whenPendingEditsSettled().then(() => { done = true; });
   await vi.advanceTimersByTimeAsync(0); expect(done).toBe(false); await vi.advanceTimersByTimeAsync(20); await fence;
   expect(api.getValues()).toEqual({ answer: 'plugin' });
@@ -76,13 +82,13 @@ it('rejects replaced Core producer methods without changing their behavior', asy
   const api = create(); const node = api.node.at('answer'); const original = node.input;
   node.extend('input', { get: () => original, set: () => false }); expect(node.input('custom', false)).toBe(node.settled);
   await expect(api.whenPendingEditsSettled()).rejects.toThrow('replaced Core input/add/calm');
-  api.setFields([{ name: 'answer', key: 'new' }]); await api.whenPendingEditsSettled(); expect(api.node.at('answer')).not.toBe(node);
+  api.owner.showChildView('0', api.field({ name: 'answer', key: 'new' })); await api.whenPendingEditsSettled(); expect(api.node.at('answer')).not.toBe(node);
 });
 it('isolates completion state between forms and ignores retired or synchronous history', async() => {
   vi.useFakeTimers(); const first = create(); const second = create(); const node = first.node.at('answer'); node.props.delay = 80; node.input('pending');
   let one = false, two = false; const a = first.whenPendingEditsSettled().then(() => { one = true; }); const b = second.whenPendingEditsSettled().then(() => { two = true; });
   await vi.advanceTimersByTimeAsync(0); expect(two).toBe(true); expect(one).toBe(false); await b;
-  first.setFields([]); await vi.advanceTimersByTimeAsync(0); await a; expect(one).toBe(true);
+  first.owner.getRegion('0').empty(); await vi.advanceTimersByTimeAsync(0); await a; expect(one).toBe(true);
   node.props.delay = 10000; const next = second.node.at('answer'); next.props.delay = 10000; next.input('synchronous', false);
   const timers = vi.getTimerCount(); await second.whenPendingEditsSettled(); expect(vi.getTimerCount()).toBe(timers);
   await vi.advanceTimersByTimeAsync(80); expect(first.getValues()).toEqual({});
@@ -99,9 +105,9 @@ it('installs before explicit definition features can cache an input method', asy
 
 it('preserves edited Core and DOM ownership through a retained explicit-definition update', async() => {
   const definition = { ...inputs.text, features: [...(inputs.text.features ?? [])] };
-  const api = create([{ name: 'answer', label: 'Before', definition }]); const node = api.node.at('answer'); const input = api.form.el.querySelector('input');
+  const api = create([{ name: 'answer', label: 'Before', definition }]); const node = api.node.at('answer'); const input = api.owner.el.querySelector('input');
   input.value = 'Edited'; input.dispatchEvent(new Event('input', { bubbles: true })); await api.whenPendingEditsSettled();
-  api.setFields([{ name: 'answer', label: 'After', definition }]); await api.whenPendingEditsSettled();
-  expect(api.node.at('answer')).toBe(node); expect(api.form.el.querySelector('input')).toBe(input); expect(input.value).toBe('Edited');
-  expect(api.getValues()).toEqual({ answer: 'Edited' }); expect(api.form.el.querySelector('.formkit-label').textContent).toBe('After');
+  api.owner.getChildView('0').updateField({ label: 'After' }); await api.whenPendingEditsSettled();
+  expect(api.node.at('answer')).toBe(node); expect(api.owner.el.querySelector('input')).toBe(input); expect(input.value).toBe('Edited');
+  expect(api.getValues()).toEqual({ answer: 'Edited' }); expect(api.owner.el.querySelector('.formkit-label').textContent).toBe('After');
 });

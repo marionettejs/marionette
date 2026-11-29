@@ -33,8 +33,8 @@ function projectSchema(entry,omit = [],overrides = {}) {
   return Object.create(Object.getPrototypeOf(entry),descriptors);
 }
 
-export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,slots = {},reuseRoot = false,data = {},components = {},configScope,domRoot,parentNode}) {
-  let dead = false,rootUsed = false,removeDom = true,removedSubtree;const effects = new Set(),elements = new Set(),schemaCells = new WeakMap();
+export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,slots = {},data = {},components = {},configScope,domRoot,parentNode}) {
+  let dead = false,removeDom = true,removedSubtree;const effects = new Set(),elements = new Set(),schemaCells = new WeakMap();
   const cellFor = entry=>{const source = entry[sectionSource] ?? entry;let cell = schemaCells.get(source);if (!cell) {cell = {current: source};schemaCells.set(source,cell);} return cell;};
   const helpOutlets = new WeakMap();
   const iterationScope = Symbol('iteration scope'), scopedEffects = Symbol('outlet effects'),methodBindings = new WeakMap();
@@ -276,10 +276,9 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       binding(entry.$el,locals,owner,tag=>{if (tag === previous) {return;}previous = tag;child.destroy();child = scope();if (tag != null) {draw(projectSchema(entry,[],{$el: tag}),parent,end,locals,child,childProps);}});return;
     }
     if (typeof entry.$el !== 'string') {throw new TypeError('Section tag must resolve to a string');}
-    const reuse = reuseRoot && !rootUsed && parent === host && host.tagName.toLowerCase() === entry.$el;
     const svgNamespace = 'http://www.w3.org/2000/svg';
     const inSvg = entry.$el === 'svg' || (parent.namespaceURI === svgNamespace && parent.localName !== 'foreignObject');
-    const element = reuse ? host : inSvg ? parent.ownerDocument.createElementNS(svgNamespace,entry.$el) : Dom.createElement(entry.$el);if (reuse) {rootUsed = true;} else {insertNode(Dom,parent,element,before);owner.add(()=>{if (removeDom) {removeNode(Dom,element);}});}
+    const element = inSvg ? parent.ownerDocument.createElementNS(svgNamespace,entry.$el) : Dom.createElement(entry.$el);insertNode(Dom,parent,element,before);owner.add(()=>{if (removeDom) {removeNode(Dom,element);}});
     const section = entry.meta?.section;
     const refs = typeof section === 'string' && !locals[iterationScope] ? read('__fkSectionRefs',locals) : undefined;
     let syncAutomaticRef;
@@ -303,7 +302,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       }
       // Raw markup belongs to a dedicated section outlet, not managed contents.
       if (name === 'innerHTML') {
-        if (reuse || entry.children != null) {throw new TypeError('Section raw HTML requires a dedicated element without managed children');}
+        if (entry.children != null) {throw new TypeError('Section raw HTML requires a dedicated element without managed children');}
         const next = value == null ? '' : String(value);
         if (element.innerHTML !== next) {Dom.setUnsafeHtml(element,next);metric('domWrites');}
         return;
@@ -371,7 +370,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     const record = {cell: cellFor(entry),apply: applyAttrs};
     elements.add(record);owner.add(()=>elements.delete(record));applyAttrs(entry);if (syncAutomaticRef && !ownedAttrs.has('ref')) {syncAutomaticRef(true);}
     if (childProps) {const update = ()=>applyAttrs(record.cell.current);registerEffect(update,locals,owner);}
-    if (!reuse && entry.children !== undefined) {
+    if (entry.children !== undefined) {
       const descendants = scope();
       // Remove this owned element as one subtree, as browser renderers do.
       // Descendant resources still dispose, retaining detached DOM ancestry.

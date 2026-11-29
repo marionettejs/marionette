@@ -1,8 +1,15 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
-import { Application } from 'marionette';
-import { FormKitView, mount, formOptionsForScope, prepareFormKitScope } from '@mnjs/formkit';
+import { Application, Region, View } from 'marionette';
+import { attachFormKit, formOptionsForScope, prepareFormKitScope } from '@mnjs/formkit';
+
+function assemble(settings, schema) {
+  const view = new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } });
+  const form = attachFormKit(view, settings);
+  view.on('render', () => view.showChildView('fields',form.schema(schema)));
+  return {view,form};
+}
 
 it('uses the exact FormKit scope logic without subclassing FormKitApplication', async() => {
   const seen = [];
@@ -15,9 +22,9 @@ it('uses the exact FormKit scope logic without subclassing FormKitApplication', 
       return {label, forms};
     },
     onStart(_app, _options, {label, forms}) {
-      const view = new FormKitView(formOptionsForScope(forms,{
-        fields: [{name: 'title',label}], values: {title: label}, domRoot: host.getRootNode(),
-      }));
+      const {view} = assemble(formOptionsForScope(forms, {
+        values: {title: label}, domRoot: host.getRootNode(),
+      }), {$formkit: 'text',name: 'title',label});
       this.showView(view);
       seen.push(view);
     },
@@ -55,12 +62,13 @@ it('passes a prepared scope by identity and leaves failed onStart cleanup to pla
     onStart(_app, _options, borrowed) {
       expect(borrowed).toBe(scope);
       expect(this.isRunning()).toBe(true);
-      view = new FormKitView(formOptionsForScope(borrowed, {
-        fields: [{name: 'title'}], domRoot: this.getRegion().el.getRootNode(),
-      }));
+      const prepared = assemble(formOptionsForScope(borrowed, {
+        domRoot: this.getRegion().el.getRootNode(),
+      }), {$formkit: 'text',name: 'title'});
+      view = prepared.view;
       this.showView(view);
-      expect(view.node.props.__root).toBe(shadow);
-      expect(view.node.at('title').props.__root).toBe(shadow);
+      expect(prepared.form.node.props.__root).toBe(shadow);
+      expect(prepared.form.node.at('title').props.__root).toBe(shadow);
       throw error;
     },
   });
@@ -78,16 +86,18 @@ it('uses the same imported config factory for Application helpers and LazyProvid
   const configFile = pathToFileURL(resolve('test/fixtures/probe-formkit-config.mjs')).href;
   const host = document.body.appendChild(document.createElement('main'));
   const scope = await prepareFormKitScope({configFile});
-  const Form = new FormKitView(formOptionsForScope(scope,{fields: [{name: 'plain'}]}));
-  Form.render();
-  expect(Form.node.at('plain').props.fromProbeConfig).toBe('loaded');
-  const lazy = mount({host, schema: [{
+  const plain = assemble(formOptionsForScope(scope), {$formkit: 'text',name: 'plain'});
+  plain.view.render();
+  expect(plain.form.node.at('plain').props.fromProbeConfig).toBe('loaded');
+  const root = new Region({el: host});
+  const lazy = assemble({}, {
     $cmp: 'FormKitLazyProvider', props: {configFile}, children: [
       {$formkit: 'text',name: 'lazy'},
     ],
-  }]});
+  });
+  root.show(lazy.view);
   try {
-    await vi.waitFor(() => expect(lazy.node.at('lazy')?.props.fromProbeConfig).toBe('loaded'));
+    await vi.waitFor(() => expect(lazy.form.node.at('lazy')?.props.fromProbeConfig).toBe('loaded'));
     expect(host.querySelector('input[name="lazy"]')).not.toBeNull();
-  } finally {lazy.destroy(); Form.destroy(); host.remove();}
+  } finally {root.destroy(); plain.view.destroy(); host.remove();}
 });

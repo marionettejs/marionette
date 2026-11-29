@@ -1,10 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { openAnswer } from '../fixtures/open-answer.mjs';
 const owners = [];
 function create() {
-  const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields: [{ name: 'answer' }], formProps: { actions: false } });
-  owners.push(api); return api;
+  const api = openAnswer({}, { name: 'answer' });
+  owners.push(api);
+  return api;
 }
 afterEach(() => { for (const api of owners.splice(0).reverse()) { api.destroy(); } document.body.replaceChildren(); });
 const turn = () => new Promise(resolve => setImmediate(resolve));

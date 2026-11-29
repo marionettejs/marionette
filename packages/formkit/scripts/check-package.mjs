@@ -107,11 +107,10 @@ async function bundlePackedConsumer(names) {
 }
 const nativeNames = ['attachFormKit', 'prepareFormKitScope', 'formOptionsForScope'];
 const nativeConsumer = await bundlePackedConsumer(nativeNames);
-const legacyConsumer = await bundlePackedConsumer(['FormKitView', 'mount']);
 for (const name of nativeNames) {assert.match(nativeConsumer, new RegExp(`\\b${name}\\b`));}
 for (const marker of [/function firstPlacement\b/, /\bstockInitialPlacementMethods\b/, /function FormKitViewOwner\b/]) {
   assert.doesNotMatch(nativeConsumer, marker, 'Native-only consumers must not retain legacy initialization');
-  assert.match(legacyConsumer, marker, 'Legacy consumers must retain their initial placement behavior');
+  assert.doesNotMatch(await readFile(join(installed, manifest.exports['.'].import.default), 'utf8'), marker, 'Packed entry must not retain legacy initialization');
 }
 
 const packedEntry = pathToFileURL(join(installed, 'dist/index.js')).href;

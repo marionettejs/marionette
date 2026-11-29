@@ -1,13 +1,13 @@
 import { expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { openAnswer } from './fixtures/open-answer.mjs';
 
 it.each([
   ['shown', 'Help at mount'],
   ['initially absent', undefined],
 ])('keeps the stock input focused while its %s help fallback tag changes', async(_case, help) => {
-  const host = document.body.appendChild(document.createElement('main'));
   const stock = {type: 'text',name: 'title',label: 'Title',help};
-  const form = mount({host, fields: [stock], values: {title: 'initial'}});
+  const form = openAnswer({ values: { title: 'initial' } }, stock);
+  const { host, field } = form;
   const locate = () => host.querySelector('input[name="title"]');
 
   try {
@@ -19,11 +19,11 @@ it.each([
     input.dispatchEvent(new Event('input',{bubbles: true}));
 
     const paragraphs = {...stock, help: 'Updated help', sectionsSchema: {help: {$el: 'p'}}};
-    form.setFields([paragraphs]);
+    field.updateField(paragraphs);
     expect(host.querySelector('p')?.textContent).toBe('Updated help');
     expect(input.getAttribute('aria-describedby')).toBe(host.querySelector('p').id);
 
-    form.setFields([stock]);
+    field.updateField({ ...stock, sectionsSchema: undefined });
     expect(host.querySelector('p')).toBeNull();
     expect(host.querySelector('.formkit-help')?.textContent).toBe(help);
     expect(locate()).toBe(input);
@@ -41,19 +41,19 @@ it.each([
 });
 
 it('does not remount a live authored help slot while the stock fallback tag changes', () => {
-  const host = document.body.appendChild(document.createElement('main'));
   const stock = {type: 'text',name: 'title',help: 'Fallback'};
   const children = {help: {$el: 'strong',children: 'Actual slot'}};
-  const form = mount({host,fields: [{...stock,children}]});
+  const form = openAnswer({}, { ...stock, children });
+  const { host, field } = form;
 
   try {
     const original = host.querySelector('strong');
     expect(original?.textContent).toBe('Actual slot');
     const paragraphs = {...stock,sectionsSchema: {help: {$el: 'p'}}};
-    form.setFields([{...paragraphs,children}]);
+    field.updateField({ ...paragraphs, children });
     expect(host.querySelector('strong')).toBe(original);
     expect(host.querySelector('p')).toBeNull();
-    form.setFields([paragraphs]);
+    field.updateField({ ...paragraphs, children: undefined });
     expect(host.querySelector('strong')).toBeNull();
     expect(host.querySelector('p')?.textContent).toBe('Fallback');
   } finally {
@@ -64,14 +64,14 @@ it('does not remount a live authored help slot while the stock fallback tag chan
 });
 
 it('retains a select, its option nodes and selected value across a help fallback change', () => {
-  const host = document.body.appendChild(document.createElement('main'));
   const stock = {type: 'select',name: 'fruit',help: 'Pick a fruit',options: ['Apple','Pear']};
-  const form = mount({host,fields: [stock],values: {fruit: 'Pear'}});
+  const form = openAnswer({ values: { fruit: 'Pear' } }, stock);
+  const { host, field } = form;
 
   try {
     const input = host.querySelector('select'), options = Array.from(input.options);
     input.focus();
-    form.setFields([{...stock,sectionsSchema: {help: {$el: 'small'}}}]);
+    field.updateField({ ...stock, sectionsSchema: { help: { $el: 'small' } } });
     expect(host.querySelector('small')?.textContent).toBe('Pick a fruit');
     expect(host.querySelector('select')).toBe(input);
     expect(Array.from(input.options)).toEqual(options);

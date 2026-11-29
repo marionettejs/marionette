@@ -1,15 +1,16 @@
+import { createNode } from '@formkit/core';
 import { afterEach, expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { openAnswer } from '../fixtures/open-answer.mjs';
 const owners = [];
 function create() {
-  const host = document.createElement('main'); document.body.append(host);
-  const api = mount({ host, fields: [{ name: 'answer', config: { delay: 20 } }], values: { answer: 'Initial' }, formProps: { actions: false } });
-  owners.push(api); return api;
+  const api = openAnswer({ values: { answer: 'Initial' } }, { name: 'answer', config: { delay: 20 } });
+  owners.push(api);
+  return api;
 }
 afterEach(() => { owners.splice(0).reverse().forEach(api => api.destroy()); document.body.replaceChildren(); vi.useRealTimers(); });
 it('projects the latest store value after pending commits without change or field echoes', async() => {
   vi.useFakeTimers(); const api = create(); let value = 'Older'; const changes = [], facts = [];
-  api.form.on('form:change', (...args) => changes.push(args)); api.observeFieldCommits(fact => facts.push(fact));
+  api.owner.on('form:change', (...args) => changes.push(args)); api.observeFieldCommits(fact => facts.push(fact));
   const projection = api.createValueProjection({ read: () => ({ answer: value }) });
   api.node.at('answer').input('Local'); const operation = projection.request(); value = 'Current';
   await vi.advanceTimersByTimeAsync(20); await operation;
@@ -22,12 +23,18 @@ it('coalesces requests without cloning or writing obsolete snapshots', async() =
   const first = projection.request(); value = 'Two'; const second = projection.request();
   expect(second).toBe(first); await first; expect(read).toHaveBeenCalledTimes(1); expect(api.getValues()).toEqual({ answer: 'Two' });
 });
-it('retries after the exact transient fence rejection without a sticky error', async() => {
-  const api = create(); const marker = new Error('transient fence');
-  const projection = api.createValueProjection({ read: () => ({ answer: 'Recovered' }) });
-  const fence = vi.spyOn(api.form, 'whenPendingEditsSettled').mockRejectedValueOnce(marker);
-  await expect(projection.request()).rejects.toBe(marker); fence.mockRestore();
-  await projection.flush(); expect(api.getValues()).toEqual({ answer: 'Recovered' });
+it('retries after an unsupported producer is removed without a sticky fence error', async() => {
+  const api = create();
+  const foreign = createNode({ name: 'foreign', value: 'outside', props: { type: 'text' } });
+  const read = vi.fn(() => ({ answer: 'Recovered' }));
+  const projection = api.createValueProjection({ read });
+  try {
+    api.node.add(foreign);
+    await expect(projection.request()).rejects.toThrow('created with the FormKit adapter');
+    expect(read).not.toHaveBeenCalled();
+  } finally {api.node.remove(foreign);foreign.destroy();}
+  await projection.flush();
+  expect(api.getValues()).toEqual({ answer: 'Recovered' });
 });
 it('preserves a read failure and permits a healthy next request', async() => {
   const api = create(); const marker = new Error('read failure'); let fail = true;

@@ -82,67 +82,18 @@ attributes or section classes without clearing entries added by plugins.
 input and `errors: []` to clear declared errors. Show a new field View to change
 its identity, type, default value, or setup hooks.
 
-## Use an existing Region
+## Form layout and actions
 
-```js
-import { Region } from 'marionette';
-import { FormKitView } from '@mnjs/formkit';
+The ordinary form View owns its template, Regions, attributes and actions.
+Use a native submit button in that template or a FormKit `submit` field in
+a schema fragment, and delegate the form's submit event to `form.submit(event)`.
+Add `{ $cmp: 'FormKitMessages' }` to a schema fragment for form-level messages.
+Replace or empty a Region to replace its contents; use `updateData()` on a
+schema fragment or `updateField()` on a field View for in-place updates.
 
-const region = new Region({ el: document.querySelector('main') });
-const view = new FormKitView({ fields: [{ name: 'title', label: 'Title' }] });
-region.show(view);
-view.on('form:change', (values, state, info) => {
-  console.log(values, state.valid, info.source);
-});
-region.empty(); // destroys the View and its owned Core nodes
-```
-
-Use this pattern when a Marionette application already owns the screen. Show a
-`FormKitView` in its Region, just like another View. Emptying or replacing the
-Region destroys the form and its owned FormKit nodes. Use normal Marionette
-events and lifecycle hooks to coordinate the form with the rest of the app.
-
-## Mount a form
-
-```js
-import { mount } from '@mnjs/formkit';
-
-const editor = mount({
-  host: document.querySelector('main'),
-  fields: [
-    { name: 'email', type: 'email', label: 'Email', validation: 'required|email' },
-    { name: 'subscribed', type: 'checkbox', label: 'Send updates' },
-  ],
-  values: { email: '', subscribed: false },
-  onSubmit(values) { return saveProfile(values); },
-});
-
-editor.setValues({ subscribed: true });
-console.log(editor.getValues());
-editor.destroy();
-```
-
-The consumer supplies `saveProfile`. `mount` owns a Region and the returned form;
-call `destroy()` when that owner is no longer needed. The host remains available
-for later use. Supply `fields`, `schema`, or both. With neither, the form starts empty. Both
-sources share the owned Core form; `setFields` updates direct declarations and
-`setSchema` updates schema content. Use `updateData` and `setFields` for live edits
-where possible. Replacing a root schema, layout or slots may move the
-focused control. The root `fields` slot is reserved; a `setSlots` call that
-supplies it throws without changing the active form. Resetting sections to the
-default when already using it leaves focus and selection alone. Reordering keyed field declarations moves
-their DOM elements and preserves their Core nodes; it does not reorder a Core
-list's indices or values. To reorder the list itself, move the rows through
-FormKit Core (for example, by setting a row node's `index`) as well.
-Native actions follow the official form
-schema; `formProps: { actions: false }` suppresses them.
-
-The returned `MountedForm` exposes the Core `node` and ordinary Marionette `form`,
-plus `getValues`, `setValues`, `getFormState`, `setErrors`, `clearErrors`, `reset`,
-`submit`, `setFields`, `setSchema`, `updateData`, `setSlots` and
-`setSectionsSchema`. `getValues()` returns a snapshot. `setValues` merges supplied
-values; `{ notify: false }` suppresses the adapter change event. Official Core
-validation and message visibility determine the rendered messages.
+`getValues()` returns a snapshot of the shared Core form. Use
+`setErrors()` for server-side errors. FormKit owns validation, and field
+message visibility controls when errors are rendered.
 
 FormKit-owned DOM sections can expose their element through the field's
 `node.context.refs`. A resolved `ref` attribute takes precedence over automatic
@@ -190,7 +141,7 @@ and the remaining runtime formatting are separate work.
 
 ## Configured DOM ownership
 
-A FormKitView captures its configured `Dom` provider when initialized. Library-owned
+`attachFormKit` captures the owning View's `Dom` provider at setup. Library-owned
 HTML elements, normalized attributes, buffers, placement, replacement and removal
 use that provider and receiver through direct fields, schema scopes, slots,
 Provider/LazyProvider and helpers. Configure each owning View and Region explicitly;
@@ -208,7 +159,7 @@ listener and focus behavior rather than treating these as plain attributes.
 Use `innerHTML` only for trusted markup in a dedicated section without managed
 children, such as a built-in icon. The captured provider's `setUnsafeHtml` writes
 it without renderer dispatch or sanitization. Do not mix it with ordinary
-children or use it on a reused form root; keep ordinary text as text. The separate
+children; keep ordinary text as text. The separate
 `FormKitIcon` helper still sanitizes SVG.
 
 The package requires Marionette `^5.2.0`, which provides
@@ -239,15 +190,6 @@ It does not cancel pending input or create a transaction. Await the existing fen
 before a direct incoming patch; the controller does that for its own operations.
 Unawaited writes retain Core's existing pending-input behavior. Programmatic field
 facts and notify:false remain unchanged, and reset retains construction defaults.
-
-### Native class type contracts
-
-Use either a native subclass or `FormKitView.extend()`. Both can define
-`initialize(options)` as a normal Marionette hook without calling a FormKit
-implementation. FormKit setup finishes before the first render. Use
-`onBeforeRender` or `onRender` for work that depends on the FormKit node.
-An explicitly supplied root `el` must be empty; put existing layout in a
-separate View and show the form in its Region.
 
 ### Expressions inside schema value arrays
 

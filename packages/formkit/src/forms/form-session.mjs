@@ -95,12 +95,9 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
   return {
     context, values, observeFieldCommits, whenPendingEditsSettled,
     reset() {values.batch('resetForm', () => resetNode(context.node));},
-    signal: lifetime.signal, rootAttached, hostAttached, retryFieldMounts, close, dispose,
-    createValueProjection: (projectionOptions, operations = {}) => createValueProjection({
-      signal: lifetime.signal,
-      isClosed: operations.isClosed,
-      whenPendingEditsSettled: operations.whenPendingEditsSettled ?? whenPendingEditsSettled,
-      setValues: operations.setValues ?? values.setValues,
+    signal: lifetime.signal, rootAttached, hostAttached, close, dispose,
+    createValueProjection: projectionOptions => createValueProjection({
+      signal: lifetime.signal, whenPendingEditsSettled, setValues: values.setValues,
     }, projectionOptions),
   };
 }

@@ -1,6 +1,6 @@
 import { getNode } from '@formkit/core';
 import { expect, it, vi } from 'vitest';
-import { mount } from '@mnjs/formkit';
+import { openAnswer } from '../fixtures/open-answer.mjs';
 
 const row = (key, label) => ({
   type: 'group',
@@ -10,14 +10,13 @@ const row = (key, label) => ({
     validation: 'required|length:3', validationVisibility: 'live'
   }]
 });
-const rows = (...groups) => [{ type: 'list', name: 'rows', children: groups }];
+const rows = (...groups) => ({ type: 'list', name: 'rows', children: groups });
 
-it('keeps validation and keyed nested field identity on the single-root path', async() => {
-  const host = document.createElement('main');
-  document.body.append(host);
+it('keeps validation and keyed nested field identity in an attached form', async() => {
   const a = row('a', 'First entry');
   const b = row('b', 'Second entry');
-  const form = mount({ host, fields: rows(a, b), formProps: { actions: false } });
+  const form = openAnswer({}, rows(a, b));
+  const { host, field } = form;
   const control = host.querySelector('#entry-a');
   const node = getNode('entry-a');
   const sibling = getNode('entry-b');
@@ -40,11 +39,15 @@ it('keeps validation and keyed nested field identity on the single-root path', a
     expect(sibling.value).toBe('');
 
     // FormKit's Core list index is the owner of aggregate value order.
+    control.focus();
+    control.setSelectionRange(1, 3);
     node.parent.index = 1;
-    form.setFields(rows(b, a));
+    field.updateField({ children: [b, a] });
     await form.whenPendingEditsSettled();
     await vi.waitFor(() => expect([...host.querySelectorAll('input')].map(x => x.id)).toEqual(['entry-b', 'entry-a']));
     expect(host.querySelector('#entry-a')).toBe(control);
+    expect(document.activeElement).toBe(control);
+    expect([control.selectionStart, control.selectionEnd]).toEqual([1, 3]);
     expect(getNode('entry-a')).toBe(node);
     expect(getNode('entry-b')).toBe(sibling);
     expect(form.getValues().rows).toEqual([{ entry: '' }, { entry: 'valid' }]);
