@@ -1,6 +1,7 @@
 import { diagnostics, metricsOf } from './diagnostics.mjs';
 import { afterEach, expect, it } from 'vitest';
-import { FormKitView } from '@mnjs/formkit';
+import { attachFormKit, FormKitView } from '@mnjs/formkit';
+import { Region, View } from 'marionette';
 
 const forms = [];
 function formWith(options = {}) {
@@ -23,15 +24,46 @@ it('does not compute form-state notifications with no subscriber', async() => {
   expect(form.getFormState().errors).toEqual(['Example']);
 });
 
-it('notifies listeners added within the current change and preserves dispatch order', () => {
-  const form = formWith();
-  const events = [];
-  form.onFormState = () => events.push('method');
-  form.once('form:change', values => {
-    events.push(values.answer);
-    form.once('form:state', () => events.push('event'));
+function eventOwner(mode) {
+  if (mode === 'legacy') {
+    const view = formWith();
+    return { view, form: view };
+  }
+  const region = new Region({ el: document.body.appendChild(document.createElement('main')) });
+  forms.push(region);
+  const view = new View({ tagName: 'form', template: () => '<div class="answer"></div>', regions: { answer: '.answer' } });
+  const form = attachFormKit(view);
+  region.show(view);
+  view.showChildView('answer', form.field({ name: 'answer' }));
+  return { view, form };
+}
+
+it('rejects further event writes once a native View begins releasing its children', () => {
+  const { view, form } = eventOwner('native');
+  const changes = [];
+  let before, after;
+  form.setValues({ answer: 'last save' });
+  view.on('form:change', values => changes.push(values));
+  view.on('before:destroy', () => {
+    before = form.getValues();
+    form.setValues({ answer: 'too late' });
+    after = form.getValues();
   });
-  form.on('all', name => {
+  view.destroy();
+  expect(before).toEqual({ answer: 'last save' });
+  expect(after).toEqual(before);
+  expect(changes).toEqual([]);
+});
+
+it.each(['native', 'legacy'])('notifies late %s hooks and listeners in dispatch order', mode => {
+  const { view, form } = eventOwner(mode);
+  const events = [];
+  view.once('form:change', values => {
+    events.push(values.answer);
+    view.onFormState = () => events.push('method');
+    view.once('form:state', () => events.push('event'));
+  });
+  view.on('all', name => {
     if (name === 'form:state') {events.push('all');}
   });
   form.setValues({ answer: 'first' });

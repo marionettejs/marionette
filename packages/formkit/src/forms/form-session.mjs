@@ -15,6 +15,12 @@ import { createInputCompletion, createInputCompletionScope } from '../state/inpu
 import { installValueFacade } from '../state/value-facade.mjs';
 import { createValueProjection } from '../state/value-projection.mjs';
 
+// Marionette 5.2 does not expose a public listener query. Keep this
+// compatibility check at the View boundary, before capturing a form snapshot.
+export function hasViewEventObserver(view,event,hook) {
+  return typeof view[hook] === 'function' || !!view._rdEvents?.[event]?.length || !!view._rdEvents?.all?.length;
+}
+
 export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, publish, publishProvider }, options) {
   if (options.defaultConfig !== false) {options = withPreparedDefaults(options);}
   const lifetime = new AbortController();
@@ -44,7 +50,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
 
   let tracker;
   const getTracker = () => tracker ??= createFieldCommitTracker(context.node, metrics, context._inputCompletionScope);
-  const values = installValueFacade({node: context.node, el, metrics, hasListeners, publish, getTracker: () => tracker});
+  const values = installValueFacade({node: context.node, el, metrics, signal: lifetime.signal, hasListeners, publish, getTracker: () => tracker});
   const observeFieldCommits = callback => {
     if (context._ending || !context.node.context) {return () => {};}
     return getTracker().observe(callback);

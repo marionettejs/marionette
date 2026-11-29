@@ -1,6 +1,6 @@
 import { View } from 'marionette';
 import { createField, createFieldNode, createSchemaOwner, patchFieldSpec } from './field-renderer.mjs';
-import { createFormSession } from './form-session.mjs';
+import { createFormSession, hasViewEventObserver } from './form-session.mjs';
 import { createNativeSubmit } from './submit.mjs';
 
 function createNativeFormAdapter() {
@@ -28,11 +28,9 @@ function createNativeFormAdapter() {
       throw new TypeError('FormKit id must match the form View element');
     }
     const formProps = id ? {...settings.formProps,id} : settings.formProps;
-    let publishFormEvents = true;
     const session = createFormSession({
       el: view.el, Dom: view.Dom, cid: view.cid, claimFieldName,
-      hasListeners: (event, hook) => publishFormEvents &&
-        (typeof view[hook] === 'function' || !!view._rdEvents?.[event]?.length || !!view._rdEvents?.all?.length),
+      hasListeners: hasViewEventObserver.bind(null,view),
       publish: (event, ...args) => view.triggerMethod(event, ...args),
     }, {...settings, formProps});
     const context = session.context;
@@ -91,13 +89,9 @@ function createNativeFormAdapter() {
     };
     view.on('attach', session.rootAttached);
     if (view.isAttached()) {queueMicrotask(() => {if (view.isAttached()) {session.rootAttached();}});}
-    const close = () => {
-      publishFormEvents = false;
-      session.close();
-    };
-    view.once('before:destroy', close);
+    view.once('before:destroy', session.close);
     view.once('destroy', () => {
-      close();
+      session.close();
       release(context.node);
       session.dispose();
       attached.delete(view);

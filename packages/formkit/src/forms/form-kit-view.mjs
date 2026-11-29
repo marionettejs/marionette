@@ -1,6 +1,6 @@
 import { View, Region, DomApi } from 'marionette';
 import { reset } from '@formkit/core';
-import { createFormSession } from './form-session.mjs';
+import { createFormSession, hasViewEventObserver } from './form-session.mjs';
 import { fieldEntries, createFieldNode, reconcile, schemaFor, validateFields } from './field-renderer.mjs';
 import { diagnostics } from '../runtime/diagnostics.mjs';
 import { insertNode, removeNode } from '../utils/dom-operations.mjs';
@@ -79,7 +79,14 @@ function ensureFormKitSetup(view) {
   initializeFormKit.call(view, options);
 }
 
-export const FormKitView = /* @__PURE__ */ View.extend({
+// Keep the legacy View's setup local so native-only consumers can omit it.
+function defineFormKitView(configuration, descriptors) {
+  const FormView = View.extend(configuration);
+  Object.defineProperties(FormView.prototype, descriptors);
+  return FormView;
+}
+
+export const FormKitView = /* @__PURE__ */ defineFormKitView({
   constructor: function FormKitViewOwner(options = {}) {
     pendingFormKitSetup.set(this, options);
     try {
@@ -210,9 +217,7 @@ export const FormKitView = /* @__PURE__ */ View.extend({
     if (this._ending || this.isDestroyed()) {return Promise.resolve();}
     this.el.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); return this.lastSubmission;
   }
-});
-
-Object.defineProperties(FormKitView.prototype, {
+}, {
   formMessages: {
     configurable: true,
     get() {return this.el.querySelector(':scope > .formkit-messages');},
@@ -232,7 +237,7 @@ function initializeFormKit(options) {
   }
   const session = createFormSession({
     el: this.el, Dom: this.Dom, cid: this.cid,
-    hasListeners: (event, hook) => typeof this[hook] === 'function' || !!this._rdEvents?.[event]?.length || !!this._rdEvents?.all?.length,
+    hasListeners: hasViewEventObserver.bind(null,this),
     publish: (event, ...args) => this.triggerMethod(event, ...args),
     publishProvider: (event, ...args) => this.trigger(event, ...args),
   }, options);
