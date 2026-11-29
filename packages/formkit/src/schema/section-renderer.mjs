@@ -174,7 +174,8 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           let row = rows.get(identity);
           if (row) {Object.assign(row.locals,inner);} else {
             const rowOwner = scope(),rowBounds = range(parent,end,rowOwner);row = {...rowBounds,owner: rowOwner,locals: inner};rows.set(identity,row);
-            try {draw(projectSchema(entry,['for']),parent,row.end,row.locals,rowOwner,childProps);} catch (error) {rowOwner.destroy();rows.delete(identity);throw error;}
+            // The row owns both edges; its direct conditional can use the end.
+            try {draw(projectSchema(entry,['for']),parent,row.end,row.locals,rowOwner,childProps,row.end);} catch (error) {rowOwner.destroy();rows.delete(identity);throw error;}
             metric('structuralChanges');
           }
           ordered.push(row);
