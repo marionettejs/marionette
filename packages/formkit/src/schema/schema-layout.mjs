@@ -4,7 +4,6 @@ import {enumerableKeys, defineScopeProperties} from '../utils/scope-properties.m
 import { providerBoundary, nativeFormKitFactory } from '../runtime/provider-scope.mjs';
 // Bounded DOM-layout composition over the existing sole FormKit node owner.
 import { compile } from '@formkit/core';
-import { createObserver } from '@formkit/observer';
 import { createSchemaController, schemaFieldKey, schemaChildScope, projectedFormKit, schemaIdentity } from './schema.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 import { renderSections, destroyWithRemovalRoot } from './section-renderer.mjs';
@@ -183,10 +182,13 @@ export function createLayoutController({form,schema,data: externalData = {},comp
   }
   if (form._placeSchemaFields) {throw new TypeError('Only one layout controller per form');}
   const parsed = form._opaqueSchema ? {fields: [],dom: schema} : parse(schema),host = Dom.createElement('div');Dom.setAttributes(host,{'data-formkit-layout': ''});if (form._schemaDataOnly) {displayContents(Dom,host);}
-  let renderer,observer,rootObserver,controller,dead = false,pending = false;
+  let renderer,controller,dead = false,pending = false;
+  const valueReceipts = [];
   const destroy = ()=>teardown();
   const teardown = bulkRemovalRoot=>{
-    if (dead) {return;}dead = true;expressions.clear();delete form._placeSchemaFields;delete form._layoutController;registry.destroy();controller?.destroy();observer?.kill();rootObserver?.kill();
+    if (dead) {return;}dead = true;expressions.clear();delete form._placeSchemaFields;delete form._layoutController;registry.destroy();controller?.destroy();
+    for (const [node,receipt] of valueReceipts) {node.off(receipt);}
+    valueReceipts.length = 0;
     // Restore owned fields before removing their presentation-only containers.
     if (!form._ending) {for (const field of form.fields.values()) {insertNode(Dom,form._fieldAnchor.parentNode,field.el,form._fieldAnchor);}}
     const outside = bulkRemovalRoot && !containsOutletTarget(bulkRemovalRoot,host);
@@ -197,12 +199,14 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     form._placeSchemaFields = ()=>{for (const {fields,ownerNode,name,identity,anchor} of outlets.values()) {const field = ownedField(fields,ownerNode,name,identity);if (field && field.el.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,field.el,anchor);}}};
     controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,valuesRoot,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
     insertNode(Dom,form._fieldAnchor.parentNode,host,form._fieldAnchor);
-    observer = createObserver(form.node);
-    if (valuesRoot && valuesRoot !== form.node) {rootObserver = createObserver(valuesRoot,observer.deps);}
     renderer = renderSections({Dom,host,schema: parsed.dom,context: form._schemaDataOnly ? {} : {node: form.node},data: layoutData,slots,components,configScope: form._providerScope,domRoot: form._domRoot,parentNode: form._schemaParent,metrics: form[diagnostics]});
-    observer.watch(current=>rootObserver ? [current.value,rootObserver.value] : current.value,()=>{
+    const refreshValues = ()=>{
       if (pending || dead) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!dead) {renderer.update();}});
-    });
+    };
+    // Layout values have known sources; only field projection needs dependency discovery.
+    const valueNodes = valuesRoot && valuesRoot !== form.node ? [form.node,valuesRoot] : [form.node];
+    for (const node of valueNodes) {valueReceipts.push([node,node.on('commit',refreshValues)]);}
+    refreshValues();
   } catch (error) {try {destroy();} catch { /* Preserve the construction error. */ } throw error;}
   const api = {destroy,[destroyWithRemovalRoot]: teardown,get fieldAnchor() {return host.parentNode ? host : form._fieldAnchor;},detach() {removeNode(Dom,host);},place() {if (dead) {return;} const anchor = form._fieldAnchor;if (host.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,host,anchor);}form._placeSchemaFields();},updateData(nextScope = {}) {if (dead) {return;} for (const key of Object.keys(layoutData)) {if (!reserved.has(key)) {delete layoutData[key];}} for (const [key,value] of Object.entries(nextScope)) {if (!reserved.has(key)) {layoutData[key] = value;}}controller.updateData(layoutData);renderer.update();form._placeSchemaFields();},get destroyed() {return dead;}};
   form._layoutController = api;return api;
