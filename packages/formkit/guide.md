@@ -149,6 +149,66 @@ If your app already uses `@mnjs/html`, call `setDomApi(HtmlDomApi)` once at star
 
 The separate `@mnjs/formkit/components` entry exposes portable factories for messages, summaries and icons. You do not need that entry to use the stock schema helpers in a form.
 
+## Define a custom input
+
+Start with `attrs` or `sectionsSchema` if a stock input already does what you need. For a new control, use the upstream `@formkit/inputs` helpers with the matching FormKit version. Keep the form itself in a Marionette View. The definition below uses FormKit's label, help, validation and message sections, and supplies just the input.
+
+```js
+import { Region, View } from 'marionette';
+import { createSection, useSchema } from '@formkit/inputs';
+import { attachFormKit } from '@mnjs/formkit';
+
+const noteInput = {
+  type: 'input',
+  schema: useSchema(createSection('input', () => ({
+    $el: 'input',
+    attrs: {
+      id: '$id',
+      type: 'text',
+      name: '$node.name',
+      value: '$_value',
+      onInput: '$handlers.DOMInput',
+      onBlur: '$handlers.blur',
+    },
+  }))),
+};
+
+const NoteForm = View.extend({
+  tagName: 'form',
+  template: () => '<div class="note"></div><button type="submit">Save</button>',
+  regions: { note: '.note' },
+  events: { submit: 'save' },
+
+  initialize({ onSubmit }) {
+    this.form = attachFormKit(this, { inputs: { customNote: noteInput }, onSubmit });
+  },
+
+  onRender() {
+    this.showChildView('note', this.form.schema([{
+      $formkit: 'customNote',
+      name: 'note',
+      id: 'form-note',
+      label: 'Note',
+      help: 'Add context',
+      validation: 'required',
+    }]));
+  },
+
+  save(event) {
+    return this.form.submit(event);
+  },
+});
+
+const screen = new Region({ el: '#app' });
+screen.show(new NoteForm({ onSubmit: values => console.info('Saved note', values) }));
+```
+
+Put `<main id="app"></main>` on the page and load the example as a JavaScript module. Save with a blank note to see the required message, then try again with a value. To use this definition for a single field, pass `definition: noteInput` to `form.field()` instead of registering an input type.
+
+## Show validation feedback
+
+Use `{ $cmp: 'FormKitMessages' }` in a schema fragment for form-level errors, or `{ $cmp: 'FormKitSummary' }` when readers need a list of fields to fix after submitting. `form.setErrors()` can show errors from the server. Use `props.sectionsSchema` on the schema helper to customize its markup. Slots on a Vue `FormKitMessages` component do not carry over as-is.
+
 ## Choose an input
 
 Use the same input type name in `form.field({ type: 'text' })` and a schema field `{ $formkit: 'text' }`. The [FormKit input guide](https://formkit.com/essentials/inputs) explains shared options. The [validation guide](https://formkit.com/essentials/validation) covers rules and message visibility, and the [styling guide](https://formkit.com/essentials/styling) covers classes and themes. Use this guide for the Marionette View and Region code rather than copying Vue or React wrappers.
@@ -166,4 +226,22 @@ Write [`datetime-local`](https://formkit.com/inputs/datetime-local) in a field d
 
 The packed preview has representative coverage of stock form submission payloads and teardown on Chromium, Firefox and WebKit. That does not verify the native interaction for every control. This is not certification of every option, browser interaction, plug-in or assistive technology.
 
-[FormKit Pro](https://formkit.com/pro) is installed and configured separately, with its own license where applicable. The package ships no Pro source or key. The catalogue includes `autocomplete`, `colorpicker`, `currency`, `datepicker`, `dropdown`, `mask`, `rating`, `repeater`, `slider`, `taglist`, `toggle`, `togglebuttons`, `transferlist`, and `unit`. Licensed behavior on this exact preview still needs its own verification. Stock-browser coverage is a compatibility result, not a speed or memory comparison.
+## Add a Pro input
+
+[FormKit Pro](https://formkit.com/pro) is installed and configured separately. Pass the upstream plugin in `attachFormKit` options and register the input definitions your app uses. Then show the field in a Region just like a stock field.
+
+```js
+import { createProPlugin, dropdown } from '@formkit/pro';
+import { attachFormKit } from '@mnjs/formkit';
+
+export function attachStatusForm(view, { proLicenseKey, onSubmit }) {
+  return attachFormKit(view, {
+    plugins: [createProPlugin(proLicenseKey, { dropdown })],
+    onSubmit,
+  });
+}
+```
+
+Call the helper during the form View's setup with your app's license configuration. In `onRender`, show `this.form.field({ type: 'dropdown', name: 'status', options })` in a named Region. Use the same `dropdown` type in a schema fragment. Follow the upstream guide for license setup; the Marionette package ships neither Pro nor a license key.
+
+Representative licensed checks covered `autocomplete`, `colorpicker`, `currency`, `datepicker`, `dropdown`, `mask`, `rating`, `repeater`, `slider`, `taglist`, `toggle`, `togglebuttons`, `transferlist`, and `unit`. The direct Region-owned Dropdown was also checked through update and replacement. This covers those cases, not every option or production license configuration.
