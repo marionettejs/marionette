@@ -38,6 +38,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   const cellFor = entry=>{const source = entry[sectionSource] ?? entry;let cell = schemaCells.get(source);if (!cell) {cell = {current: source};schemaCells.set(source,cell);} return cell;};
   const helpOutlets = new WeakMap();
   const iterationScope = Symbol('iteration scope'), scopedEffects = Symbol('outlet effects'),methodBindings = new WeakMap();
+  let primitiveMethodBindings;
   function registerEffect(effect,locals,owner) {
     const outlets = locals[scopedEffects];
     effects.add(effect);for (let outlet = outlets;outlet;outlet = outlet.parent) {outlet.effects.add(effect);}
@@ -51,8 +52,10 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     if (!(parts[0] in locals)) {object = parts[0] in data ? data : context;}
     for (const part of parts) {if (object == null) {return undefined;}owner = object;object = object[part];}
     if (typeof object !== 'function') {return object;}
-    // Keep method receivers and stable callback identity across refreshes.
-    let receivers = methodBindings.get(object);if (!receivers) {receivers = new Map();methodBindings.set(object,receivers);}
+    // Keep callback identity without retaining removed row objects or functions.
+    const weakReceiver = typeof owner === 'function' || (owner !== null && typeof owner === 'object');
+    const cache = weakReceiver ? methodBindings : (primitiveMethodBindings ??= new WeakMap());
+    let receivers = cache.get(object);if (!receivers) {receivers = weakReceiver ? new WeakMap() : new Map();cache.set(object,receivers);}
     if (!receivers.has(owner)) {receivers.set(owner,object.bind(owner));}
     return receivers.get(owner);
   }
