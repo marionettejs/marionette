@@ -18,6 +18,8 @@ export async function stockKitchen(browser, arm, origin) {
     await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
     await page.goto(origin + '/?' + new URLSearchParams({ arm, scenario: 'stock-kitchen' }));
     await field('save').waitFor();
+    const datetimeLocalType = await field('datetimeLocal').evaluate(input => input.type);
+    assert.equal(datetimeLocalType, 'datetime-local', arm + ' native datetime-local control');
     for (const [key, value] of Object.entries({ ...edits, nested: 'nested edit', item: 'first item' })) {
       const input = field(key);
       if (key === 'range') {
@@ -49,7 +51,7 @@ export async function stockKitchen(browser, arm, origin) {
     await page.evaluate(() => window.receipt.destroy());
     assert.equal(await page.locator('#host form, #host input, #host button').count(), 0);
     assert.deepEqual(errors, []);
-    return { fixture: 'stock', payloadKeys: Object.keys(payload).sort(), fileCleared: true, destroyed: true };
+    return { fixture: 'stock', payloadKeys: Object.keys(payload).sort(), fileCleared: true, datetimeLocalType, destroyed: true };
   } finally {
     await page.close();
   }

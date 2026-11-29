@@ -8,7 +8,8 @@ const textLabels = {
 };
 const options = [{ value: 'alpha', label: 'Alpha' }, { value: 'beta', label: 'Beta' }];
 const field = (type, props = {}) => ({
-  $formkit: type, name: type, id: 'field-' + type, label: textLabels[type] ?? type, ...props,
+  $formkit: type === 'datetimeLocal' ? 'datetime-local' : type,
+  name: type, id: 'field-' + type, label: textLabels[type] ?? type, ...props,
 });
 export const edits = {
   text: 'A real edit', textarea: 'First line\nSecond line', color: '#336699', date: '2026-11-27',
