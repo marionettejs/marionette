@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createMarionette } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
-it('follows source ordering while retaining the surviving Views, nodes and pending edits', async () => {
+it('follows source ordering while retaining the surviving Views, nodes and pending edits', async() => {
   const runtime = createMarionette();
   const { CollectionView, Region, View } = runtime;
   const records = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];

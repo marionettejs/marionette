@@ -18,7 +18,7 @@ function fixture(options) {
   return { form, region, destroy };
 }
 
-it('prevents native navigation with no submit callback', async () => {
+it('prevents native navigation with no submit callback', async() => {
   const nativeSubmit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
   const { form, destroy } = fixture();
   try {
@@ -29,7 +29,7 @@ it('prevents native navigation with no submit callback', async () => {
   } finally {destroy();}
 });
 
-it('cancels a submit that is waiting on an edit when the form is replaced', async () => {
+it('cancels a submit that is waiting on an edit when the form is replaced', async() => {
   const onSubmit = vi.fn();
   const { form, region, destroy } = fixture({ onSubmit });
   try {

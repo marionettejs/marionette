@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
-it('mixes a conditional schema fragment and a direct field in ordinary Regions and one submit', async () => {
+it('mixes a conditional schema fragment and a direct field in ordinary Regions and one submit', async() => {
   const submitted = vi.fn();
   const fragment = [
     { $formkit: 'text', name: 'reason', if: '$ask', validation: 'required', config: {delay: 75} },

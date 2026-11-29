@@ -41,7 +41,7 @@ it('destroys every structural and parked Core node once without walking live chi
   slot.destroy();
 });
 
-it('uses the connected form element id, emits Core mounted once and never schedules legacy redraw', async () => {
+it('uses the connected form element id, emits Core mounted once and never schedules legacy redraw', async() => {
   const el = document.createElement('form');
   el.id = 'already-on-page';
   document.body.append(el);
