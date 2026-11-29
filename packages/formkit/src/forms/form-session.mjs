@@ -29,6 +29,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
   const hostRoot = options.domRoot ?? el.getRootNode();
   const slots = options.slots ?? {};
   const metrics = createDiagnostics(options[diagnostics] === true);
+  let fieldId = 0;
   const context = {
     el, cid, claimFieldName,
     _formKitDom: Dom,
@@ -36,7 +37,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
     _anonymousKeys: new WeakMap(),
     _configScopes: new WeakMap(),
     _pendingFieldMounts: pendingFieldMounts,
-    _fieldId: 0,
+    nextFieldId: () => `mnjs-formkit-${cid}-${++fieldId}`,
     _schemaData: {...options.data, get values() {return context.node.value;}},
     get _ending() {return lifetime.signal.aborted;},
     [diagnostics]: metrics,
