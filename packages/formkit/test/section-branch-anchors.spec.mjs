@@ -644,3 +644,80 @@ it('keeps the control while a stock prefix icon is customized, toggled and activ
     host.remove();
   }
 });
+
+it('reuses the conditional end when a direct nested branch starts empty', () => {
+  const host = document.createElement('main');
+  const data = { outer: true, inner: false };
+  const renderer = renderSections({ host, data, context: {}, schema: [
+    { $el: 'strong' },
+    { if: '$outer', then: { if: '$inner', then: { $el: 'output' } }, else: { $el: 'i' } },
+    { $el: 'small' },
+  ] });
+  const [before, end, after] = host.childNodes;
+  try {
+    expect(host.childNodes).toHaveLength(3);
+    expect(end.nodeType).toBe(Node.COMMENT_NODE);
+    data.inner = true;
+    renderer.update();
+    expect([...host.childNodes]).toEqual([before, host.querySelector('output'), end, after]);
+    data.outer = false;
+    renderer.update();
+    expect([...host.childNodes]).toEqual([before, host.querySelector('i'), end, after]);
+    data.inner = false;
+    data.outer = true;
+    renderer.update();
+    expect([...host.childNodes]).toEqual([before, end, after]);
+  } finally {
+    renderer.destroy();
+  }
+  expect(host.childNodes).toHaveLength(0);
+});
+
+it('keeps keyed rows in order and releases only the removed nested branch', () => {
+  const host = document.createElement('main');
+  document.body.append(host);
+  const retired = [];
+  const row = id => ({ id, visible: true, ref: node => { if (!node) { retired.push(id); } } });
+  const a = row('a');
+  const b = row('b');
+  const form = show({ host, data: { rows: [a, b] }, schema: {
+    $el: 'section', attrs: { id: 'rows' }, children: {
+      if: true, then: {
+        for: ['row', '$rows'], if: true, $el: 'div', attrs: { key: '$row.id' }, children: [
+          { $el: 'b' },
+          { if: true, then: { if: '$row.visible', then: { $el: 'input', attrs: { ref: '$row.ref' } } } },
+          { $el: 'i' },
+        ],
+      },
+    },
+  } });
+  try {
+    const list = host.querySelector('#rows');
+    const [first, second] = list.children;
+    const kept = second.querySelector('input');
+    kept.focus();
+    a.visible = false;
+    form.updateData({ rows: [a, b] });
+    expect(first.querySelector('input')).toBeNull();
+    expect(retired).toEqual(['a']);
+
+    form.updateData({ rows: [b, a] });
+    expect([...list.children]).toEqual([second, first]);
+    expect(second.querySelector('input')).toBe(kept);
+    expect(document.activeElement).toBe(kept);
+    a.visible = true;
+    form.updateData({ rows: [b, a] });
+    expect([...first.children].map(el => el.localName)).toEqual(['b', 'input', 'i']);
+
+    form.updateData({ rows: [b] });
+    expect([...list.children]).toEqual([second]);
+    expect(retired).toEqual(['a', 'a']);
+    form.clearFragment();
+    expect(host.querySelector('[data-fields]').childNodes).toHaveLength(0);
+    expect(retired).toEqual(['a', 'a', 'b']);
+  } finally {
+    form.destroy();
+    host.remove();
+  }
+  expect(host.childNodes).toHaveLength(0);
+});

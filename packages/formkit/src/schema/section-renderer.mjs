@@ -125,7 +125,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   function destroyOwned(owner,callback) {
     if (removedSubtree && owner[destroyWithRemovalRoot]) {owner[destroyWithRemovalRoot](removedSubtree);} else {callback?.call(typeof owner === 'function' ? undefined : owner,removeDom);}
   }
-  function draw(entry,parent,before,locals,owner,childProps) {
+  function draw(entry,parent,before,locals,owner,childProps,borrowedEnd) {
     if (entry && typeof entry === 'object' && !Array.isArray(entry)) {const current = cellFor(entry).current;if (current !== (entry[sectionSource] ?? entry)) {entry = projectSchema(entry,[],{attrs: current.attrs,bind: current.bind});}}
     if (entry == null || entry === false) {return;}
     if (Array.isArray(entry)) {for (const child of entry) {draw(child,parent,before,locals,owner,childProps);} return;}
@@ -185,7 +185,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       },true);return;
     }
     if (Object.hasOwn(entry,'if')) {
-      const end = insertionPoint(parent,before,owner);
+      const end = borrowedEnd ?? insertionPoint(parent,before,owner);
       let child = scope(),previous;
       owner.add(()=>child.destroy());
       const yes = Object.hasOwn(entry,'then') ? entry.then : projectSchema(entry,['if']);
@@ -193,7 +193,8 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       const renderBranch = flag=>{
         child.destroy();child = scope();metric('structuralChanges');
         const branch = flag ? yes : (helpCell?.current ?? entry).else;
-        draw(branch,parent,end,locals,child,childProps);
+        // Only a directly nested conditional borrows this branch boundary.
+        draw(branch,parent,end,locals,child,childProps,end);
       };
       if (helpCell) {
         let redraws = helpOutlets.get(helpCell);
