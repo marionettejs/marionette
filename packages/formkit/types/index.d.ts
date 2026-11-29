@@ -305,8 +305,8 @@ export interface NativeFormScope {
   }): ViewInstance & { updateData(data: Record<string, unknown>): ViewInstance };
 }
 export type NativeFieldView = ViewInstance & {
-  /** Update the same input; use a new Region child for a different field identity. */
-  updateField(spec: FieldSpec): NativeFieldView;
+  /** Patch the same input; omitted options are unchanged. Replace the child to change identity or setup. */
+  updateField(patch: FieldSpec): NativeFieldView;
 };
 export interface NativeFormList {
   readonly node: FormKitNode;

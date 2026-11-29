@@ -38,9 +38,11 @@ export function validateFields(specs, definitions = nativeInputs) {
   }
 }
 
-function applyErrorProps(node,spec) {
-  node.store.apply((spec.errors ?? []).map(value=>createMessage({key: slugify(value),type: 'error',value,meta: {source: 'prop'}})),message=>message.type === 'error' && message.meta.source === 'prop');
-  if (node.type !== 'input') {
+function applyErrorProps(node,spec,previous) {
+  if (!previous || previous.errors !== spec.errors) {
+    node.store.apply((spec.errors ?? []).map(value=>createMessage({key: slugify(value),type: 'error',value,meta: {source: 'prop'}})),message=>message.type === 'error' && message.meta.source === 'prop');
+  }
+  if (node.type !== 'input' && (!previous || previous.inputErrors !== spec.inputErrors)) {
     const source = `${node.name}-prop`,errors = {};
     for (const [key,value] of Object.entries(spec.inputErrors ?? {})) {errors[key] = (Array.isArray(value) ? value : [value]).map(messageValue=>createMessage({key: messageValue,type: 'error',value: messageValue,meta: {source}}));}
     if (!Object.keys(errors).length) {node.clearErrors(true,source);}
@@ -51,6 +53,10 @@ function modelValue(spec) {return spec.modelValue !== undefined ? spec.modelValu
 function isModeled(spec) {return spec.modelValue !== undefined || spec.value !== undefined || typeof spec.onUpdateModelValue === 'function' || typeof spec['onUpdate:modelValue'] === 'function';}
 export function schemaFor(node,sections) {const schema = node.props.definition.schema;return typeof schema === 'function' ? schema({...sections ?? {}}) : schema;}
 
+function changedEntries(next,previous) {
+  const entries = Object.entries(next);
+  return previous ? entries.filter(([key,value])=>!Object.is(value,previous[key])) : entries;
+}
 
 export function createField(node,spec,view,initial,renderDefault,present,ownerEl) {
   const Dom = view._formKitDom, el = ownerEl ?? Dom.createElement('div');Dom.setAttributes(el, {'data-mnjs-formkit-field': String(node.name)});
@@ -129,22 +135,42 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
     if (el.isConnected) {node.emit('mounted');} else {view._pendingFieldMounts.add(notifyMounted);}
   };
   const field = {el,node,spec,children,get childAnchor() {return anchor;},setChildren(specs) {validateFields(specs,view.definitions);reconcile(view,node,children,specs,anchor,node.value ?? {});},refreshSlotScopes() {if (!dead) {for (const slot of slotControllers) {slot.refreshScope();}}},refresh() {if (dead) {return;}node.context.refreshClasses();renderer.refresh();for (const slot of slotControllers) {slot.refresh();} for (const child of children.values()) {child.refresh();}},update(next) {
+    const previous = field.spec, partial = ownerEl !== undefined;
     currentLibrary = next.library;
-    if (next.config !== field.spec.config) {for (const [key,value] of Object.entries(next.config ?? {})) {node.config[key] = value;}}
-    if (next !== field.spec) {
-      const {props,attrs} = nativeProps(next,node.props.definition);
-      const definitions = node.props.definition.props ?? [],keys = Array.isArray(definitions) ? definitions : Object.keys(definitions);
-      for (const key of Object.keys(attrs)) {if (keys.includes(key)) {if (key !== 'validationVisibility') {node.props[key] = attrs[key];} delete attrs[key];}}
-      // Reconcile only declaration-owned attrs; Core plugins may add their own.
-      const currentAttrs = node.props.attrs;
-      const nextAttrs = {...currentAttrs,...attrs};
-      for (const key of declaredAttrKeys) {if (!Object.hasOwn(attrs,key)) {delete nextAttrs[key];}}
-      declaredAttrKeys = Object.keys(attrs);
-      if (!eq(currentAttrs,nextAttrs)) {node.props.attrs = nextAttrs;}
-      for (const [key,value] of Object.entries(props)) {if (key !== 'name' && key !== 'type' && key !== 'definition' && key !== 'validationVisibility') {node.props[key] = value;}}
-      for (const key of Object.keys(field.spec.classes ?? {})) {if (!(key in (next.classes ?? {}))) {node.props[`_${key}Class`] = undefined;}}
+    if (next.config !== previous.config) {
+      for (const [key,value] of changedEntries(next.config ?? {},partial ? previous.config ?? {} : undefined)) {node.config[key] = value;}
     }
-    if ((node.type !== 'input' && Array.isArray(next.children ?? []))) {if (anchor && !next[schemaChildScope]) {reconcile(view,node,children,next.children ?? [],anchor,initial ?? {});}} else {
+    const normalized = nativeProps(next,node.props.definition);
+    const before = partial ? nativeProps(previous,node.props.definition) : undefined;
+    const {props,attrs} = normalized;
+    if (next !== previous) {
+      const definitions = node.props.definition.props ?? [],keys = Array.isArray(definitions) ? definitions : Object.keys(definitions);
+      const changedAttrs = changedEntries(attrs,before?.attrs);
+      for (const [key,value] of changedAttrs) {
+        if (keys.includes(key) && key !== 'validationVisibility') {node.props[key] = value;}
+      }
+      // Read attrs after prop hooks have run and remove only declaration-owned entries.
+      const currentAttrs = node.props.attrs, nextAttrs = {...currentAttrs};
+      for (const [key,value] of changedAttrs) {if (!keys.includes(key)) {nextAttrs[key] = value;}}
+      const attrKeys = Object.keys(attrs).filter(key=>!keys.includes(key));
+      for (const key of declaredAttrKeys) {
+        if (!attrKeys.includes(key) && (!before || eq(currentAttrs[key],before.attrs[key]))) {delete nextAttrs[key];}
+      }
+      declaredAttrKeys = attrKeys;
+      if (!eq(currentAttrs,nextAttrs)) {node.props.attrs = nextAttrs;}
+      for (const [key,value] of changedEntries(props,before?.props)) {
+        if (key !== 'name' && key !== 'type' && key !== 'definition' && key !== 'validationVisibility') {node.props[key] = value;}
+      }
+      for (const key of Object.keys(previous.classes ?? {})) {
+        const prop = `_${key}Class`;
+        if (!(key in (next.classes ?? {})) && (!before || eq(node.props[prop],before.props[prop]))) {node.props[prop] = undefined;}
+      }
+    }
+    if (node.type !== 'input' && Array.isArray(next.children ?? [])) {
+      if (anchor && !next[schemaChildScope] && (!partial || next === previous || next.children !== previous.children)) {
+        reconcile(view,node,children,next.children ?? [],anchor,initial ?? {});
+      }
+    } else {
       if (next.children !== field.spec.children) {
         const nextSlots = next.children ?? {};
         for (const slot of slotControllers) {if (slot.name in nextSlots && nextSlots[slot.name] !== currentSlots[slot.name]) {slot.update(nextSlots[slot.name],next);}}
@@ -152,11 +178,18 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
         for (const name of Object.keys(nextSlots)) {if (!Object.hasOwn(slots,name)) {slots[name] = renderSlot(name);}}
         currentSlots = nextSlots;node.context.slots = Object.fromEntries(Object.keys(currentSlots).map(name=>[name,true]));renderer.refresh();
       }
-      if (node.props.type === 'checkbox') {const values = nativeProps(next,node.props.definition).attrs;node.props.onValue = values.onValue === undefined ? true : values.onValue;node.props.offValue = values.offValue === undefined ? false : values.offValue;}
+      if (node.props.type === 'checkbox') {
+        for (const [key,fallback] of [['onValue',true],['offValue',false]]) {
+          if (!before || !Object.is(attrs[key],before.attrs[key])) {node.props[key] = attrs[key] === undefined ? fallback : attrs[key];}
+        }
+      }
     }
-    const normalizedProps = nativeProps(next,node.props.definition),normalized = normalizedProps.props;
-    for (const key of ['label','help','disabled','validation']) {node.props[key] = normalized[key] ?? normalizedProps.attrs[key] ?? undefined;}
-    const visibility = normalized.validationVisibility !== undefined ? normalized.validationVisibility : normalizedProps.attrs.validationVisibility;
+    for (const key of ['label','help','disabled','validation']) {
+      const value = props[key] ?? attrs[key] ?? undefined;
+      const prior = before?.props[key] ?? before?.attrs[key] ?? undefined;
+      if (!before || (!Object.is(value,prior) && !Object.hasOwn(props,key) && eq(node.props[key],prior))) {node.props[key] = value;}
+    }
+    const visibility = props.validationVisibility !== undefined ? props.validationVisibility : attrs.validationVisibility;
     if (!eq(visibility,declaredVisibility)) {
       if (visibility !== undefined) {node.props.validationVisibility = visibility;ownsVisibility = Object.hasOwn(node.props,'validationVisibility') && eq(node.props.validationVisibility,visibility);} else if (ownsVisibility && Object.hasOwn(node.props,'validationVisibility')) {
         // Clear only the prior declaration's value; Core deletion does not notify bindings.
@@ -171,8 +204,11 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
     if (next.sectionsSchema !== field.spec.sectionsSchema || next.library !== field.spec.library) {
       redraw(next);
     }
-    applyErrorProps(node,next);
-    const previous = field.spec;field.spec = next;
+    // Core already received native field settings during construction. Apply the
+    // separate declaration error source only when the author supplied/changed it.
+    const previousErrors = partial ? (next === previous ? {} : previous) : undefined;
+    applyErrorProps(node,next,previousErrors);
+    field.spec = next;
     if (next.__schemaScope !== previous.__schemaScope || next.__schemaData !== previous.__schemaData) {for (const slot of slotControllers) {slot.setScope(next);}}
     if (next !== previous && isModeled(next) && !eq(modelValue(next),modelValue(previous)) && !eq(node.value,modelValue(next))) {node.input(cloneAny(modelValue(next)),false);}
   },disposeView(remove = true,bulkRemovalRoot) {if (dead) {return;}dead = true;view._pendingFieldMounts.delete(notifyMounted);node.off(inputReceipt);node.off(schemaReceipt);node.off(visibilityReceipt);renderer?.destroy(remove,bulkRemovalRoot);for (const content of defaultScopes.values()) {content.dispose?.(remove);}defaultScopes.clear();for (const slot of slotControllers) {slot.destroy(remove,bulkRemovalRoot);} for (const child of children.values()) {child.disposeView(remove,bulkRemovalRoot);} if (remove && !ownerEl) {removeNode(Dom,el);}},disposeNodes(parentFirst = false) {if (parentFirst) {node.destroy();} for (const child of children.values()) {child.disposeNodes(parentFirst);}children.clear();view._anonymousKeys.delete(node);if (!parentFirst) {node.destroy();}},destroy() {if (dead) {return;}field.disposeView();field.disposeNodes();}};
@@ -208,6 +244,24 @@ function nativeProps(spec, suppliedDefinition) {
   for (const key of ['min','max','step','placeholder','autocomplete','maxlength','minlength','pattern','readonly','rows','cols','multiple','accept','capture','size']) {if (Object.hasOwn(props,key) && !keys.includes(key)) {domAttrs[key] = props[key];delete props[key];}}
   for (const key of keys) {if (Object.hasOwn(props,key)) {domAttrs[key] = props[key];delete props[key];}}
   return {props,attrs: domAttrs};
+}
+
+function fieldConstruction(spec) {
+  const option = key=>Object.hasOwn(spec,key) ? spec[key] : spec.attrs?.[key];
+  return [
+    spec.name,spec.type ?? 'text',spec.key,option('id'),Boolean(option('ignore')),option('definition'),
+    spec.index,Boolean(spec.sync ?? spec.dynamic),spec.plugins,spec.onNode,spec.defaultValue,
+  ];
+}
+
+export function patchFieldSpec(spec,patch) {
+  const next = {...spec,...patch};
+  const before = fieldConstruction(spec),after = fieldConstruction(next);
+  if (before.some((value,index)=>!Object.is(value,after[index]))) {
+    throw new TypeError('Replace the child View to change field identity or construction options');
+  }
+  if (Object.hasOwn(patch,'config')) {next.config = {...spec.config,...patch.config};}
+  return next;
 }
 
 export function createFieldNode(view,parent,spec,initial,configScope = view._configScopes.get(parent),domRoot = view._schemaParent === parent ? view._domRoot : parent?.props.__root ?? view._domRoot) {
@@ -280,71 +334,270 @@ export function reconcile(view,parent,map,specs,anchor,initial,placeFirst) {
 }
 
 
-export function createSchemaOwner(view,{host,props,context,parentNode,configScope,domRoot,renderChildren,renderSlot,[authoredComponentSlots]: schemaSlots,hasChildren}) {
-  const parent = parentNode ?? context.node ?? view.node;
-  const Dom = view._formKitDom, anchor = host.ownerDocument.createComment('schema fields');insertNode(Dom,host,anchor);
-  const scope = {node: parent,_formKitDom: Dom,fields: new Map(),[diagnostics]: view[diagnostics],_fieldAnchor: anchor,_schemaParent: parent,_schemaDataOnly: true,
-    _domRoot: domRoot ?? parent.props.__root,_providerScope: configScope,_anonymousKeys: new WeakMap(),_fieldId: 0,
-    definitions: view.definitions,plugins: view.plugins,config: view.config,claimFieldName: view.claimFieldName,_countCore: view._countCore,_inputCompletionScope: view._inputCompletionScope,_pendingFieldMounts: view._pendingFieldMounts,
-    _configScopes: {get: node=>node === parent ? configScope : view._configScopes.get(node),set: (node,value)=>view._configScopes.set(node,value)},
-    setFields(specs) {validateFields(specs,this.definitions);reconcile(this,parent,this.fields,specs,anchor,parent.value ?? {});}
-  };
-  let current,unsubscribe = ()=>{},removeDom = true,bulkRemovalRoot,dead = false,mounted = false,pending = false;
-  const attached = ()=>{if (dead || !host.isConnected) {return;} if (!mounted) {mounted = true;current?.onMounted?.();}};
-  const stopAttachment = view.onHostPlacement(attached);
-  const dispose = () => {
-    if (dead) {return;}
-    dead = true;
-    scope._ending = true;
-    stopAttachment();
-    unsubscribe();
-    if (bulkRemovalRoot) {
-      scope._layoutController?.[destroyWithRemovalRoot](bulkRemovalRoot);
-    } else {
-      scope._layoutController?.destroy();
-    }
-    for (const field of scope.fields.values()) {field.disposeView(removeDom, bulkRemovalRoot);}
-    for (const field of scope.fields.values()) {field.disposeNodes();}
-    scope.fields.clear();
-    scope._anonymousKeys = new WeakMap();
-    if (removeDom) {removeNode(Dom, anchor);}
-  };
-  const refresh = ()=>{if (!dead) {scope._layoutController?.updateData(current?.data ?? {});}};
-  const changed = ()=>{if (dead || pending) {return;}pending = true;queueMicrotask(()=>{pending = false;refresh();});};
-  const update = next=>{
-    if (dead) {return;}
-    const rebuild = !current || next.schema !== current.schema || next.memoKey !== current.memoKey || next.library !== current.library || next.slots !== current.slots;
-    if (!current || next.data !== current.data) {unsubscribe();unsubscribe = subscribeReactiveStore(next.data,changed);}
-    current = next;scope._schemaData = next.data ?? {};
-    if (rebuild) {
-      scope._layoutController?.destroy();scope.components = {...view.components,...next.library};
-      scope._opaqueSchema = scope.components.FormKit !== view.components.FormKit;
-      const slots = Object.fromEntries(Object.entries(next.slots ?? {}).map(([name,content])=>[name,typeof content === 'function' ? content : args=>renderSchemaSlot(scope,content,args,slots)]));
-      for (const [name,content] of Object.entries(schemaSlots ?? {})) {
-        if (content != null && !Object.hasOwn(slots,name)) {slots[name] = ({parent: slotParent,before})=>renderSlot(name,slotParent,before);}
-      }
-      if (hasChildren && !slots.default) {slots.default = ({parent: slotParent,before})=>renderChildren(slotParent,before);}
-      createLayoutController({form: scope,schema: next.schema ?? [],data: scope._schemaData,components: scope.components,slots});
-    } else {refresh();}
-  };
-  try {update(props);attached();queueMicrotask(attached);} catch (error) {dispose();throw error;}
-  return {update,refresh,destroy(remove = true,root) {if (dead) {return;}removeDom = remove;bulkRemovalRoot = root ?? (remove ? host : undefined);dispose();}};
+export function createSchemaOwner(view,{host,props,context,parentNode,configScope,domRoot,renderChildren,renderSlot,[a…2469 tokens truncated…. */
+export interface FieldSpec {
+  name?: string | number;
+  key?: unknown;
+  type?: string;
+  value?: unknown;
+  modelValue?: unknown;
+  defaultValue?: unknown;
+  label?: string;
+  help?: string;
+  disabled?: boolean | string;
+  validation?: string | readonly unknown[];
+  validationVisibility?: string;
+  validationLabel?: string | ((node: FormKitNode) => string);
+  validationRules?: Record<string, FormKitValidationRule>;
+  validationMessages?: FormKitValidationMessages;
+  attrs?: Record<string, unknown>;
+  classes?: SectionClasses;
+  config?: Partial<FormKitConfig>;
+  plugins?: readonly FormKitPlugin[];
+  definition?: FormKitTypeDefinition;
+  library?: ComponentLibrary;
+  sectionsSchema?: FormKitSectionsSchema;
+  errors?: readonly string[];
+  inputErrors?: Record<string, string | readonly string[]>;
+  children?: readonly FieldSpec[] | Record<string, Schema>;
+  onNode?(node: FormKitNode): void;
+  onInput?(value: unknown, node: FormKitNode): void;
+  onInputRaw?(value: unknown, node: FormKitNode): void;
+  onChange?(value: unknown, node: FormKitNode): void;
+  onUpdateModelValue?(value: unknown): void;
+  'onUpdate:modelValue'?(value: unknown): void;
+  [prop: string]: unknown;
 }
-
-export function createFormComponents(context, overrides, publish) {
-  const components = {...createFormKitStructuralComponents(context.onHostPlacement,args=>createSchemaOwner(context,args)),...createFormKitProviders(publish),...createFormKitHelpers({getDom: ()=>context._formKitDom,getNode: ()=>context.node,getComponents: ()=>context.components,getPlugins: ()=>context.plugins,removeDom: ()=>!context._ending,bulkRemovalRoot: ()=>context._ending ? context.el : undefined}),FormKit: ({host,props,context: localsContext,locals,schemaData,parentNode,configScope,domRoot,hasChildren,schemaChildren,[authoredComponentSlots]: schemaSlots,renderChildren})=>{
-    const name = props.name;
-    const legacySlots = schemaChildren && !Array.isArray(schemaChildren) && typeof schemaChildren === 'object' && !['$el','$cmp','$formkit','if','for'].some(key=>key in schemaChildren);
-    const authoredSlots = Object.entries(schemaSlots ?? {}).filter(([,content])=>content != null);
-    const namedSlots = authoredSlots.length ? {...(legacySlots ? schemaChildren : schemaChildren !== undefined ? {default: schemaChildren} : {}),...Object.fromEntries(authoredSlots)} : legacySlots ? schemaChildren : undefined;
-    const spec = {...Object.fromEntries(Object.getOwnPropertyNames(props).map(key=>[key,props[key]])),name,__schemaScope: locals,__schemaData: schemaData,...(namedSlots || hasChildren ? {children: namedSlots ?? {default: []}} : {})};
-    const parent = parentNode ?? localsContext.node ?? context.node;
-    const node = createFieldNode(context,parent,spec,{},configScope,domRoot);
-    const present = el=>{displayContents(context._formKitDom,el);for (const child of [...el.childNodes]) {insertNode(context._formKitDom,host.parentNode,child,host);}};
-    const field = createField(node,spec,context,undefined,hasChildren && !namedSlots ? renderChildren : undefined,present);insertNode(context._formKitDom,host,field.el);
-
-    return {update: next=>{field.update({...next,name,children: spec.children,__schemaScope: locals,__schemaData: schemaData});if (legacySlots && !authoredSlots.length) {field.refresh();}},...(authoredSlots.length ? {refresh: ()=>field.refreshSlotScopes()} : {}),destroy: (remove = true)=>{if (remove) {field.destroy();} else {field.disposeView(false);field.disposeNodes(true);}},[destroyWithRemovalRoot]: root=>{field.disposeView(false,root);field.disposeNodes(true);}};
-  },...overrides};
-  if (!Object.hasOwn(overrides ?? {},'FormKit')) {components.FormKit[nativeFormKitFactory] = true;}
-  return components;
+export interface FormKitConfigOptions {
+  inputs?: Record<string, FormKitTypeDefinition>;
+  plugins?: readonly FormKitPlugin[];
+  config?: Partial<FormKitConfig>;
+  locale?: string;
+  classes?: SectionClasses;
+  rules?: Record<string, FormKitValidationRule>;
+  locales?: FormKitLocaleRegistry;
+  messages?: Record<string, Partial<FormKitLocale>>;
+  theme?: string;
+  icons?: Record<string, string | undefined>;
+  iconLoader?: IconLoader;
+  iconLoaderUrl?: IconLoaderUrl;
 }
+export interface FormProps {
+  id?: string;
+  name?: string;
+  attrs?: Record<string, unknown>;
+  actions?: boolean;
+  disabled?: boolean;
+  submitLabel?: string;
+  incompleteMessage?: string | false;
+  library?: ComponentLibrary;
+  sectionsSchema?: FormKitSectionsSchema;
+  [prop: string]: unknown;
+}
+export interface Declaration {
+  fields?: readonly FieldSpec[];
+  schema?: Schema;
+}
+export interface FormOptions<Values extends object = FormValues> extends FormKitConfigOptions {
+  values?: Partial<Values>;
+  components?: ComponentLibrary;
+  data?: Record<string, unknown>;
+  slots?: RootSlots;
+  schemaSlots?: Record<string, Slot>;
+  formProps?: FormProps;
+  sectionsSchema?: FormKitSectionsSchema;
+  defaultConfig?: boolean;
+  onSubmit?(values: Values, node: FormKitNode): unknown | PromiseLike<unknown>;
+  onSubmitInvalid?(node: FormKitNode): void;
+  onSubmitRaw?(event: Event | undefined, node: FormKitNode): void;
+}
+export type FormKitViewOptions<Values extends object = FormValues> =
+  ViewConfiguration & FormOptions<Values> & Declaration;
+export type MountOptions<Values extends object = FormValues> =
+  FormOptions<Values> & Declaration & { host: Element | string };
+export interface FormState {
+  submitted: boolean;
+  submitting: boolean;
+  valid: boolean;
+  errors: string[];
+}
+/** Origin established by an explicit adapter operation; other origins remain unknown. */
+export type FieldCommitSource = 'programmatic' | 'reset' | 'unknown';
+/** Detached commit-time data. node is an identity handle, not a captured live value. */
+export interface FieldCommitFact {
+  readonly node: FormKitNode;
+  readonly generation: symbol;
+  readonly path: readonly (string | number)[];
+  readonly value: unknown;
+  readonly previous: unknown;
+  readonly changed: boolean;
+  readonly source: FieldCommitSource;
+}
+export type FieldCommitObserver = (this: void, fact: FieldCommitFact) => void;
+export interface ValueProjectionOptions<Values extends object = FormValues> {
+  /** Read the latest application projection, including any explicit pending-intent policy. */
+  read(): Partial<Values>;
+  source?: string;
+  /** false replaces supplied top-level branches instead of recursively merging. */
+  merge?: boolean;
+  /** Reports once per failed operation, including fire-and-forget requests. */
+  onError?: (this: void, error: unknown) => void;
+}
+export interface ValueProjection {
+  /** Coalesces current requests and reads after the pending-edit fence. Handle rejection explicitly. */
+  request(): Promise<void>;
+  /** Requests a fresh current projection; a previous failure does not poison retry. */
+  flush(): Promise<void>;
+  dispose(): void;
+  readonly disposed: boolean;
+}
+export interface PendingEditsOptions { signal?: AbortSignal }
+export interface ChangeInfo { source: string }
+export interface SetValuesOptions {
+  source?: string;
+  notify?: boolean;
+  /** false replaces supplied top-level branches; omitted fields in retained records become empty. */
+  merge?: boolean;
+}
+export interface FormKitViewMembers<Values extends object = FormValues> {
+  preinitialize(options?: FormKitViewOptions<Values>): void;
+  render(): this;
+  readonly node: FormKitNode;
+  readonly config: FormKitConfig;
+  readonly components: ComponentLibrary;
+  readonly formMessages: HTMLElement | null;
+  createValueProjection(options: ValueProjectionOptions<Values>): ValueProjection;
+  observeFieldCommits(callback: FieldCommitObserver): () => void;
+  whenPendingEditsSettled(options?: PendingEditsOptions): Promise<void>;
+  getValues(): Values;
+  getFormState(): FormState;
+  setValues(values: Partial<Values>, options?: SetValuesOptions): FormKitViewInstance<Values>;
+  setErrors(errors?: ErrorMessages, fieldErrors?: ErrorMessages): void;
+  setFields(fields: readonly FieldSpec[]): void;
+  setSchema(schema: Schema | undefined): FormKitViewInstance<Values> | undefined;
+  updateData(data?: Record<string, unknown>): FormKitViewInstance<Values> | undefined;
+  setSlots(slots?: RootSlots): FormKitViewInstance<Values> | undefined;
+  setSectionsSchema(sections?: FormKitSectionsSchema): FormKitViewInstance<Values> | undefined;
+  resetForm(): void;
+  submit(): Promise<unknown> | undefined;
+  onFormChange?(values: Values, state: FormState, info: ChangeInfo): void;
+  onFormState?(state: FormState): void;
+}
+/** The instance class keeps native subclass lifecycle methods as methods. */
+declare class NativeFormKitView<Values extends object = FormValues> {
+  constructor(options?: FormKitViewOptions<Values>);
+  preinitialize(options?: FormKitViewOptions<Values>): void;
+  render(): this;
+}
+declare interface NativeFormKitView<Values extends object = FormValues> extends
+  Omit<ViewInstance<FormKitViewOptions<Values>>, keyof FormKitViewMembers<Values>>,
+  FormKitViewMembers<Values> {}
+export type FormKitViewInstance<Values extends object = FormValues> = NativeFormKitView<Values>;
+type FormKitViewStatics = Omit<Pick<
+  ViewConstructor<FormKitViewMembers, [options?: FormKitViewOptions]>,
+  keyof ViewConstructor<FormKitViewMembers, [options?: FormKitViewOptions]>
+>, 'prototype'>;
+export type FormKitViewConstructor = typeof NativeFormKitView & FormKitViewStatics & {
+  (this: object, options?: FormKitViewOptions): void;
+};
+/** A normal Marionette View. Its Region owns attachment and destruction. */
+export declare const FormKitView: FormKitViewConstructor;
+export interface MountedForm<Values extends object = FormValues> {
+  readonly form: FormKitViewInstance<Values>;
+  readonly node: FormKitNode;
+  setFields(fields: readonly FieldSpec[]): void;
+  setSchema(schema: Schema | undefined): FormKitViewInstance<Values> | undefined;
+  updateData(data?: Record<string, unknown>): FormKitViewInstance<Values> | undefined;
+  setSlots(slots?: RootSlots): FormKitViewInstance<Values> | undefined;
+  setSectionsSchema(sections?: FormKitSectionsSchema): FormKitViewInstance<Values> | undefined;
+  createValueProjection(options: ValueProjectionOptions<Values>): ValueProjection;
+  observeFieldCommits(callback: FieldCommitObserver): () => void;
+  whenPendingEditsSettled(options?: PendingEditsOptions): Promise<void>;
+  getValues(): Values;
+  getFormState(): FormState;
+  setValues(values: Partial<Values>, options?: SetValuesOptions): FormKitViewInstance<Values>;
+  setErrors(errors?: ErrorMessages, fieldErrors?: ErrorMessages): void;
+  clearErrors(): ReturnType<FormKitNode['clearErrors']>;
+  reset(): void;
+  submit(): Promise<unknown> | undefined;
+  destroy(): void;
+}
+/** Creates and owns a Region; call destroy() when the mounted form is no longer needed. */
+export declare function mount<Values extends object = FormValues>(options: MountOptions<Values>): MountedForm<Values>;
+export declare function defaultConfig(options?: FormKitConfigOptions): FormKitConfigOptions & {
+  inputs: Record<string, FormKitTypeDefinition>;
+  plugins: FormKitPlugin[];
+  config: Partial<FormKitConfig>;
+};
+/** Adapter binding plugin for explicitly configured raw pipelines. */
+export declare const bindings: FormKitPlugin;
+export interface FormKitScope {
+  options: FormKitConfigOptions;
+  rootConfig: FormKitRootConfig;
+  defaultConfig: boolean;
+}
+export type ConfigSource = FormKitConfigOptions | (() => FormKitConfigOptions);
+export interface FormKitScopeSettings {
+  config?: ConfigSource;
+  configFile?: string | URL;
+  defaultConfig?: boolean;
+}
+/** Prepare configuration that one or more FormKit Views can share. */
+export declare function prepareFormKitScope(
+  settings?: FormKitScopeSettings,
+  context?: { signal?: AbortSignal }
+): Promise<FormKitScope>;
+/** Construct View options from an existing scope without taking ownership of it. */
+export declare function formOptionsForScope<Values extends object = FormValues>(
+  scope: FormKitScope, form?: FormKitViewOptions<Values>
+): FormKitViewOptions<Values>;
+
+/** Local candidate contract for an ordinary Marionette-owned form. */
+export interface NativeContainerOptions<Value> {
+  /** Defaults to the lifetime of the parent scope. */
+  owner?: ViewInstance;
+  defaultValue?: Value;
+  preserve?: boolean;
+}
+export interface NativeFormScope {
+  readonly node: FormKitNode;
+  group(name: string, options?: NativeContainerOptions<FormValues> & { ignore?: boolean }): NativeFormScope;
+  list(name: string, options?: NativeContainerOptions<unknown[]>): NativeFormList;
+  /** Create a child View; its Core field joins the form on first render. */
+  field(spec: FieldSpec): NativeFieldView;
+  schema(fragment: Schema, options?: {
+    data?: Record<string, unknown>;
+    views?: Record<string, ViewConstructor>;
+  }): ViewInstance & { updateData(data: Record<string, unknown>): ViewInstance };
+}
+export type NativeFieldView = ViewInstance & {
+  /** Patch the same input; omitted options are unchanged. Replace the child to change identity or setup. */
+  updateField(patch: FieldSpec): NativeFieldView;
+};
+export interface NativeFormList {
+  readonly node: FormKitNode;
+  row(owner: ViewInstance, key?: string | number, options?: {
+    defaultValue?: FormValues;
+    index?: number;
+    preserve?: boolean;
+  }): NativeFormScope;
+  /** Use source collection order for the payload, independent of presentation sorting/filtering. */
+  follow(collectionView: CollectionViewInstance): void;
+}
+export interface NativeForm<Values extends object = FormValues> extends NativeFormScope {
+  getValues(): Values;
+  getFormState(): FormState;
+  setValues(values: Partial<Values>, options?: SetValuesOptions): void;
+  setErrors(errors?: ErrorMessages, fieldErrors?: ErrorMessages): void;
+  observeFieldCommits(observer: FieldCommitObserver): () => void;
+  whenPendingEditsSettled(options?: PendingEditsOptions): Promise<void>;
+  createValueProjection(options: ValueProjectionOptions<Values>): ValueProjection;
+  /** Run stock FormKit submit phases; customize them with callbacks and submit hooks. */
+  submit(event: Event): Promise<void>;
+}
+export type NativeFormOptions<Values extends object> = FormKitConfigOptions &
+  Pick<FormOptions<Values>, 'values' | 'onSubmit' | 'onSubmitInvalid' | 'onSubmitRaw' | 'defaultConfig' | 'formProps'> &
+  { domRoot?: Document | ShadowRoot; runtime?: Pick<ReturnType<typeof createMarionette>, 'View' | 'MnObject'> };
+export declare function attachFormKit<Values extends object = FormValues>(
+  view: ViewInstance, options?: NativeFormOptions<Values>
+): NativeForm<Values>;

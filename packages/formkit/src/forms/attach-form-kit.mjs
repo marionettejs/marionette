@@ -1,5 +1,5 @@
 import { View } from 'marionette';
-import { createField, createFieldNode, createSchemaOwner } from './field-renderer.mjs';
+import { createField, createFieldNode, createSchemaOwner, patchFieldSpec } from './field-renderer.mjs';
 import { createFormSession } from './form-session.mjs';
 import { createNativeSubmit } from './submit.mjs';
 
@@ -210,7 +210,7 @@ function createNativeFormAdapter() {
           FieldView = RuntimeView.extend({
             template() {},
             attachElContent() {this.getOption('renderField')(this);},
-            updateField(next) {this.getOption('applyField')(next);return this;},
+            updateField(patch) {this.getOption('applyField')(patch);return this;},
           }).setRenderer(() => undefined);
           fieldClasses.set(RuntimeView,FieldView);
         }
@@ -228,13 +228,10 @@ function createNativeFormAdapter() {
             }
             if (fieldView.isDestroyed() || session.signal.aborted) {field.destroy();}
           },
-          applyField(next) {
+          applyField(patch) {
             if (child.isDestroyed()) {return;}
             live(parent);
-            if (spec.name !== next.name || (spec.type ?? 'text') !== (next.type ?? 'text') ||
-              Boolean(spec.ignore) !== Boolean(next.ignore) || spec.definition !== next.definition) {
-              throw new TypeError('Replace the child View to change a field identity or definition');
-            }
+            const next = patchFieldSpec(spec,patch);
             field?.update(next);
             spec = next;
           },

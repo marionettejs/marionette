@@ -58,6 +58,14 @@ again on the form View replaces its Region children;
 it is not how you update existing controls. For schema fragments within a form,
 show the View returned by `form.schema(fragment)` in an ordinary Region.
 
+For example, `profile.getChildView('email').updateField({ disabled: true })`
+changes that field without recreating it or resetting its value. Omitted options
+stay as they are. A supplied `attrs` or `classes` map replaces declared HTML
+attributes or section classes without clearing entries added by plugins.
+`config` updates just the supplied keys. Use `disabled: false` to enable the
+input and `errors: []` to clear declared errors. Show a new field View to change
+its identity, type, default value, or setup hooks.
+
 ## Use an existing Region
 
 ```js
