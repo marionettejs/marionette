@@ -214,12 +214,7 @@ function createNativeFormAdapter() {
             if (field) {return;}
             live(parent);
             const node = createFieldNode(context,parent,spec,parent.value ?? {});
-            try {
-              field = createField(node,spec,context,undefined,undefined,undefined,fieldView.el);
-            } catch (error) {
-              if (node.context) {node.destroy();}
-              throw error;
-            }
+            field = createField(node,spec,context,undefined,undefined,undefined,fieldView.el);
             if (fieldView.isDestroyed() || session.signal.aborted) {field.destroy();}
           },
           applyField(patch) {

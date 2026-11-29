@@ -59,6 +59,18 @@ function changedEntries(next,previous) {
 }
 
 export function createField(node,spec,view,initial,renderDefault,present,ownerEl) {
+  try {
+    return initializeField(node,spec,view,initial,renderDefault,present,ownerEl);
+  } catch (error) {
+    // A field that never reached its owner cannot remain in the form's Core tree.
+    if (node.context) {
+      try {node.destroy();} catch { /* Preserve the construction error. */ }
+    }
+    throw error;
+  }
+}
+
+function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
   const Dom = view._formKitDom, el = ownerEl ?? Dom.createElement('div');Dom.setAttributes(el, {'data-mnjs-formkit-field': String(node.name)});
   const initialVisibility = nativeProps(spec,node.props.definition);
   const initialDefinitionProps = node.props.definition.props ?? [];
@@ -413,7 +425,12 @@ export function createFormComponents(context, overrides, publish) {
     const node = createFieldNode(context,parent,spec,{},configScope,domRoot);
     const present = el=>{displayContents(context._formKitDom,el);for (const child of [...el.childNodes]) {insertNode(context._formKitDom,host.parentNode,child,host);}};
     const renderDefault = hasChildren && !namedSlots ? (target,before,data)=>renderSlot('default',target,before,data) : undefined;
-    const field = createField(node,spec,context,undefined,renderDefault,present);insertNode(context._formKitDom,host,field.el);
+    const field = createField(node,spec,context,undefined,renderDefault,present);
+    try {insertNode(context._formKitDom,host,field.el);} catch (error) {
+      // The schema renderer has not received the field owner yet.
+      try {field.destroy();} catch { /* Preserve the placement error. */ }
+      throw error;
+    }
 
     return {update: next=>{field.update({...next,name,children: spec.children,__schemaScope: locals,__schemaData: schemaData});if (legacySlots && !authoredSlots.length) {field.refresh();}},...(authoredSlots.length ? {refresh: ()=>field.refreshSlotScopes()} : {}),destroy: (remove = true)=>{if (remove) {field.destroy();} else {field.disposeView(false);field.disposeNodes(true);}},[destroyWithRemovalRoot]: root=>{field.disposeView(false,root);field.disposeNodes(true);}};
   },...overrides};
