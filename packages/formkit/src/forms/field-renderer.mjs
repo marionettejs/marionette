@@ -109,13 +109,30 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
       update(currentSlots[name]);slotControllers.add(controller);const destroy = remove=>controller.destroy(remove);destroy[destroyWithRemovalRoot] = root=>controller.destroy(false,root);return destroy;
     };
   }
+  const disposeDefault = (content,remove,bulkRoot) => {
+    if (bulkRoot) {content.outlet?.[destroyWithRemovalRoot](bulkRoot);} else {content.outlet?.destroy(remove);}
+  };
   if (renderDefault) {
     slots.default = ({parent,before,locals})=>{
-      const parentNode = locals?.node ?? node;let content = defaultScopes.get(parentNode);
-      if (!content) {const host = Dom.createElement('span');displayContents(Dom,host);content = {host,dispose: renderDefault(host,null,{node: parentNode})};defaultScopes.set(parentNode,content);}
+      const parentNode = locals?.node ?? node;
+      // The definition owns the row's lexical slot arguments. Forward their
+      // current values without replacing the child outlet or its Core parent.
+      const scope = () => ({...Object.fromEntries(enumerableKeys(locals).map(key=>[key,locals[key]])), node: parentNode});
+      let content = defaultScopes.get(parentNode);
+      if (!content) {
+        const host = Dom.createElement('span');displayContents(Dom,host);
+        content = {host,outlet: renderDefault(host,null,scope())};
+        defaultScopes.set(parentNode,content);
+      }
       content.active = true;insertNode(Dom,parent,content.host,before);let closed = false;
-      const destroy = (remove = true,bulkRemovalRoot)=>{if (closed) {return;}closed = true;content.active = false;if (remove) {removeNode(Dom,content.host);} if (!redrawing) {defaultScopes.delete(parentNode);if (bulkRemovalRoot && content.dispose?.[destroyWithRemovalRoot]) {content.dispose[destroyWithRemovalRoot](bulkRemovalRoot);} else {content.dispose?.(remove);}}};
-      destroy[destroyWithRemovalRoot] = root=>destroy(false,root);return destroy;
+      const update = () => content.outlet?.update(scope());
+      const destroy = (remove = true,bulkRemovalRoot)=>{
+        if (closed) {return;}
+        closed = true;content.active = false;
+        if (remove) {removeNode(Dom,content.host);}
+        if (!redrawing) {defaultScopes.delete(parentNode);disposeDefault(content,remove,bulkRemovalRoot);}
+      };
+      return {update,destroy,[destroyWithRemovalRoot]: root=>destroy(false,root)};
     };
   } else if ((node.type !== 'input' && Array.isArray(spec.children ?? []))) {slots.default = ({parent,before})=>{anchor = el.ownerDocument.createComment('group fields');insertNode(Dom,parent,anchor,before);return (remove = true)=>{if (remove) {removeNode(Dom,anchor);}};};} else {for (const name of Object.keys(currentSlots)) {slots[name] = renderSlot(name);}}
   const redraw = next=>{
@@ -125,7 +142,7 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
     for (const child of children.values()) {removeNode(Dom,child.el);} for (const content of defaultScopes.values()) {removeNode(Dom,content.host);}
     redrawing = true;try {renderer?.destroy();} finally {redrawing = false;}anchor = undefined;
     renderer = renderSections({Dom,host: el,schema: nextSchema,context: node.context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,next.library),slots});
-    for (const [parent,content] of defaultScopes) {if (!content.active) {defaultScopes.delete(parent);content.dispose?.();removeNode(Dom,content.host);}}
+    for (const [parent,content] of defaultScopes) {if (!content.active) {defaultScopes.delete(parent);disposeDefault(content,true);removeNode(Dom,content.host);}}
     if (anchor && !next[schemaChildScope]) {reconcile(view,node,children,next.children ?? [],anchor,initial ?? {});}
     present?.(el);
   };
@@ -211,7 +228,7 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
     field.spec = next;
     if (next.__schemaScope !== previous.__schemaScope || next.__schemaData !== previous.__schemaData) {for (const slot of slotControllers) {slot.setScope(next);}}
     if (next !== previous && isModeled(next) && !eq(modelValue(next),modelValue(previous)) && !eq(node.value,modelValue(next))) {node.input(cloneAny(modelValue(next)),false);}
-  },disposeView(remove = true,bulkRemovalRoot) {if (dead) {return;}dead = true;view._pendingFieldMounts.delete(notifyMounted);node.off(inputReceipt);node.off(schemaReceipt);node.off(visibilityReceipt);renderer?.destroy(remove,bulkRemovalRoot);for (const content of defaultScopes.values()) {content.dispose?.(remove);}defaultScopes.clear();for (const slot of slotControllers) {slot.destroy(remove,bulkRemovalRoot);} for (const child of children.values()) {child.disposeView(remove,bulkRemovalRoot);} if (remove && !ownerEl) {removeNode(Dom,el);}},disposeNodes(parentFirst = false) {if (parentFirst) {node.destroy();} for (const child of children.values()) {child.disposeNodes(parentFirst);}children.clear();view._anonymousKeys.delete(node);if (!parentFirst) {node.destroy();}},destroy() {if (dead) {return;}field.disposeView();field.disposeNodes();}};
+  },disposeView(remove = true,bulkRemovalRoot) {if (dead) {return;}dead = true;view._pendingFieldMounts.delete(notifyMounted);node.off(inputReceipt);node.off(schemaReceipt);node.off(visibilityReceipt);renderer?.destroy(remove,bulkRemovalRoot);for (const content of defaultScopes.values()) {disposeDefault(content,remove,bulkRemovalRoot);}defaultScopes.clear();for (const slot of slotControllers) {slot.destroy(remove,bulkRemovalRoot);} for (const child of children.values()) {child.disposeView(remove,bulkRemovalRoot);} if (remove && !ownerEl) {removeNode(Dom,el);}},disposeNodes(parentFirst = false) {if (parentFirst) {node.destroy();} for (const child of children.values()) {child.disposeNodes(parentFirst);}children.clear();view._anonymousKeys.delete(node);if (!parentFirst) {node.destroy();}},destroy() {if (dead) {return;}field.disposeView();field.disposeNodes();}};
   const inputReceipt = node.on('modelUpdated',()=>{field.spec.onInputRaw?.(node.context?.value,node);field.spec.onInput?.(node.context?.value,node);if (isModeled(field.spec)) {const value = shallowClone(node.value);field.spec.onUpdateModelValue?.(value);field.spec['onUpdate:modelValue']?.(value);field.spec.onChange?.(value,node);}});
   const schemaReceipt = node.on('schema',event=>{if (event.origin !== node || dead || schemaQueued) {return;}schemaQueued = true;queueMicrotask(()=>{schemaQueued = false;if (!dead) {redraw(field.spec);}});});
   queueMicrotask(notifyMounted);
@@ -386,7 +403,7 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
 }
 
 export function createFormComponents(context, overrides, publish) {
-  const components = {...createFormKitStructuralComponents(context.onHostPlacement,args=>createSchemaOwner(context,args)),...createFormKitProviders(publish),...createFormKitHelpers({getDom: ()=>context._formKitDom,getNode: ()=>context.node,getComponents: ()=>context.components,getPlugins: ()=>context.plugins,removeDom: ()=>!context._ending,bulkRemovalRoot: ()=>context._ending ? context.el : undefined}),FormKit: ({host,props,context: localsContext,locals,schemaData,parentNode,configScope,domRoot,hasChildren,schemaChildren,[authoredComponentSlots]: schemaSlots,renderChildren})=>{
+  const components = {...createFormKitStructuralComponents(context.onHostPlacement,args=>createSchemaOwner(context,args)),...createFormKitProviders(publish),...createFormKitHelpers({getDom: ()=>context._formKitDom,getNode: ()=>context.node,getComponents: ()=>context.components,getPlugins: ()=>context.plugins,removeDom: ()=>!context._ending,bulkRemovalRoot: ()=>context._ending ? context.el : undefined}),FormKit: ({host,props,context: localsContext,locals,schemaData,parentNode,configScope,domRoot,hasChildren,schemaChildren,[authoredComponentSlots]: schemaSlots,renderSlot})=>{
     const name = props.name;
     const legacySlots = schemaChildren && !Array.isArray(schemaChildren) && typeof schemaChildren === 'object' && !['$el','$cmp','$formkit','if','for'].some(key=>key in schemaChildren);
     const authoredSlots = Object.entries(schemaSlots ?? {}).filter(([,content])=>content != null);
@@ -395,7 +412,8 @@ export function createFormComponents(context, overrides, publish) {
     const parent = parentNode ?? localsContext.node ?? context.node;
     const node = createFieldNode(context,parent,spec,{},configScope,domRoot);
     const present = el=>{displayContents(context._formKitDom,el);for (const child of [...el.childNodes]) {insertNode(context._formKitDom,host.parentNode,child,host);}};
-    const field = createField(node,spec,context,undefined,hasChildren && !namedSlots ? renderChildren : undefined,present);insertNode(context._formKitDom,host,field.el);
+    const renderDefault = hasChildren && !namedSlots ? (target,before,data)=>renderSlot('default',target,before,data) : undefined;
+    const field = createField(node,spec,context,undefined,renderDefault,present);insertNode(context._formKitDom,host,field.el);
 
     return {update: next=>{field.update({...next,name,children: spec.children,__schemaScope: locals,__schemaData: schemaData});if (legacySlots && !authoredSlots.length) {field.refresh();}},...(authoredSlots.length ? {refresh: ()=>field.refreshSlotScopes()} : {}),destroy: (remove = true)=>{if (remove) {field.destroy();} else {field.disposeView(false);field.disposeNodes(true);}},[destroyWithRemovalRoot]: root=>{field.disposeView(false,root);field.disposeNodes(true);}};
   },...overrides};

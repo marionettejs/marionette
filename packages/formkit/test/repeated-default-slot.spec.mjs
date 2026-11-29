@@ -29,7 +29,21 @@ it.each(['schema shorthand', 'explicit component'])('uses the plugin-owned Core 
     dynamic: true,
     value: [{ note: 'First note' }, { note: 'Second note' }],
   };
-  const children = [{ $formkit: 'text', name: 'note', config: { delay: 0 } }];
+  const RowNumber = View.extend({
+    className: 'row-number',
+    template: ({ number }) => String(number),
+    templateContext() { return { number: this.getOption('number') }; },
+  });
+  const children = [
+    { $cmp: 'RowNumber', props: { number: '$: $index + 1' } },
+    {
+      $formkit: 'text',
+      name: 'note',
+      label: '$: "Note " + ($index + 1)',
+      attrs: { 'data-row-key': '$item' },
+      config: { delay: 0 },
+    },
+  ];
   const schema = mode === 'schema shorthand' ?
     { $formkit: 'repeatRows', ...declaration, children } :
     { $cmp: 'FormKit', props: { type: 'repeatRows', ...declaration }, children };
@@ -38,11 +52,19 @@ it.each(['schema shorthand', 'explicit component'])('uses the plugin-owned Core 
   const form = attachFormKit(owner, { plugins: [createLibraryPlugin({ repeatRows })] });
   try {
     root.show(owner);
-    owner.showChildView('fields', form.schema(schema));
+    owner.showChildView('fields', form.schema(schema, { views: { RowNumber } }));
     await Promise.resolve();
     const list = form.node.at('checklist');
     const fields = () => [...owner.el.querySelectorAll('ol > li input[name="note"]')];
     const [first, second] = fields();
+    const labels = () => fields().map(input => input.labels[0]?.textContent);
+    expect(labels()).toEqual(['Note 1', 'Note 2']);
+    const visibleNumber = input => input.closest('li').querySelector('.row-number').textContent;
+    expect(fields().map(visibleNumber)).toEqual(['1', '2']);
+    const [firstKey, secondKey] = fields().map(input => input.dataset.rowKey);
+    expect(firstKey).toBeTruthy();
+    expect(secondKey).toBeTruthy();
+    expect(firstKey).not.toBe(secondKey);
     expect(list.type).toBe('list');
     expect(list.value).toEqual(declaration.value);
     expect(fields().map(input => input.value)).toEqual(['First note', 'Second note']);
@@ -58,8 +80,14 @@ it.each(['schema shorthand', 'explicit component'])('uses the plugin-owned Core 
     expect(form.getValues()).toEqual({ checklist: [{ note: 'First note' }, { note: 'Kept draft' }] });
 
     list.children[1].index = 0;
+    await form.whenPendingEditsSettled();
     await Promise.resolve();
     expect(fields()).toEqual([second, first]);
+    expect(labels()).toEqual(['Note 1', 'Note 2']);
+    expect(second.labels[0].textContent).toBe('Note 1');
+    expect(first.labels[0].textContent).toBe('Note 2');
+    expect([visibleNumber(second), visibleNumber(first)]).toEqual(['1', '2']);
+    expect(fields().map(input => input.dataset.rowKey)).toEqual([secondKey, firstKey]);
     expect(list.children[0].children[0] === secondNode).toBe(true);
     expect(list.children[1].children[0] === firstNode).toBe(true);
     expect(document.activeElement).toBe(second);
@@ -71,6 +99,7 @@ it.each(['schema shorthand', 'explicit component'])('uses the plugin-owned Core 
     await list.input(list.value.filter(row => row.note !== 'First note'), false);
     await form.whenPendingEditsSettled();
     expect(fields().map(input => input.value)).toEqual(['Kept draft', 'New note']);
+    expect(labels()).toEqual(['Note 1', 'Note 2']);
     expect(fields()[0]).toBe(second);
     expect(list.children[0].children[0] === secondNode).toBe(true);
 
