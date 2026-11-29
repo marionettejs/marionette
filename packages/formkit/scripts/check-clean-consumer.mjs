@@ -37,6 +37,7 @@ try {
       assert.ok(!frameworkPackages.has(dependency), `Unexpected production dependency: ${name}`);
     }
   }
+  await copyFile(join(root, 'test/fixtures/native-form-consumer.mjs'), join(consumer, 'native-form-consumer.mjs'));
   const behavior = {};
   for (const file of ['packed-consumer.mjs', 'expanded-packed-contract.mjs']) {
     await copyFile(join(root, 'test/fixtures', file), join(consumer, file));

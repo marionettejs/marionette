@@ -5,13 +5,19 @@ browser job is an infrastructure/correctness precedent, not a timing baseline.
 
 - Run a separate opt-in public diagnostic, not a default latency CI gate. Use
   the sandbox-capable Linux VM, pinned Chromium 159.0.8154.6 and exact pack
-  plus released Marionette 5.2.0, FormKit Core/Vue/React 2.9.0, locked Vue and
-  React. Save PR head and tested merge SHA, lock digest, tarball digest, engine
-  version, CPU/runner identity, and fixture/app output digests.
+  plus released Marionette 5.2.0 with global `@mnjs/html@1.0.0`, FormKit
+  Core/Vue/React 2.9.0, locked Vue and React. Save PR head and tested merge SHA, lock digest, tarball digest, engine
+  version, CPU/runner identity, and fixture/app output digests. Before any
+  sample, a separate sandboxed Chromium process checks HtmlDomApi on an
+  independently constructed View and Region, renders a tagged template, and
+  destroys it. Retain the renderer lock integrity and browser proof. The
+  benchmark uses the same stock schema and a real Marionette View/Region
+  shell with `attachFormKit`; this is a new cohort, not the old `mount` arm.
 - Start with two shapes (flat text; required validated text), each at 450
   and 1,500 fields. Use the same schema, stable field IDs, synthetic initial
-  data already satisfying validation, same commit delay, same DOM/viewport,
-  matched initial/blank page state. Arrays/lists are a subsequent independent
+  data already satisfying validation, same commit delay, equivalent controls in
+  the same viewport, and matched initial/blank page state. Renderer-owned
+  wrapper DOM can differ. Arrays/lists are a subsequent independent
   workload. Require exact field count/value and two known sibling values,
   validated submit payload, and empty host after teardown in untimed checks.
 - Record initial mount as call-to-full-input DOM plus separate form settlement.

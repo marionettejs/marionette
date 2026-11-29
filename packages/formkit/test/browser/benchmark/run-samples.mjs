@@ -14,6 +14,19 @@ const work = fileURLToPath(new URL('../../tmp/browser', import.meta.url));
 const dist = join(work, 'benchmark');
 const receipt = JSON.parse(await readFile(join(work, 'peer-results.json'), 'utf8'));
 const peerLock = await readFile(new URL('../../../package-lock.json', import.meta.url));
+const lock = JSON.parse(peerLock);
+const htmlPackage = '@mnjs/html';
+const htmlVersion = '1.0.0';
+const htmlLock = lock.packages[`node_modules/${htmlPackage}`];
+const htmlManifest = JSON.parse(await readFile(new URL('../../../node_modules/@mnjs/html/package.json', import.meta.url)));
+assert.equal(lock.packages[''].devDependencies[htmlPackage], htmlVersion, 'Benchmark must pin the HTML renderer');
+assert.equal(htmlManifest.name, htmlPackage);
+assert.equal(htmlManifest.version, htmlVersion, 'Wrong installed HTML renderer');
+assert.equal(htmlLock?.version, htmlVersion, 'Wrong locked HTML renderer');
+assert.equal(htmlLock.resolved, 'https://registry.npmjs.org/@mnjs/html/-/html-1.0.0.tgz');
+assert.match(htmlLock.integrity, /^sha512-/);
+const marionetteDomApi = { package: htmlPackage, version: htmlVersion, integrity: htmlLock.integrity };
+const browserOptions = { chromiumSandbox: true };
 const hash = data => createHash('sha256').update(data).digest('hex');
 await build({
   root: here, configFile: false,
@@ -24,7 +37,7 @@ const assets = await readdir(join(dist, 'assets'));
 const provenance = {
   source: receipt.source, prHead: process.env.FORMKIT_BENCH_PR_HEAD ?? null,
   tarballSHA256: receipt.tarballSHA256, peers: receipt.peers, peerLockSHA256: hash(peerLock),
-  fixtureSHA256: hash(await readFile(join(here, 'fixture.mjs'))),
+  fixtureSHA256: hash(await readFile(join(here, 'fixture.mjs'))), marionetteDomApi,
   bundles: Object.fromEntries(await Promise.all(assets.map(async asset => [asset, hash(await readFile(join(dist, 'assets', asset)))]))),
   runner: { os: process.platform, arch: process.arch, cpu: cpus()[0]?.model },
 };
@@ -50,6 +63,32 @@ const server = createServer(async(request, response) => {
     response.writeHead(404).end();
   }
 });
+async function waitForBench(page) {
+  await page.waitForFunction(() => window.bench || window.benchSetupFailure);
+  const failure = await page.evaluate(() => window.benchSetupFailure);
+  assert.equal(failure, undefined, `Benchmark fixture failed to set up: ${failure}`);
+}
+
+async function verifyHtmlInFreshBrowser(origin) {
+  const preflight = await chromium.launch(browserOptions);
+  try {
+    const page = await preflight.newPage({ viewport: { width: 1000, height: 800 } });
+    page.setDefaultTimeout(12000);
+    await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
+    const response = await page.goto(`${origin}/?arm=marionette&fields=450&shape=flat&preflight=1`);
+    assert.equal(response.status(), 200, 'Benchmark preflight page unavailable');
+    await waitForBench(page);
+    const proof = await page.evaluate(() => window.bench.report.marionetteDomApi);
+    assert.deepEqual(proof, {
+      methods: ['setContents', 'detachContents', 'notifyAttach', 'notifyDetach'],
+      view: true, region: true, rendered: true, destroyed: true,
+    }, 'Expected globally installed HtmlDomApi and ordinary View/Region lifecycle');
+    return { ...proof, chromium: preflight.version() };
+  } finally {
+    await preflight.close();
+  }
+}
+
 async function witness(page, fields) {
   const baseline = await page.evaluate(() => window.bench.validationSnapshot());
   assert.deepEqual(baseline.ruleNames, [['rule_required'], ['rule_length']]);
@@ -110,7 +149,10 @@ const rows = [];
 try {
   await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
   const origin = `http://127.0.0.1:${server.address().port}`;
-  browser = await chromium.launch({ chromiumSandbox: true });
+  marionetteDomApi.preflight = await verifyHtmlInFreshBrowser(origin);
+  await writeFile(join(work, 'benchmark-provenance-results.json'), `${JSON.stringify(provenance, null, 2)}\n`);
+  browser = await chromium.launch(browserOptions);
+  assert.equal(browser.version(), marionetteDomApi.preflight.chromium, 'Preflight and sample browsers differ');
   console.log(`Sandboxed Chromium ${browser.version()}`);
   if (profiling) { await collectProfiles(browser, origin, rows); }
   for (const shape of (profiling ? [] : readiness ? ['validated'] : ['flat', 'validated'])) {
@@ -125,7 +167,7 @@ try {
             page.setDefaultTimeout(12000);
             await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
             await page.goto(`${origin}/?arm=${arm}&fields=${fields}&shape=${shape}&witness=${Number(readiness)}`);
-            await page.waitForFunction(() => window.bench);
+            await waitForBench(page);
             await page.evaluate(() => new Promise((resolve, reject) => {
               const timer = setTimeout(() => reject(new Error('Form mount did not settle within 12s')), 12000);
               window.bench.mount().then(resolve, reject).finally(() => clearTimeout(timer));

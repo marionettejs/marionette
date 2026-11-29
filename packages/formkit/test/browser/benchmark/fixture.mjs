@@ -5,6 +5,7 @@ const arm = params.get('arm');
 const fields = Number(params.get('fields'));
 const shape = params.get('shape');
 const coreDelayMs = 20;
+let marionetteDomApi;
 const target = params.get('position') === 'front' ? 1 : Math.floor(fields / 2);
 const witness = params.get('witness') === '1';
 const initial = index => witness && index === 0 ? '' : witness && index === target ? 'x' : seeds(index);
@@ -23,11 +24,39 @@ const schema = Array.from({ length: fields }, (_, index) => ({
 
 async function setupArm() {
   if (arm === 'marionette') {
-    const { mount } = await import('@mnjs/formkit');
+    const { View, Region, setDomApi } = await import('marionette');
+    const { html } = await import('@mnjs/html');
+    const { HtmlDomApi } = await import('@mnjs/html/marionette');
+    setDomApi(HtmlDomApi);
+    marionetteDomApi = inspectHtmlDomApi(View, Region, HtmlDomApi, html, params.get('preflight') === '1');
+    const { attachFormKit } = await import('@mnjs/formkit');
+    const FormView = View.extend({
+      tagName: 'form',
+      template: () => html`<div data-fields></div><button type="submit">Submit</button>`,
+      regions: { fields: '[data-fields]' },
+      events: { submit: 'submitForm' },
+      initialize({ onSubmit, onSubmitInvalid }) {
+        this.form = attachFormKit(this, { onSubmit, onSubmitInvalid });
+      },
+      onRender() {
+        this.showChildView('fields', this.form.schema(schema));
+      },
+      submitForm(event) {
+        return this.form.submit(event);
+      },
+    });
     return (onNode, onSubmit, onSubmitInvalid) => {
-      const handle = mount({ host, schema, formProps: { actions: true }, onSubmit, onSubmitInvalid });
-      onNode(handle.node);
-      return () => handle.destroy();
+      const region = new Region({ el: host });
+      const view = new FormView({ onSubmit, onSubmitInvalid });
+      try {
+        region.show(view);
+      } catch (error) {
+        view.destroy();
+        region.destroy();
+        throw error;
+      }
+      onNode(view.form.node);
+      return () => region.destroy();
     };
   }
   if (arm === 'vue') {
@@ -55,8 +84,36 @@ async function setupArm() {
   };
 }
 
-const spawn = await setupArm();
-const report = { arm, fields, shape, events: [], coreDelayMs };
+function inspectHtmlDomApi(View, Region, HtmlDomApi, html, render) {
+  const methods = ['setContents', 'detachContents', 'notifyAttach', 'notifyDetach'];
+  const target = document.createElement('div');
+  const region = new Region({ el: target });
+  const view = new View({ template: () => html`<span data-html-api-witness>ready</span>` });
+  const usesHtml = owner => methods.every(method =>
+    typeof HtmlDomApi[method] === 'function' && owner.Dom[method] === HtmlDomApi[method]);
+  const result = { methods, view: usesHtml(view), region: usesHtml(region) };
+  requireOutcome(result.view && result.region, 'Expected global HtmlDomApi on both View and Region');
+  if (render) {
+    try {
+      region.show(view);
+      result.rendered = target.querySelector('[data-html-api-witness]')?.textContent === 'ready';
+    } finally {
+      region.destroy();
+    }
+    result.destroyed = view.isDestroyed() && target.childNodes.length === 0;
+    requireOutcome(result.rendered && result.destroyed, 'HtmlDomApi tagged-template lifecycle preflight failed');
+  }
+  return result;
+}
+
+let spawn;
+try {
+  spawn = await setupArm();
+} catch (error) {
+  window.benchSetupFailure = String(error);
+  throw error;
+}
+const report = { arm, fields, shape, events: [], coreDelayMs, ...(marionetteDomApi && { marionetteDomApi }) };
 let node, dispose, rootReceipt, pending, submitted;
 let mark = 0, invalidSaves = 0;
 function validationSnapshot() {
