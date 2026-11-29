@@ -58,6 +58,21 @@ again on the form View replaces its Region children;
 it is not how you update existing controls. For schema fragments within a form,
 show the View returned by `form.schema(fragment)` in an ordinary Region.
 
+In an attached form's schema fragment, `$values` reads the whole form and
+`$value` reads the group or row that owns the fragment. Both follow committed
+edits on the shared FormKit node tree. For a View with a `questions` Region:
+
+```js
+const clinical = profile.form.group('clinical');
+profile.showChildView('questions', clinical.schema([
+  { $el: 'p', children: '$value.status' },
+  { $formkit: 'text', name: 'reason', if: '$values.channel == "phone"' },
+]));
+```
+
+Use `data` and `updateData()` for other inputs to the fragment, not to copy
+values from other fields.
+
 For example, `profile.getChildView('email').updateField({ disabled: true })`
 changes that field without recreating it or resetting its value. Omitted options
 stay as they are. A supplied `attrs` or `classes` map replaces declared HTML

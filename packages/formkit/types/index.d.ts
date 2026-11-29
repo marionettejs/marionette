@@ -299,6 +299,7 @@ export interface NativeFormScope {
   list(name: string, options?: NativeContainerOptions<unknown[]>): NativeFormList;
   /** Create a child View; its Core field joins the form on first render. */
   field(spec: FieldSpec): NativeFieldView;
+  /** Schema layout and field expressions read committed form (`$values`) and scope (`$value`) values. */
   schema(fragment: Schema, options?: {
     data?: Record<string, unknown>;
     views?: Record<string, ViewConstructor>;

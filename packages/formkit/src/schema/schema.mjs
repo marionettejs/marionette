@@ -32,7 +32,7 @@ export function schemaIdentity(input, resolve) {
   return identity;
 }
 
-export function createSchemaController({ node, schema, onFields, data = {}, dataOnly = false }) {
+export function createSchemaController({ node, schema, onFields, data = {}, dataOnly = false, valuesRoot }) {
   if (!schema || typeof schema !== 'object') {throw new TypeError('Schema must be an array or schema object');}
   const expressions = new Map(), anonymousKeys = new WeakMap(), dependencies = createSchemaDependencies();
   let activeNode, activeScope = {}, currentData = data, dead = false, pending = false, latest, previousFields;
@@ -40,7 +40,14 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
   function read(token) {
     if (token === 'get') {return registry.get;}
     const parts = token.split('.');
-    let resolvedValue = parts[0] in activeScope ? activeScope : parts[0] === 'values' && !dataOnly ? { values: activeNode.value } : currentData;
+    let resolvedValue = currentData;
+    if (parts[0] in activeScope) {
+      resolvedValue = activeScope;
+    } else if (parts[0] === 'values' && (observedRoot || !dataOnly)) {
+      resolvedValue = {values: (observedRoot ?? activeNode).value};
+    } else if (parts[0] === 'value' && observedRoot) {
+      resolvedValue = {value: activeNode.value};
+    }
     let owner;
     for (const part of parts) { owner = resolvedValue; resolvedValue = resolvedValue?.[part]; }
     return typeof resolvedValue === 'function' ? resolvedValue.bind(owner) : resolvedValue;
@@ -112,10 +119,11 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
     }
   }
   const observer = createObserver(node);
+  const observedRoot = valuesRoot && (valuesRoot === node ? observer : createObserver(valuesRoot,observer.deps));
   const apply = fields => { if (dead) {return;} validateNames(fields); if (eq(previousFields, fields)) {return;} onFields(fields); previousFields = fields; };
   const evaluate = observed => dependencies.run(() => { activeNode = observed; const fields = project(schema); validateNames(fields); return fields; });
   const receive = fields => { latest = fields; if (pending || dead) {return;} pending = true; queueMicrotask(() => { pending = false; if (!dead) {apply(latest);} }); };
-  const destroy = () => { if (dead) {return;} dead = true; dependencies.destroy(); registry.destroy(); observer.kill(); node.off(destroyReceipt); };
+  const destroy = () => { if (dead) {return;} dead = true; dependencies.destroy(); registry.destroy(); observer.kill(); if (observedRoot && observedRoot !== observer) {observedRoot.kill();} node.off(destroyReceipt); };
   const destroyReceipt = node.on('destroyed', destroy);
   try { observer.watch(evaluate, receive); apply(latest); } catch (error) { destroy(); throw error; }
   return {

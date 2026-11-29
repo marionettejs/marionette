@@ -334,10 +334,10 @@ export function reconcile(view,parent,map,specs,anchor,initial,placeFirst) {
 }
 
 
-export function createSchemaOwner(view,{host,props,context,parentNode,configScope,domRoot,renderChildren,renderSlot,[authoredComponentSlots]: schemaSlots,hasChildren}) {
+export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot,configScope,domRoot,renderChildren,renderSlot,[authoredComponentSlots]: schemaSlots,hasChildren}) {
   const parent = parentNode ?? context.node ?? view.node;
   const Dom = view._formKitDom, anchor = host.ownerDocument.createComment('schema fields');insertNode(Dom,host,anchor);
-  const scope = {node: parent,_formKitDom: Dom,fields: new Map(),[diagnostics]: view[diagnostics],_fieldAnchor: anchor,_schemaParent: parent,_schemaDataOnly: true,
+  const scope = {node: parent,_formKitDom: Dom,fields: new Map(),[diagnostics]: view[diagnostics],_fieldAnchor: anchor,_schemaParent: parent,_schemaDataOnly: true,_schemaValuesRoot: valuesRoot,
     _domRoot: domRoot ?? parent.props.__root,_providerScope: configScope,_anonymousKeys: new WeakMap(),_fieldId: 0,
     definitions: view.definitions,plugins: view.plugins,config: view.config,claimFieldName: view.claimFieldName,_countCore: view._countCore,_inputCompletionScope: view._inputCompletionScope,_pendingFieldMounts: view._pendingFieldMounts,
     _configScopes: {get: node=>node === parent ? configScope : view._configScopes.get(node),set: (node,value)=>view._configScopes.set(node,value)},

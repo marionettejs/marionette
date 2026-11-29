@@ -11,9 +11,18 @@ import { renderSections, destroyWithRemovalRoot } from './section-renderer.mjs';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaValueKeys } from './schema-value.mjs';
 export function createLayoutController({form,schema,data: externalData = {},components = {},slots: externalSlots = {}}) {
-  const Dom = form._formKitDom;
+  const Dom = form._formKitDom, valuesRoot = form._schemaValuesRoot;
   const layoutData = form._schemaDataOnly ? {...externalData} : {...externalData,get values() {return form.node.value;}};
   const reserved = new Set(['get','slots','__ownedKey','__boundType',...(form._schemaDataOnly ? [] : ['values'])]);
+  if (valuesRoot) {
+    // Native fragments use fixed Core aliases; don't leak the scoped value
+    // into a stock field's own section and named-slot contexts.
+    Object.defineProperties(layoutData,{
+      values: {get: ()=>valuesRoot.value,enumerable: false},
+      value: {get: ()=>form.node.value,enumerable: false},
+    });
+    reserved.add('values');reserved.add('value');
+  }
   const registry = createSchemaRegistry(()=>{if (!dead) {renderer?.refresh();form._placeSchemaFields?.();}});
   const fieldIdentities = new Map();layoutData.__ownedKey = (...parts)=>{const key = JSON.stringify(parts);if (!fieldIdentities.has(key)) {fieldIdentities.set(key,Symbol('layout field'));} return fieldIdentities.get(key);};
   layoutData.__boundType = props=>props?.type ?? 'text';
@@ -68,7 +77,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       if (pending || closed) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!closed && !dead) {projection?.refresh();nested?.update();form._placeSchemaFields?.();}});
     });
     try {
-      projection = createSchemaController({node: field.node,schema: childSchema.fields,data,dataOnly: true,onFields: fields=>field.setChildren(fields)});
+      projection = createSchemaController({node: field.node,schema: childSchema.fields,data,dataOnly: true,valuesRoot,onFields: fields=>field.setChildren(fields)});
       nested = renderSections({Dom,host,schema: childSchema.dom,context: {node: field.node},data,slots: scopedSlots,components,configScope: form._configScopes.get(field.node),domRoot: field.node.props.__root,parentNode: form._schemaParent ? field.node : undefined,metrics: form[diagnostics]});
     } catch (error) {unsubscribe();projection?.destroy();removeNode(Dom,host);throw error;}
     // Native section-schema redraws replace the child anchor, retaining owners.
@@ -166,10 +175,10 @@ export function createLayoutController({form,schema,data: externalData = {},comp
   }
   if (form._placeSchemaFields) {throw new TypeError('Only one layout controller per form');}
   const parsed = form._opaqueSchema ? {fields: [],dom: schema} : parse(schema),host = Dom.createElement('div');Dom.setAttributes(host,{'data-formkit-layout': ''});if (form._schemaDataOnly) {displayContents(Dom,host);}
-  let renderer,observer,controller,dead = false,pending = false;
+  let renderer,observer,rootObserver,controller,dead = false,pending = false;
   const destroy = ()=>teardown();
   const teardown = bulkRemovalRoot=>{
-    if (dead) {return;}dead = true;expressions.clear();delete form._placeSchemaFields;delete form._layoutController;registry.destroy();controller?.destroy();observer?.kill();
+    if (dead) {return;}dead = true;expressions.clear();delete form._placeSchemaFields;delete form._layoutController;registry.destroy();controller?.destroy();observer?.kill();rootObserver?.kill();
     // Restore owned fields before removing their presentation-only containers.
     if (!form._ending) {for (const field of form.fields.values()) {insertNode(Dom,form._fieldAnchor.parentNode,field.el,form._fieldAnchor);}}
     const outside = bulkRemovalRoot && !containsOutletTarget(bulkRemovalRoot,host);
@@ -178,11 +187,12 @@ export function createLayoutController({form,schema,data: externalData = {},comp
   };
   try {
     form._placeSchemaFields = ()=>{for (const {fields,ownerNode,name,identity,anchor} of outlets.values()) {const field = ownedField(fields,ownerNode,name,identity);if (field && field.el.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,field.el,anchor);}}};
-    controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
+    controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,valuesRoot,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
     insertNode(Dom,form._fieldAnchor.parentNode,host,form._fieldAnchor);
     observer = createObserver(form.node);
+    if (valuesRoot && valuesRoot !== form.node) {rootObserver = createObserver(valuesRoot,observer.deps);}
     renderer = renderSections({Dom,host,schema: parsed.dom,context: form._schemaDataOnly ? {} : {node: form.node},data: layoutData,slots,components,configScope: form._providerScope,domRoot: form._domRoot,parentNode: form._schemaParent,metrics: form[diagnostics]});
-    observer.watch(current=>current.value,()=>{
+    observer.watch(current=>rootObserver ? [current.value,rootObserver.value] : current.value,()=>{
       if (pending || dead) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!dead) {renderer.update();}});
     });
   } catch (error) {try {destroy();} catch { /* Preserve the construction error. */ } throw error;}

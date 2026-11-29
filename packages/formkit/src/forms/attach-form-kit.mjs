@@ -185,7 +185,7 @@ function createNativeFormAdapter() {
             if (owner) {return;}
             live(parent);
             owner = createSchemaOwner(context, {
-              host: fragmentView.el, context: parent.context, parentNode: parent,
+              host: fragmentView.el, context: parent.context, parentNode: parent, valuesRoot: context.node,
               configScope: context._configScopes.get(parent), domRoot: context._domRoot,
               props: {schema,data,library},
             });
