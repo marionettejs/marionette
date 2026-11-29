@@ -106,6 +106,12 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     checkLazyLayout(entry.then);checkLazyLayout(entry.else);
     if ('$cmp' in entry) {Object.values(entry.slots ?? {}).forEach(checkLazyLayout);}
   }
+  function usesComponentDefaultSlot(type,children) {
+    if (children === undefined || ['group','list'].includes(type)) {return false;}
+    const namedSlots = children && typeof children === 'object' && !Array.isArray(children) &&
+      !['$el','$cmp','$formkit','if','for'].some(key=>key in children);
+    return !namedSlots;
+  }
   function parse(entry,loopAliases = []) {
     // Siblings in this Core scope must be allocated in declaration order. An
     // opaque provider therefore makes its sibling array an opaque DOM scope too.
@@ -125,9 +131,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       // Non-container children are a default slot, not native field arrays.
       // Keep that factory boundary; ordinary inputs and named slots still use
       // retained native ownership, as do group/list child compositions.
-      const children = entry.children;
-      const namedSlots = children && typeof children === 'object' && !Array.isArray(children) && !['$el','$cmp','$formkit','if','for'].some(key=>key in children);
-      if (children !== undefined && !namedSlots && !['group','list'].includes(entry.props?.type)) {return {fields: [],dom: entry};}
+      if (usesComponentDefaultSlot(entry.props?.type,entry.children)) {return {fields: [],dom: entry};}
       const props = Object.getOwnPropertyDescriptors(entry.props ?? {}),source = Object.getOwnPropertyDescriptors(entry);
       for (const key of Object.keys(props)) {props[key] = {...props[key],enumerable: true};}
       const type = props.type ?? {value: entry.bind ? `$__boundType(${entry.bind.replace(/^\$:/,'')})` : 'text',enumerable: true,configurable: true};delete props.type;
@@ -136,6 +140,10 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       props.$formkit = type;entry = Object.create(Object.getPrototypeOf(entry),props);
     }
     if ('$formkit' in entry) {
+      // A definition can render its default slot more than once with a
+      // different Core owner each time. Use the same path as explicit FormKit.
+      if (typeof entry.$formkit === 'string' && !entry.$formkit.startsWith('$') &&
+          usesComponentDefaultSlot(entry.$formkit,entry.children)) {return {fields: [],dom: entry};}
       // A declared name can resolve to undefined; share an identity with projection.
       if (!Object.hasOwn(entry,schemaFieldKey)) {entry = Object.defineProperty(Object.create(Object.getPrototypeOf(entry),Object.getOwnPropertyDescriptors(entry)),schemaFieldKey,{value: `$__ownedKey('declaration${next++}'${loopAliases.map(alias=>`, $${alias}`).join('')})`,enumerable: true});}
       let slot;do {slot = `__ownedField${next++}`;} while (Object.hasOwn(slots,slot));
