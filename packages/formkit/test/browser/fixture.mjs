@@ -1,5 +1,6 @@
 import { openFixture as openKitchenFixture } from './kitchen-fixture.mjs';
 import { openDynamicList } from './dynamic-list-fixture.mjs';
+import { showNativeSchemaForm } from './native-schema-fixture.mjs';
 
 const params = new URLSearchParams(location.search);
 const host = document.querySelector('#host');
@@ -23,21 +24,25 @@ for (const type of ['compositionstart', 'compositionupdate', 'compositionend', '
 
 async function mountPeer(arm) {
   if (arm === 'marionette') {
-    const { mount } = await import('@mnjs/formkit');
     const stockTest = params.get('scenario') === 'stock-descriptions';
-    const form = mount({
-      host, schema: stockTest ? [{ ...schema[0], help: '$help' }, schema[1]] : schema,
-      data: stockTest ? { shown: true, help: '' } : { shown: true }, formProps: { actions: true }, onSubmit,
+    const fields = stockTest ? [{ ...schema[0], help: '$help' }, schema[1]] : schema;
+    let data = stockTest ? { shown: true, help: '' } : { shown: true };
+    const { form, fragment, destroy } = await showNativeSchemaForm(host, {
+      schema: [...fields, { $formkit: 'submit', label: 'Submit' }], data, onSubmit,
     });
+    const updateData = changes => {
+      data = { ...data, ...changes };
+      fragment.updateData(data);
+    };
     return {
-      show: shown => form.updateData({ shown }),
-      useDefaultSections: () => form.setSectionsSchema(undefined),
+      show: shown => updateData({ shown }),
+      updateUnchangedData: () => updateData({}),
       describe(help, error) {
-        form.updateData({ help });
+        updateData({ help });
         const node = form.node.at('name');
         if (error) { node.setErrors([error]); } else { node.clearErrors(); }
       },
-      destroy: () => form.destroy(),
+      destroy,
     };
   }
 
@@ -83,7 +88,7 @@ if (params.get('scenario') === 'stock-kitchen') {
   const show = () => owner.show(toggle.checked);
   toggle.addEventListener('change', show);
   window.receipt = {
-    submissions, events, describe: owner.describe, useDefaultSections: owner.useDefaultSections,
+    submissions, events, describe: owner.describe, updateUnchangedData: owner.updateUnchangedData,
     destroy() {
       toggle.removeEventListener('change', show);
       owner.destroy();

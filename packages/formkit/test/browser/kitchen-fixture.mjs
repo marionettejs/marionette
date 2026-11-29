@@ -1,3 +1,5 @@
+import { showNativeSchemaForm } from './native-schema-fixture.mjs';
+
 const textLabels = {
   text: 'Text', textarea: 'Textarea', color: 'Color', date: 'Date', datetimeLocal: 'Datetime', email: 'Email',
   month: 'Month', number: 'Number', password: 'Password', search: 'Search', tel: 'Telephone', time: 'Time',
@@ -29,9 +31,8 @@ export async function openFixture(host, arm) {
   const schema = structuredClone(stockCases);
   let destroy;
   if (arm === 'marionette') {
-    const { mount } = await import('@mnjs/formkit');
-    const form = mount({host,schema,formProps: {actions: false},onSubmit});
-    destroy = ()=>form.destroy();
+    const mounted = await showNativeSchemaForm(host, { schema, onSubmit });
+    destroy = mounted.destroy;
   } else if (arm === 'vue') {
     const { createApp, h } = await import('vue');
     const { defaultConfig, FormKit, FormKitSchema, plugin } = await import('@formkit/vue');

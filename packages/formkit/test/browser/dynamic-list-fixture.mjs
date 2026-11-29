@@ -1,3 +1,5 @@
+import { showNativeSchemaForm } from './native-schema-fixture.mjs';
+
 const items = ['Alpha', 'Beta', 'Gamma'];
 const schema = [
   {
@@ -16,9 +18,8 @@ export async function openDynamicList({ host, arm }) {
   const onSubmit = value => submissions.push(structuredClone(value));
   let destroy;
   if (arm === 'marionette') {
-    const { mount } = await import('@mnjs/formkit');
-    const form = mount({ host, schema: structuredClone(schema), formProps: { actions: false }, onSubmit });
-    destroy = () => form.destroy();
+    const mounted = await showNativeSchemaForm(host, { schema: structuredClone(schema), onSubmit });
+    destroy = mounted.destroy;
   } else if (arm === 'vue') {
     const { createApp, h } = await import('vue');
     const { FormKit, FormKitSchema, defaultConfig, plugin } = await import('@formkit/vue');

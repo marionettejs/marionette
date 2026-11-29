@@ -118,7 +118,7 @@ async function stockDescriptions(browser, arm) {
       el.addEventListener('blur', () => { window.stockInputBlurCount++; });
       el.setSelectionRange(2, 6);
     });
-    await page.evaluate(() => window.receipt.useDefaultSections());
+    await page.evaluate(() => window.receipt.updateUnchangedData());
     assert.ok(await input.evaluate(el => el === window.originalStockInput && el === document.activeElement));
     assert.equal(await page.evaluate(() => window.stockInputBlurCount), 0);
     await page.evaluate(() => window.receipt.describe('Synthetic help', 'Synthetic error'));
@@ -143,7 +143,7 @@ async function stockDescriptions(browser, arm) {
     assert.ok(await input.evaluate(el => el === window.originalStockInput && el === document.activeElement));
     await page.evaluate(() => window.receipt.destroy());
     assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
-    return { accessibleDescriptions: true, focusAndSelectionPreserved: true, defaultSectionsStayedFocused: true, cleanTeardown: true };
+    return { accessibleDescriptions: true, focusAndSelectionPreserved: true, unchangedSchemaDataStayedFocused: true, cleanTeardown: true };
   } finally {
     await page.close();
   }

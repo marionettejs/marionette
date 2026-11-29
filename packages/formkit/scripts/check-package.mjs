@@ -74,6 +74,7 @@ for (const name of [...Object.keys(manifest.dependencies), 'marionette', 'jsdom'
   await symlink(await dependencyRoot(name), destination, 'dir');
 }
 await writeFile(join(consumer, 'package.json'), '{"name":"formkit-packed-consumer","private":true,"type":"module"}\n');
+await writeFile(join(consumer, 'native-form-consumer.mjs'), await readFile(join(root, 'test/fixtures/native-form-consumer.mjs')));
 const fixture = await readFile(join(root, 'test/fixtures/packed-consumer.mjs'), 'utf8');
 await writeFile(join(consumer, 'consumer.mjs'), fixture);
 const behavior = execFileSync(process.execPath, ['consumer.mjs'], { cwd: consumer, encoding: 'utf8' });

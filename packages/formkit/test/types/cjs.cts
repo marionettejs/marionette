@@ -1,25 +1,24 @@
+import marionette = require('marionette');
 import formkit = require('@mnjs/formkit');
 import components = require('@mnjs/formkit/components');
-import type { MountedForm } from '@mnjs/formkit';
-const mounted: MountedForm<{ title: string }> = formkit.mount<{ title: string }>({
-  host: document.createElement('main'), fields: [{ name: 'title' }], values: { title: 'Title' }
-});
-const value: string = mounted.getValues().title;
-// @ts-expect-error the value is a string
-const invalid: number = mounted.getValues().title;
-const scope = formkit.prepareFormKitScope();
-void scope.then(value => new formkit.FormKitView(formkit.formOptionsForScope(value)));
-const helpers = components.createFormKitHelpers();
-void [value, invalid, helpers];
-mounted.destroy();
+import type { NativeForm } from '@mnjs/formkit';
 
-import marionette = require('marionette');
 const owner = new marionette.View({ tagName: 'form' });
-const attached = formkit.attachFormKit<{ title: string }>(owner);
+const attached: NativeForm<{ title: string }> = formkit.attachFormKit<{ title: string }>(owner, { values: { title: 'Title' } });
 attached.reset();
 const title: string = attached.getValues().title;
+// @ts-expect-error the value is a string
+const invalid: number = attached.getValues().title;
 attached.setValues({ title: 'Updated' });
-// @ts-expect-error The CJS declarations also reject the wrong field value.
+// @ts-expect-error The CJS declarations reject the wrong field value.
 attached.setValues({ title: false });
-void title;
+attached.field({ name: 'title' }).updateField({ disabled: true });
+const scope = formkit.prepareFormKitScope();
+void scope.then(value => {
+  const view = new marionette.View({ tagName: 'form' });
+  formkit.attachFormKit(view, formkit.formOptionsForScope(value));
+  view.destroy();
+});
+const helpers = components.createFormKitHelpers();
+void [title, invalid, helpers];
 owner.destroy();

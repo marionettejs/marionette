@@ -1,7 +1,7 @@
 // Public-behavior regressions; run explicitly so the established acceptance inventory stays fixed.
 import assert from 'node:assert/strict';
 const root = new URL('./', import.meta.url).href;
-const {setupProjectionDom, settle, mountProjectionReference} = await import(new URL('dom.mjs', root));
+const {setupProjectionDom, settle, mountProjectionReference, showProjectionForm} = await import(new URL('dom.mjs', root));
 const dom = setupProjectionDom(), host = document.querySelector('main');
 const arm = 'experiment';
 const {createNode, getNode} = await import('@formkit/core');
@@ -63,18 +63,20 @@ try {
   // React 2.5 requires an explicit schema-data refresh for external $get changes.
   // Vue and this adapter subscribe automatically; pending-event counts are adapter-specific.
   if (arm === 'experiment') {
-    const {mount} = await import(new URL(process.env.FORMKIT_LIFETIME_ENTRY ?? '../../dist/index.js', root));
+    const runtime = await import(new URL(process.env.FORMKIT_LIFETIME_ENTRY ?? '../../dist/index.js', root));
+    const Marionette = await import('marionette');
     let raw, recorded = 0;
+    const show = (fragmentSchema, fragmentData, formOptions) => showProjectionForm(runtime, Marionette, host, fragmentSchema, fragmentData, formOptions);
     const record = context => {recorded++; return context?.value ?? 'missing';};
     const data = target => ({target: target.props.id, record});
-    raw = mount({host, schema: [{$el: 'output', children: '$record($get($target))'}], data: data(a), config: {delay: 0}, formProps: {actions: false}});
+    raw = show([{$el: 'output', children: '$record($get($target))'}], data(a), {config: {delay: 0}});
     await settle();
-    a.input('Queued old', false); raw.updateData(data(b));
+    a.input('Queued old', false); raw.fragment.updateData(data(b));
     recorded = 0; await settle();
     assert.equal(recorded, 0, 'queued obsolete invalidation is discarded');
-    a.input('Old plus active', false); raw.updateData(data(a)); b.input('Old new', false); a.input('Current pending', false);
+    a.input('Old plus active', false); raw.fragment.updateData(data(a)); b.input('Old new', false); a.input('Current pending', false);
     await settle(); assert.equal(host.querySelector('output').textContent, 'Current pending');
-    raw.updateData(data(b)); recorded = 0;
+    raw.fragment.updateData(data(b)); recorded = 0;
     await Promise.resolve().then(() => a.input('Async obsolete', false)); await settle();
     assert.equal(recorded, 0);
     const activeId = b.props.id;
@@ -82,11 +84,11 @@ try {
     assert.equal(host.querySelector('output').textContent, 'Recreated');
     await replacement.input('Replacement active', false); await settle();
     assert.equal(host.querySelector('output').textContent, 'Replacement active');
-    const lateId = 'dependency-late'; raw.updateData({target: lateId, record}); await settle();
+    const lateId = 'dependency-late'; raw.fragment.updateData({target: lateId, record}); await settle();
     assert.equal(host.querySelector('output').textContent, 'missing');
     const late = source('Late', lateId); await settle();
     assert.equal(host.querySelector('output').textContent, 'Late');
-    late.input('Queued teardown', false); raw.destroy(); recorded = 0;
+    late.input('Queued teardown', false); raw.region.destroy(); recorded = 0;
     await Promise.resolve().then(() => late.input('After teardown', false)); await settle();
     assert.equal(recorded, 0); assert.equal(host.childElementCount, 0);
     checks.push('pending, async obsolete, destroyed/recreated, late-registration and teardown callbacks');
@@ -94,15 +96,15 @@ try {
     let keyCalls = 0;
     const keyFor = context => {keyCalls++; return context?.value;};
     const rows = values => ({rows: values.map(node => ({id: node.props.id})), keyFor});
-    raw = mount({host, schema: [{$el: 'output', for: ['row', '$rows'], key: '$keyFor($get($row.id))', children: '$row.id'}], data: rows([a, c]), formProps: {actions: false}});
+    raw = show([{$el: 'output', for: ['row', '$rows'], key: '$keyFor($get($row.id))', children: '$row.id'}], rows([a, c]));
     await settle(); const retained = host.querySelectorAll('output')[1];
-    raw.updateData(rows([c, replacement])); await settle();
+    raw.fragment.updateData(rows([c, replacement])); await settle();
     assert.equal(host.querySelector('output'), retained);
     keyCalls = 0; await a.input('Retired loop key', false); await settle();
     assert.equal(keyCalls, 0);
     await c.input('Changed loop key', false); await settle();
     assert.ok(keyCalls > 0);
-    raw.destroy(); await settle();
+    raw.region.destroy(); await settle();
     checks.push('loop key dependencies prune removed rows and retain active siblings');
 
     // Layout outlet lookup and field projection own independent reads of identity.
@@ -110,26 +112,30 @@ try {
     let identities = 0;
     const identity = context => {identities++; return context?.value;};
     const identityData = target => ({target: target.props.id, identity});
-    raw = mount({host, schema: [{$formkit: 'text', name: '$identity($get($target))', key: '$identity($get($target))'}], data: identityData(a), formProps: {actions: false}});
-    await settle(); const first = raw.node.at('identity'), firstInput = host.querySelector('input');
-    raw.updateData(identityData(replacement)); await settle();
-    assert.equal(raw.node.at('identity'), first); assert.equal(host.querySelector('input'), firstInput);
+    raw = show([{$formkit: 'text', name: '$identity($get($target))', key: '$identity($get($target))'}], identityData(a));
+    await settle(); const first = raw.kit.node.at('identity'), firstInput = host.querySelector('input');
+    raw.fragment.updateData(identityData(replacement)); await settle();
+    assert.equal(raw.kit.node.at('identity'), first); assert.equal(host.querySelector('input'), firstInput);
     identities = 0; await a.input('obsolete-identity', false); await settle();
     assert.equal(identities, 0);
     await replacement.input('changed-identity', false); await settle();
-    assert.notEqual(raw.node.at('changed-identity'), first); assert.equal(first.context == null, true);
+    assert.notEqual(raw.kit.node.at('changed-identity'), first); assert.equal(first.context == null, true);
     assert.notEqual(host.querySelector('input'), firstInput);
-    raw.destroy(); await settle();
+    raw.region.destroy(); await settle();
     checks.push('owned outlet identity shares dependency semantics with field projection');
 
     const attrSchema = title => [{$el: 'output', attrs: {title}, children: '$record($get($target))'}];
-    raw = mount({host, schema: attrSchema('Before'), data: data(c), formProps: {actions: false}});
+    raw = show(attrSchema('Before'), data(c));
     await settle();
-    raw.setSchema(attrSchema('After')); await settle();
+    const previous = raw.fragment;
+    const previousOutput = host.querySelector('output');
+    raw.owner.showChildView('fields', raw.kit.schema(attrSchema('After'), {data: data(c)})); await settle();
+    assert.equal(previous.isDestroyed(), true);
+    assert.equal(previousOutput.isConnected, false);
     const replaced = host.querySelector('output');
     await c.input('After schema replacement', false); await settle();
     assert.equal(replaced.textContent, 'After schema replacement'); assert.equal(replaced.title, 'After');
-    raw.destroy(); await settle();
+    raw.region.destroy(); await settle();
     checks.push('schema replacement retains active notifications');
 
     // Imperative factory reads are controller-owned, outside compiler evaluation.
@@ -142,11 +148,11 @@ try {
       const refresh = () => {element.textContent = context.value;}; refresh();
       return {refresh, update() {}, destroy() {disposed++;}};
     }};
-    raw = mount({host, schema: [{$cmp: 'Cached', for: ['row', '$rows'], key: '$row', props: {key: '$row'}}], data: {rows: ['one']}, components, formProps: {actions: false}});
+    raw = show([{$cmp: 'Cached', for: ['row', '$rows'], key: '$row', props: {key: '$row'}}], {rows: ['one']}, {components});
     await settle(); await c.input('Cached factory update', false); await settle();
     assert.equal(host.querySelector('output').textContent, 'Cached factory update');
-    raw.updateData({rows: ['one']}); await settle(); assert.equal(factories, 1);
-    raw.destroy(); await settle(); assert.equal(disposed, 1);
+    raw.fragment.updateData({rows: ['one']}); await settle(); assert.equal(factories, 1);
+    raw.region.destroy(); await settle(); assert.equal(disposed, 1);
     assert.equal(await Promise.resolve().then(() => getter(c.props.id)), null);
     checks.push('imperative cached factory reads retain controller lifetime and close on destroy');
 
