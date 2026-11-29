@@ -28,7 +28,13 @@ function createNativeFormAdapter() {
       throw new TypeError('FormKit id must match the form View element');
     }
     const formProps = id ? {...settings.formProps,id} : settings.formProps;
-    const session = createFormSession({el: view.el, Dom: view.Dom, cid: view.cid, claimFieldName}, {...settings,formProps});
+    let publishFormEvents = true;
+    const session = createFormSession({
+      el: view.el, Dom: view.Dom, cid: view.cid, claimFieldName,
+      hasListeners: (event, hook) => publishFormEvents &&
+        (typeof view[hook] === 'function' || !!view._rdEvents?.[event]?.length || !!view._rdEvents?.all?.length),
+      publish: (event, ...args) => view.triggerMethod(event, ...args),
+    }, {...settings, formProps});
     const context = session.context;
     const submit = createNativeSubmit(context.node, session.signal);
     // The native owner supports stock submit phases, not replacement Core handlers.
@@ -85,9 +91,13 @@ function createNativeFormAdapter() {
     };
     view.on('attach', session.rootAttached);
     if (view.isAttached()) {queueMicrotask(() => {if (view.isAttached()) {session.rootAttached();}});}
-    view.once('before:destroy', session.close);
-    view.once('destroy', () => {
+    const close = () => {
+      publishFormEvents = false;
       session.close();
+    };
+    view.once('before:destroy', close);
+    view.once('destroy', () => {
+      close();
       release(context.node);
       session.dispose();
       attached.delete(view);
