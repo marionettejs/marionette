@@ -1,0 +1,72 @@
+{
+  "officialPublishRun": 45333951659,
+  "version": "2.10.0",
+  "packages": {
+    "core": {
+      "id": 138242382688,
+      "digest": [
+        "310aabed804ddb01c85255df1a00222ca21269e4"
+      ]
+    },
+    "dev": {
+      "id": 138242560928,
+      "digest": [
+        "654f6e90b63e7971b4c250d1e3d38e94a2a85011"
+      ]
+    },
+    "i18n": {
+      "id": 138242964507,
+      "digest": [
+        "776aff5b0d0dd8bfb74699f762cb0a3fd638cf18"
+      ]
+    },
+    "inputs": {
+      "id": 138242560738,
+      "digest": [
+        "334d11568e25e5a1821079b74c70cd717b889570"
+      ]
+    },
+    "observer": {
+      "id": 138242560801,
+      "digest": [
+        "f89c2bee18e6e6bef71de1f6b30b05c357581d37"
+      ]
+    },
+    "react": {
+      "id": 138243173778,
+      "digest": [
+        "2274c66df994a646dff889e3b75a25858d57e772"
+      ]
+    },
+    "rules": {
+      "id": 138242964430,
+      "digest": [
+        "611b12917870e8307945dca18e2ae16be282a7cf"
+      ]
+    },
+    "themes": {
+      "id": 138242560750,
+      "digest": [
+        "1f7049dab34e1c8f6afd9ed24a6da193249b4706"
+      ]
+    },
+    "utils": {
+      "id": 138242209055,
+      "digest": [
+        "8d075b0c290562c23374c25a39ee5c278363b874"
+      ]
+    },
+    "validation": {
+      "id": 138242755377,
+      "digest": [
+        "5865de162bc2f04fb6d0811d916402be5aedf141"
+      ]
+    },
+    "vue": {
+      "id": 138243174032,
+      "digest": [
+        "b528cee9a3080ae2fa64627a777768a96266163a"
+      ]
+    }
+  }
+}

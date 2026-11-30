@@ -1,0 +1,37 @@
+name: FormKit 2.10 public lock verification
+on:
+  push:
+    branches: [codex/formkit-210-lock-validation]
+    paths:
+      - '.github/workflows/formkit-210-lock-validation.yml'
+      - 'tools/formkit-210-lock-validation/**'
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - name: Resolve official npm metadata and verify an isolated lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-list --parents -n1 HEAD | cut -d' ' -f2-)" = 4a80b2b87001f4d255411d2300c7950f74e4f3d6
+          test "$(git diff HEAD^ HEAD --name-only | wc -l)" = 5
+          test "$(git diff HEAD^ HEAD --name-only | grep -Ec '^(\.github/workflows/formkit-210-lock-validation\.yml|tools/formkit-210-lock-validation/(recover-lock\.sh|verify-lock\.mjs|release-provenance\.json|staged-manifest\.json))$')" = 5
+          env -i PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" LANG=C.UTF-8 bash "$PWD/tools/formkit-210-lock-validation/recover-lock.sh" "$PWD/packages/formkit/package-lock.json" "$PWD/tools/formkit-210-lock-validation/staged-manifest.json" "$RUNNER_TEMP/formkit-public-lock"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: public-formkit-210-lock
+          path: ${{ runner.temp }}/formkit-public-lock/
+          if-no-files-found: error
+          retention-days: 3
