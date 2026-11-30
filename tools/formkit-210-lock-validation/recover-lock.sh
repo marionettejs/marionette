@@ -2,6 +2,7 @@
 # Draft: run only in a separately authorized npm-enabled runner. No repository writes.
 set -euo pipefail
 umask 077
+trap 'printf "Lock recovery failed at step line %s\n" "$LINENO" >&2' ERR
 test "$#" = 3
 before="$1" candidate="$2" output="$3"
 [[ -f "$before" && ! -L "$before" ]]
@@ -21,13 +22,15 @@ clean_npm() {
     NPM_CONFIG_USERCONFIG=/dev/null NPM_CONFIG_GLOBALCONFIG=/dev/null NPM_CONFIG_CACHE="$work/cache" \
     npm "$@" --registry="$registry" --loglevel=error --logs-max=0
 }
+echo "Inputs and toolchain verified"
 for name in core dev i18n inputs observer react rules themes utils validation vue; do
-  clean_npm view "@formkit/$name@2.10.0" dist --json > "$work/meta/$name.json" 2>/dev/null
+  clean_npm view "@formkit/$name@2.10.0" dist --json > "$work/meta/$name.json" || { echo "Registry metadata failed: $name" >&2; exit 1; }
 done
+echo "Registry metadata resolved"
 for dir in "$work"/{a,b}; do
   cp "$before" "$dir/package-lock.json"
   cp "$candidate" "$dir/package.json"
-  (cd "$dir"; clean_npm install --package-lock-only --ignore-scripts --no-audit --no-fund --workspaces=false) >/dev/null 2>&1
+  (cd "$dir"; clean_npm install --package-lock-only --ignore-scripts --no-audit --no-fund --workspaces=false) >/dev/null || { echo "Isolated npm lock generation failed" >&2; exit 1; }
   test ! -e "$dir/node_modules"
 done
 cmp -s "$work/a/package-lock.json" "$work/b/package-lock.json"
