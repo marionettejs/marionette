@@ -16,10 +16,11 @@ support="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d "$RUNNER_TEMP/formkit-210-recover.XXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 mkdir "$work"/{a,b,meta,home}
+touch "$work/user.npmrc" "$work/global.npmrc"
 registry=https://registry.npmjs.org/
 clean_npm() {
   env -i PATH="$PATH" HOME="$work/home" LANG=C.UTF-8 CI=1 \
-    NPM_CONFIG_USERCONFIG=/dev/null NPM_CONFIG_GLOBALCONFIG=/dev/null NPM_CONFIG_CACHE="$work/cache" \
+    NPM_CONFIG_USERCONFIG="$work/user.npmrc" NPM_CONFIG_GLOBALCONFIG="$work/global.npmrc" NPM_CONFIG_CACHE="$work/cache" \
     npm "$@" --registry="$registry" --loglevel=error --logs-max=0
 }
 echo "Inputs and toolchain verified"

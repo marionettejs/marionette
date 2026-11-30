@@ -15,7 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 3
+          fetch-depth: 4
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -25,8 +25,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 66918bf66eaba70ffb3d1f7ce9cd1da460cc9720
-          test "$(git rev-parse HEAD^^)" = 4a80b2b87001f4d255411d2300c7950f74e4f3d6
+          test "$(git rev-parse HEAD^)" = fd59c656d58901e4fc1368eecbb453c959387d6c
+          test "$(git rev-parse HEAD^^^)" = 4a80b2b87001f4d255411d2300c7950f74e4f3d6
           echo "Candidate ancestry verified"
           test "$(git diff 4a80b2b87001f4d255411d2300c7950f74e4f3d6 HEAD --name-only | wc -l)" = 5
           test "$(git diff 4a80b2b87001f4d255411d2300c7950f74e4f3d6 HEAD --name-only | grep -Ec '^(\.github/workflows/formkit-210-lock-validation\.yml|tools/formkit-210-lock-validation/(recover-lock\.sh|verify-lock\.mjs|release-provenance\.json|staged-manifest\.json))$')" = 5
