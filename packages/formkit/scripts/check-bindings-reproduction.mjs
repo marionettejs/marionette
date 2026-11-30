@@ -12,7 +12,7 @@ const generated = execFileSync(process.execPath, [script, '--stdout'], { cwd: ro
 assert.equal(generated, actual);
 const temporaryRoot = join(root, 'test/tmp'); mkdirSync(temporaryRoot, { recursive: true });
 const temporary = mkdtempSync(join(temporaryRoot, 'binding-repro-'));
-const results = [{ name: 'real locked 2.9 reference reproduces current adaptation', passed: true }];
+const results = [{ name: 'real locked 2.10.0 reference reproduces current adaptation', passed: true }];
 try {
   const paths = ['package.json', 'package-lock.json', 'scripts/extract-bindings.mjs', 'scripts/bindings-adaptation.json', 'src/runtime/upstream-bindings.mjs'];
   for (const path of paths) { mkdirSync(dirname(join(temporary, path)), { recursive: true }); cpSync(join(root, path), join(temporary, path)); }
@@ -33,4 +33,4 @@ try {
   const wrongVersion = execute(); assert.notEqual(wrongVersion.status, 0); assert.match(wrongVersion.stderr, /2\.5\.0/);
   results.push({ name: 'wrong-version fixture rejected without bootstrap', passed: true });
 } finally { rmSync(temporary, { recursive: true, force: true }); }
-console.log(JSON.stringify({ passed: true, checks: results, referenceScope: 'real installed2.9 plus explicit tampered tooling fixtures; React never executed' }));
+console.log(JSON.stringify({ passed: true, checks: results, referenceScope: 'real installed 2.10.0 plus explicit tampered tooling fixtures; React never executed' }));

@@ -11,7 +11,7 @@ npm --prefix packages/formkit run coverage
 ```
 
 The package lock installs released Marionette, Radio and Utils 5.2.0 and
-FormKit 2.9.0. The package check verifies the binding adaptation, lint, build,
+FormKit 2.10.0. The package check verifies the binding adaptation, lint, build,
 tests, TypeScript declarations, and packed ES module and CommonJS consumers.
 
 The [FormKit GitHub Actions workflow](../../.github/workflows/formkit.yml) runs

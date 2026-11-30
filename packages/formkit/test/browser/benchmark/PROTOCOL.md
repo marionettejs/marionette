@@ -1,12 +1,13 @@
-# Public FormKit 2.9.0 peer benchmark
+# Public FormKit 2.10.0 peer benchmark
 
 This measures the public adapters, not private TCM. The existing exact packed
-browser job is an infrastructure/correctness precedent, not a timing baseline.
+browser job is an infrastructure/correctness precedent, not a timing baseline. Older
+receipts retain their original dependency pins and are separate cohorts.
 
 - Run a separate opt-in public diagnostic, not a default latency CI gate. Use
   the sandbox-capable Linux VM, pinned Chromium 159.0.8154.6 and exact pack
   plus released Marionette 5.2.0 with global `@mnjs/html@1.0.0`, FormKit
-  Core/Vue/React 2.9.0, locked Vue and React. Save PR head and tested merge SHA, lock digest, tarball digest, engine
+  Core/Vue/React 2.10.0, locked Vue and React. Save PR head and tested merge SHA, lock digest, tarball digest, engine
   version, CPU/runner identity, and fixture/app output digests. Before any
   sample, a separate sandboxed Chromium process checks HtmlDomApi on an
   independently constructed View and Region, renders a tagged template, and

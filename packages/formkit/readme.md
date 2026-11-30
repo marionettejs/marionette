@@ -4,7 +4,7 @@ Build validated forms in Marionette with FormKit inputs and schema. A Marionette
 View owns the form and its Core nodes, so replacing a Region also cleans up the
 form. No Vue or React runtime is required.
 
-This 0.1.0 candidate targets Marionette 5.2.0 and FormKit 2.9.0. It is not
+This 0.1.0 candidate targets Marionette 5.2.0 and FormKit 2.10.0. It is not
 published to npm. Start with the [FormKit authoring guide](https://github.com/marionettejs/marionette/blob/9bf01714a069c535fb5fd760a7028ba36cf13f4a/packages/formkit/guide.md) for runnable examples, or see [Scope](#scope) for the supported feature set.
 
 ## Compose a form with Views and Regions

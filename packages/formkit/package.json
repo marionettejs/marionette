@@ -73,14 +73,14 @@
     "marionette": "^5.2.0"
   },
   "dependencies": {
-    "@formkit/core": "2.9.0",
-    "@formkit/i18n": "2.9.0",
-    "@formkit/inputs": "2.9.0",
-    "@formkit/observer": "2.9.0",
-    "@formkit/rules": "2.9.0",
-    "@formkit/themes": "2.9.0",
-    "@formkit/utils": "2.9.0",
-    "@formkit/validation": "2.9.0"
+    "@formkit/core": "2.10.0",
+    "@formkit/i18n": "2.10.0",
+    "@formkit/inputs": "2.10.0",
+    "@formkit/observer": "2.10.0",
+    "@formkit/rules": "2.10.0",
+    "@formkit/themes": "2.10.0",
+    "@formkit/utils": "2.10.0",
+    "@formkit/validation": "2.10.0"
   },
   "devDependencies": {
     "vitest": "5.1.0",
@@ -94,8 +94,8 @@
     "@mnjs/html": "1.0.0",
     "@mnjs/radio": "5.2.0",
     "@mnjs/utils": "5.2.0",
-    "@formkit/react": "2.9.0",
-    "@formkit/vue": "2.9.0",
+    "@formkit/react": "2.10.0",
+    "@formkit/vue": "2.10.0",
     "@eslint/js": "10.0.1",
     "@typescript-eslint/parser": "8.73.0",
     "@typescript-eslint/eslint-plugin": "8.73.0",

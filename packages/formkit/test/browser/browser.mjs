@@ -39,7 +39,7 @@ for (const name of ['marionette', '@formkit/core', '@formkit/vue', '@formkit/rea
 }
 assert.equal(report.peers.marionette, '5.2.0');
 for (const framework of ['core', 'vue', 'react']) {
-  assert.equal(report.peers[`@formkit/${framework}`], '2.9.0');
+  assert.equal(report.peers[`@formkit/${framework}`], '2.10.0');
 }
 await receipt();
 await build({

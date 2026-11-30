@@ -80,7 +80,7 @@ const dependencyVersions = Object.fromEntries(await Promise.all(
   ])
 ));
 assert.equal(dependencyVersions.marionette, '5.2.0');
-assert.equal(dependencyVersions['@formkit/core'], '2.9.0');
+assert.equal(dependencyVersions['@formkit/core'], '2.10.0');
 const wrapperConditions = [];
 async function waitForValidity(form, valid) {
   await form.node.ledger.settled('validating');

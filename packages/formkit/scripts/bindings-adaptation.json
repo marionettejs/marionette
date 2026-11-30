@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "reference": {
     "package": "@formkit/react",
-    "version": "2.9.0",
+    "version": "2.10.0",
     "entry": "dist/index.mjs",
-    "resolved": "https://registry.npmjs.org/@formkit/react/-/react-2.9.0.tgz",
-    "integrity": "sha512-wjwGzqgFyDDrxbJryCsd65wwjFS2nYe+nbFqSgRK6U7dEe0pvoK46wJsI9xGNEm5Y1VRkraPumNviDVZWnXFhg==",
+    "resolved": "https://registry.npmjs.org/@formkit/react/-/react-2.10.0.tgz",
+    "integrity": "sha512-NNTl0qjJn+pZAxIJ/q/c7mHa2LCP71TBFMxXP3nLMSkeS1ozDaXNQXDczL2dm+mWBddURuOxQ9601mfe14G8Jg==",
     "fileSHA256": "de33d03be1631e6c15704d13a5c897aeca22a0351178158ba85bedbf606aed7b",
     "startMarker": "function isObject2(",
     "endMarker": "\n// packages/react/src/defaultConfig.ts",
@@ -16,7 +16,7 @@
     "sha256": "75827d5a1573b1c6ca4d7cd7d4e15822120b3bf714885f1858c84a80b8832268",
     "lineCount": 637
   },
-  "adaptation": "Exact line edits over the locked published2.9.0 reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and2.9parity changes. Original2.5source attribution remains historical; not an unmodified2.9copy.",
+  "adaptation": "Exact line edits over the locked published 2.10.0 (unchanged from 2.9.0) reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and2.9parity changes. Original2.5source attribution remains historical; not an unmodified2.9copy.",
   "hunks": [
     {
       "at": 0,
