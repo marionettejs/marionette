@@ -74,11 +74,32 @@ assert.equal(await current.finished, true);
 releaseSlow('<Stale>');
 assert.equal(await stale.finished, false);
 assert.equal(document.querySelector('h1').textContent, '<Item 43>');
+const featured = app.catalog.getChildApp('featured');
+let featuredStarts = 0;
+featured.on('start', () => featuredStarts++);
+assert.equal(await app.router.navigate('catalog:featured', { id: '43' }).finished, true);
+assert.equal(app.catalog.getCurrent(), featured);
+assert.equal(child.isRunning(), false);
+const featuredHeading = document.querySelector('h1');
+assert.equal(featuredHeading.textContent, 'Featured item 43');
+assert.equal(await app.router.navigate('catalog:featured', { id: '43' }, { query: { sort: 'name' } }).finished, true);
+assert.equal(await app.router.refresh(), true);
+assert.equal(featuredStarts, 1);
+assert.equal(document.querySelector('h1'), featuredHeading);
+assert.equal(await app.router.navigate('catalog:featured', { id: '44' }).finished, true);
+assert.equal(app.catalog.getCurrent(), featured);
+assert.equal(featuredStarts, 2);
+assert.equal(document.querySelector('h1').textContent, 'Featured item 44');
+assert.notEqual(document.querySelector('h1'), featuredHeading);
+assert.equal(await app.router.navigate('catalog').finished, true);
+assert.equal(featured.isRunning(), false);
+assert.equal(document.querySelector('h1').textContent, 'Catalog');
 app.frame.destroy();
 assert.equal(document.querySelector('h1'), null);
 assert(app.router.isDestroyed());
 assert(app.catalog.isDestroyed());
 assert(child.isDestroyed());
+assert(featured.isDestroyed());
 const failed = createApp({ driver: memoryDriver({ url: 'https://example.test/catalog/bad' }),
   loadItem: async () => { throw new Error('initial failed'); } });
 await assert.rejects(failed.start(), /initial failed/);
@@ -124,17 +145,21 @@ sourceCatalog.destroy(); sourceRouter.destroy();
 assert(sourceItem.isDestroyed());
 assert.equal(document.querySelector('h1'), null);
 dom.window.close();
-console.log('Published companion example: initial dispatch, escaping, retention, reload, failure recovery, cancellation and destruction passed.');
+console.log('Published companion example: initial dispatch, escaping, mount and select reuse/restart, failure recovery, cancellation and teardown passed.');
 `);
 run(process.execPath, ['check.mjs']);
 writeFileSync(join(directory, 'consumer.mts'), `
 import { Router, RouteApplication, memoryDriver, type ApplicationRoutes } from '@mnjs/router';
-import { View } from 'marionette';
+import { Application, View } from 'marionette';
 import { html } from '@mnjs/html';
 import HtmlDomApi from '@mnjs/html/marionette';
 const Page = View.extend({ template: () => html\`<h1>Catalog</h1>\` }).setDomApi(HtmlDomApi);
-const routes: ApplicationRoutes = { '/catalog': { name: 'catalog', handler: 'showCatalog' } };
-const Catalog = RouteApplication.extend({ routes, showCatalog() { this.showView(new Page()); } });
+const Featured = Application.extend({ onStart() { this.showView(new Page()); } });
+const routes: ApplicationRoutes = {
+  '/catalog': { name: 'catalog', handler: 'showCatalog' },
+  '/catalog/featured': { name: 'catalog:featured', select: 'featured', restart: true },
+};
+const Catalog = RouteApplication.extend({ routes, childApps: { featured: Featured }, showCatalog() { this.showView(new Page()); } });
 const feature = new Catalog({ region: { el: '#app' } });
 const router = new Router({ driver: memoryDriver({ url: 'https://example.test/catalog' }) });
 const unmount: () => void = feature.mountRoutes(router);

@@ -19,11 +19,25 @@ version-matched contracts; [companion discovery](../packages/router.md#read-the-
 identifies the renderer and larger example paths. No framework checkout is needed.
 
 Use one browser `Router` and let each `RouteApplication` declare the routes and
-children it owns. A mount selects its registered child before dispatching the
-child's local handler. Keep required data loading in `prepareStart`, apply the
-prepared result in `onStart`, and let Views and Regions own displayed content.
-The route matcher does not infer ownership from URL nesting. Do not duplicate
-Application preparation with a separate route-handler loading system.
+children it owns. Choose the entry that matches the work:
+
+- **`select`** starts a registered child Application for a named destination. Use
+  it for a page that owns its startup and View but does not need its own routes.
+- **`mount`** starts a registered child RouteApplication and delegates the
+  remaining route to that child's table. Use it for nested feature routes.
+- **`handler`** calls a method on the current owner. Use it when the owner
+  shows a View itself or needs to coordinate route-specific work.
+
+Keep required data loading in `prepareStart`, apply the prepared result in
+`onStart`, and let Views and Regions own displayed content. A nested URL alone
+does not establish Application ownership.
+
+By default, a `select` entry reuses its running child on the same named route
+with the same parameters from that entry's own path. Query-only dispatch and
+`router.refresh()` reuse it rather than applying new startup options. A different
+own path parameter or a different select route restarts the child. Set
+`restart: true` on the select entry if it should stop and start on every
+dispatch. Ordinary native fragment changes do not dispatch a route.
 
 `mountRoutes(router)` registers routes but does not activate the root owner.
 Start independently registered roots before starting the Router; mounted children
@@ -35,9 +49,9 @@ parameters stops and starts the same registered child instance; changing a leaf
 under the same mount can retain that child. Stop retains registrations; destroy
 unmounts them. After stop/start, explicitly restart required roots and Router.
 
-The [recorded browser run](../packages/router.md#browser-coverage) passes on
-**Chromium, Firefox and Playwright WebKit**. Those notes identify the tested Router
-release and describe native WebKit differences. Router requires
+Browser verification is separate from the copyable example check. See the
+[recorded browser coverage](../packages/router.md#browser-coverage) for the
+release and engines tested. Router requires
 `URLPattern`, `AbortSignal.any`, `Promise.withResolvers` and `URL.canParse`; the
 default driver also requires the Navigation API. `historyDriver()` is an explicit
 alternative, not an automatic fallback, and additionally needs `structuredClone`.
@@ -49,7 +63,7 @@ replace a host's navigation policy.
 
 ## A minimal HTML feature
 
-Use this as `app.js` after the [quick start](../quick-start.md), add `@mnjs/router`,
+Use this as `app.js` after the [quick start](../quick-start.md), add `@mnjs/router` 0.3.0 or later,
 and keep `<div id="app"></div>` in the page. Install compatible peers according to
 the installed Router manifest. This example uses no data provider: plain object
 snapshots supply each View's template data.
@@ -76,10 +90,16 @@ const Item = RouteApplication.extend({
   showItem() { this.showView(new Page({ model: { title: this.title } })); },
   showReviews() { this.showView(new Page({ model: { title: `Reviews: ${this.title}` } })); },
 });
+const FeaturedItem = Application.extend({
+  onStart(_app, { id }) {
+    this.showView(new Page({ model: { title: `Featured item ${id}` } }));
+  },
+});
 const Catalog = RouteApplication.extend({
-  childApps: { item: Item },
+  childApps: { item: Item, featured: FeaturedItem },
   routes: {
     '/catalog': { name: 'catalog', handler: 'showCatalog' },
+    '/catalog/featured/:id': { name: 'catalog:featured', select: 'featured' },
     '/catalog/:id': { mount: 'item', namespace: 'catalog' },
   },
   childRouteOptions() { return { loadItem: this.getOption('loadItem') }; },
@@ -115,8 +135,8 @@ export function createApp({ driver, loadItem = async id => `Item ${id}` } = {}) 
 
 In the browser entry module, import `createApp`, create it without a driver to use
 the native Navigation API, and await `app.start()` inside the host's error boundary.
-Serve `/catalog` and `/catalog/42` through the same application entry. The initial
-URL is dispatched by startup. Unmatched URLs have no fallback in this minimal
+Serve `/catalog`, `/catalog/42`, and `/catalog/featured/42` through the same
+application entry. The initial URL is dispatched by startup. Unmatched URLs have no fallback in this minimal
 example; choose the host's missing-page policy explicitly.
 
 For an interaction, return or await
@@ -124,9 +144,10 @@ For an interaction, return or await
 The promise resolves `false` for cancellation, not success. Keep event handlers
 in View `events`/`triggers`, not template event bindings. Required loading runs in
 Item preparation once per selected ID; moving to its reviews leaf retains that
-prepared child. Changing ID reloads it. `app.frame.destroy()` tears down Router,
-feature Applications and displayed Views. No manually maintained route-to-View
-registry or second loader is needed.
+prepared child. Changing ID reloads it. The featured destination uses `select`:
+`FeaturedItem` shows its View from `onStart` without a route handler or child route
+table. `app.frame.destroy()` tears down Router, feature Applications and displayed
+Views.
 
 The factory's `driver` argument is an explicit testing/integration seam. For a
 memory test, import `memoryDriver` from `@mnjs/router` and pass

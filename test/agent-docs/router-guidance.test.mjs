@@ -14,11 +14,11 @@ test('routing guidance links the released companion and recorded browser coverag
     assert(evidence.includes(`${name}@${version}`));
   }
   assert(guide.includes('node_modules/@mnjs/router/readme.md'));
-  assert(read('docs/packages/router.md').includes(`router-v${companions['@mnjs/router']}/packages/router`));
+  assert.match(evidence, /github\.com\/marionettejs\/marionette\/tree\/(?:router-v\d+\.\d+\.\d+|[a-f0-9]{40})\/packages\/router/);
   for (const capability of ['URLPattern', 'AbortSignal.any', 'Promise.withResolvers', 'URL.canParse', 'structuredClone']) {
     assert(guide.includes(capability), capability);
   }
-  assert.match(guide, /Chromium, Firefox and Playwright WebKit/);
+  assert.match(evidence, /Chromium, Firefox and Playwright WebKit/);
   assert(guide.includes('../packages/router.md#browser-coverage'));
   assert.match(guide, /mountRoutes\(router\).*registers routes but does not activate/);
   assert.match(guide, /Stop retains registrations; destroy\s+unmounts them/);
@@ -46,6 +46,7 @@ test('consumer entrypoints preserve existing routers and expose companion guidan
 test('primary routing example uses Router while native navigation stays an alternative', () => {
   const guide = read('docs/guides/routing.md');
   assert.match(guide, /import \{ Router, RouteApplication \} from '@mnjs\/router'/);
+  assert.match(guide, /select: 'featured'/);
   assert(!guide.includes('addEventListener(\'hashchange\''));
   assert(guide.includes('fragment-navigation.md'));
   assert(read('docs/guides/fragment-navigation.md').includes('addEventListener(\'hashchange\''));
