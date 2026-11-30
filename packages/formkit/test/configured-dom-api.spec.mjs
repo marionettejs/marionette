@@ -96,10 +96,47 @@ it('captures the configured default View Dom once for a standalone helper instan
     View.setDomApi(b.runtime.View.prototype.Dom); icon.update({ icon: svg, title: 'Still A' }); expect(a.created.has(host.querySelector('.formkit-icon'))).toBe(true); expect(b.calls).toHaveLength(0);
   } finally { icon?.destroy(); View.setDomApi(saved); }
 });
-it('does not create or mutate late Icon output after its owner is destroyed', async() => {
-  let resolve; const pending = new Promise(done => { resolve = done; }); const a = configured('A');
-  const view = a.make({ schema: [{ $cmp: 'FormKitIcon', props: { icon: 'owned-dom-pending', iconLoader: () => pending } }] }); view.destroy(); const count = a.calls.length;
-  resolve(svg); await pending; await Promise.resolve(); await Promise.resolve(); expect(a.calls).toHaveLength(count); expect(view.el.isConnected).toBe(false);
+it('updates a bound standalone named icon and ignores out-of-order and post-destroy results', async() => {
+  const names = ['previous', 'current', 'late'].map(name => 'configured-standalone-icon-' + name);
+  const [previousName, currentName, lateName] = names;
+  const previousRequest = Promise.withResolvers(), currentRequest = Promise.withResolvers(), lateRequest = Promise.withResolvers();
+  const previous = vi.fn(() => previousRequest.promise);
+  const current = vi.fn(name => (name === lateName ? lateRequest : currentRequest).promise);
+  const data = (icon, iconLoader) => ({ iconProps: { icon, iconLoader } });
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  const a = configured('A');
+  const view = a.make({
+    schema: [{ $cmp: 'FormKitIcon', bind: '$iconProps' }],
+    data: data(previousName, previous),
+  });
+  const fragment = view.getChildView('schema');
+  const title = () => view.el.querySelector('svg title')?.textContent;
+  try {
+    await vi.waitFor(() => expect(previous).toHaveBeenCalledWith(previousName));
+    fragment.updateData(data(currentName, current));
+    await vi.waitFor(() => expect(current.mock.calls).toEqual([[currentName]]));
+    expect(previous.mock.calls).toEqual([[previousName]]);
+
+    currentRequest.resolve(svg.replace('>Icon<', '>Current<'));
+    await vi.waitFor(() => expect(title()).toBe('Current'));
+    previousRequest.resolve(svg.replace('>Icon<', '>Previous<'));
+    await settle();
+    expect(title()).toBe('Current');
+    assertOwned(view, a);
+
+    fragment.updateData(data(lateName, current));
+    await vi.waitFor(() => expect(current.mock.calls).toEqual([[currentName], [lateName]]));
+    view.destroy();
+    const writes = a.calls.length;
+    lateRequest.resolve(svg.replace('>Icon<', '>Late<'));
+    await settle();
+    expect(view.el.isConnected).toBe(false);
+    expect(a.calls).toHaveLength(writes);
+  } finally {
+    previousRequest.resolve(undefined);
+    currentRequest.resolve(undefined);
+    lateRequest.resolve(undefined);
+  }
 });
 it('preserves mixed loop ranges and focused edited keyed controls while routing Element moves', async() => {
   const a = configured('A');
