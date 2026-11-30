@@ -408,6 +408,34 @@ Router's `route:error`. Resolving is an explicitly handled result. Cancellation
 suppresses stale branch errors. The package does not choose an error screen or
 reporting policy.
 
+### Select a child Application at a leaf
+
+Use `select` to show one registered child without dispatching any routes in
+that child. For example, a list may be a terminal Application while details
+mount their own route table:
+
+```js
+routes: {
+  '/items': { name: 'items', select: 'list', meta: { isList: true } },
+  '/items/:id': { mount: 'item' },
+}
+```
+
+The Router resolves the selected child at dispatch; it can be registered
+dynamically. A terminal route can use a `region` and a `redirect`, but cannot also
+mount a subtree or run a route handler. A redirect that supplies a destination
+skips selection.
+
+The same child and this route's own path params retain the active child.
+Changing those params restarts it. Query-only dispatch and `refresh()` retain
+it by default. Use `restart: true` to stop and start on each dispatch. Ordinary
+native fragment changes do not dispatch a route. `childRouteOptions` is still
+evaluated on reuse, but new start options and Regions apply only when the
+child starts. This also applies to aliases selecting the same child.
+
+For selected-child startup errors, `handleRouteError` receives
+`{ phase: 'start', select, mount: undefined }`.
+
 Router and RouteApplication belong to Marionette's default Application family.
 An isolated `createMarionette()` tree cannot register them as children. No global
 Radio bridge, service locator, leave guard or history compensation is installed.

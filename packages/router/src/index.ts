@@ -1,7 +1,7 @@
 export { defineRoutes } from './route-types.ts';
 export type { RouteNames, RouteParams, RouteCatalog } from './route-types.ts';
 export { RouteApplication, routeTable } from './route-application.ts';
-export type { RouteApplicationInstance, RouteApplicationOptions, RouteApplicationConstructor, ApplicationRoutes, ApplicationRouteDefinition, ApplicationRouteLeaf, ApplicationRouteMount, ApplicationRouteErrorContext } from './route-application.ts';
+export type { RouteApplicationInstance, RouteApplicationOptions, RouteApplicationConstructor, ApplicationRoutes, ApplicationRouteDefinition, ApplicationRouteLeaf, ApplicationRouteMount, ApplicationRouteSelect, ApplicationRouteErrorContext } from './route-application.ts';
 export { Router } from './router.ts';
 export type { RouterInstance, RouterConstructor } from './router.ts';
 export type { SwitchOptions, SelectionKey } from './selection.ts';
