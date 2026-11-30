@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { sampleServerErrors } from './summary-fixture.mjs';
 
 export async function validationSummary(browser, arm, origin) {
   const page = await browser.newPage();
@@ -47,10 +48,39 @@ export async function validationSummary(browser, arm, origin) {
     await page.waitForFunction(() => window.receipt.submissions.length === 1);
     assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [values]);
     await summary.waitFor({ state: 'detached' });
+
+    // Model a response after the real, locally valid Save. No request leaves the fixture.
+    await page.evaluate(() => window.receipt.rejectSave());
+    const messages = page.locator('[data-server-errors]');
+    const formError = messages.getByText(sampleServerErrors.form, { exact: true });
+    await formError.waitFor({ state: 'visible' });
+    assert.equal(await page.getByText(sampleServerErrors.form, { exact: true }).count(), 1);
+    const email = page.locator('#summary-email');
+    const hasDescription = ({ text }) => {
+      const input = document.getElementById('summary-email');
+      return (input.getAttribute('aria-describedby') || '').split(/\s+/).some(id =>
+        id && input.ownerDocument.getElementById(id)?.textContent.trim() === text);
+    };
+    await page.waitForFunction(hasDescription, { text: sampleServerErrors.email });
+    assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [values]);
+
+    const revised = { ...values, email: 'revised@example.test' };
+    await email.fill(revised.email);
+    await page.evaluate(() => window.receipt.clearSaveErrors());
+    await formError.waitFor({ state: 'hidden' });
+    await page.waitForFunction(corrected, { id: 'summary-email', value: revised.email });
+    await send.click();
+    await page.waitForFunction(() => window.receipt.submissions.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [values, revised]);
+    // As with client validation above, a peer's summary may not refresh until resubmission.
+    await summary.waitFor({ state: 'detached' });
+    assert.equal(await page.getByText(sampleServerErrors.email, { exact: true }).count(), 0);
+
     await page.evaluate(() => window.receipt.destroy());
     assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
     assert.deepEqual(pageErrors, []);
-    return { firstErrorFocused: true, keyboardJumpFocusedField: true, correctedLinksRetire, clearAfterSave: true, cleanTeardown: true };
+    return { firstErrorFocused: true, keyboardJumpFocusedField: true, correctedLinksRetire, clearAfterSave: true,
+      serverMessagesAndRetry: true, cleanTeardown: true };
   } finally {
     await page.close();
   }
