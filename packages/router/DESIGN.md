@@ -414,15 +414,16 @@ its current View. A mount's `namespace` changes descendant names, not paths.
 
 `routeTo(match)` enters the appropriate table, and `routeBranch(match, index)`
 awaits selection then delegates to the mounted child's next branch. A `select`
-leaf awaits selection without delegating to that child. Both use the entry's
-own path params as the key. `restart: true` opts a select leaf into stop/start
-on each dispatch. Query-only dispatch and `refresh()` retain the child with an
-equal key; ordinary native fragment changes do not dispatch. Region and
-`childRouteOptions(match, childName)` are evaluated on every selection attempt,
-but a running child ignores new start options. Two select aliases, or a mount
-and select for the same registered name, can share an active child when their
-keys are equal. A select leaf does not clear any active subtree retained by
-that child; restart it or use a different child name if you need a fresh page.
+leaf awaits selection without delegating to that child. Its key combines the
+compiled route name and that entry's own canonical path params; mount keys
+still use only their own params. Distinct select routes restart a shared child,
+and changing between a mount and a select restarts it rather than retaining the
+mounted subtree. Routing to the same selected leaf through a named redirect,
+query-only dispatch, or `refresh()` retains it by default when those params are unchanged.
+`restart: true` opts a select leaf into stop/start on each dispatch. Ordinary
+native fragment changes do not dispatch. Region and `childRouteOptions(match,
+childName)` are evaluated on every selection attempt, but a running child
+ignores new start options.
 
 An ordinary leaf calls `clearMountedChild(match)` to clear only a selected
 child declared by `mount` or `select` in

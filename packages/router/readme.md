@@ -426,12 +426,14 @@ dynamically. A terminal route can use a `region` and a `redirect`, but cannot al
 mount a subtree or run a route handler. A redirect that supplies a destination
 skips selection.
 
-The same child and this route's own path params retain the active child.
-Changing those params restarts it. Query-only dispatch and `refresh()` retain
-it by default. Use `restart: true` to stop and start on each dispatch. Ordinary
-native fragment changes do not dispatch a route. `childRouteOptions` is still
-evaluated on reuse, but new start options and Regions apply only when the
-child starts. This also applies to aliases selecting the same child.
+The same named select route and its own path params retain the active child.
+A different select route or a switch between mount and select restarts the
+child, even when both routes use the same child name. Query-only dispatch,
+`refresh()`, and a named redirect to the same route with the same path params
+retain it by default. Use `restart: true` to stop and start on each dispatch.
+Ordinary native fragment changes do not dispatch a route. `childRouteOptions`
+is still evaluated on reuse, but new start options and Regions apply only
+when the child starts.
 
 For selected-child startup errors, `handleRouteError` receives
 `{ phase: 'start', select, mount: undefined }`.

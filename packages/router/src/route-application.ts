@@ -142,6 +142,11 @@ export function routeTable(source: Source, options?: { namespace?: string }): re
   return compileTable(source, options?.namespace ?? '', {});
 }
 
+// A terminal route has its own start options even when it shares a child.
+function selectedRouteKey(name: string, params: Record<string, string>) {
+  return JSON.stringify([name, Object.keys(params).sort().map(param => [param, params[param]])]);
+}
+
 function firstStepIndex(match: ActiveMatch) {
   const leaf = match.branch.at(-1)?.data;
   if (!(leaf instanceof RouteStep)) {throw new Error(`Route "${ match.name }" was not compiled by routeTable()`);}
@@ -189,8 +194,9 @@ export const RouteApplication = /* @__PURE__ */ Application.extend({
         return await (resolveMethod(this, handler, match.name) as RouteHandler).call(this, match, { signal });
       }
       phase = 'start';
+      const key = select === undefined ? entry.params : selectedRouteKey(match.name, entry.params);
       const options = { ...entry.params, ...this.childRouteOptions(match, target), region: this.getMountRegion(region) };
-      const selection = { key: entry.params, signal, options };
+      const selection = { key, signal, options };
       const selected = await this.switchTo(target, restart ? { ...selection, restart } : selection);
       if (mount === undefined || !selected) {return;}
       phase = 'route';

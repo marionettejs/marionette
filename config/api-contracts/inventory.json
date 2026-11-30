@@ -12582,7 +12582,7 @@
     "packages/router/src/matcher.ts": "1d7b9e1f105e4be44306594ebd81973bfd101ee34250bcdaf0b165ba0583ffbf",
     "packages/router/src/pattern.ts": "c35c5947becea43013944725d9a249605442265d8f82ccd8f36a93fb4c01ba08",
     "packages/router/src/query.ts": "c0f7a9f45401991472cabf707724c491ea056b302fce522fb2c7ce48c6cd7417",
-    "packages/router/src/route-application.ts": "6598cbb4f39273ccfd405641dffe11154b32480336dae330849921b081a33350",
+    "packages/router/src/route-application.ts": "c0ebd846e189a0b54e9e7231fee8a6ca3d493248a4bc256f77b65086e75db835",
     "packages/router/src/route-types.ts": "fc730e038bff44e25c25be39af6f0c02f55bb062eda1e7a0d0ec7f309c444c41",
     "packages/router/src/router.ts": "8039a4bf49f03ee9aa979fb5e5cf271b5620456a1a8fce038832668aebfbd015",
     "packages/router/src/selection-key.ts": "8d2007c10c6e6df576441b13b2d46cf086243464879a9d2d7e9927014c945030",

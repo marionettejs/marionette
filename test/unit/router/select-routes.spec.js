@@ -52,7 +52,7 @@ test('compiles without running factories; dispatch supports a factory-provided c
   assert.equal(factories, 1);
 });
 
-test('keeps a selected child by its own path params and supports explicit restart', async() => {
+test('reuses one selected route by its own path params and supports explicit restart', async() => {
   const scopes = [];
   const starts = [];
   const Page = Application.extend({ onStart(app, { id, scope }) { starts.push([id, scope]); } });
@@ -193,60 +193,83 @@ test('ignores a late start failure from a superseded terminal route', async() =>
   assert.deepEqual(errors, []);
 });
 
-test('rejects ambiguous selections but lets routes share a child and use a redirect guard', async() => {
+test('rejects ambiguous selections but allows redirect guards', async() => {
   const valid = { select: 'list', name: 'list' };
   for (const change of [{ mount: 'list' }, { handler: 'show' }, { children: [] }]) {
     assert.throws(() => routeTable({ routes: { list: { ...valid, ...change } } }), /cannot combine select/);
   }
 
-  const starts = [];
-  const List = Application.extend({ onStart(app, options) { starts.push(options.routeName); } });
   const Owner = RouteApplication.extend({
-    childApps: { list: List },
+    childApps: { list: Application },
     routes: {
       list: { ...valid, redirect: match => match.query.has('skip') ? { name: 'home' } : undefined },
-      again: { select: 'list', name: 'again' },
-      fresh: { select: 'list', name: 'fresh', restart: true },
       home: { name: 'home' },
     },
-    childRouteOptions(match) { return { routeName: match.name }; },
   });
   const { owner, router } = await boot(Owner);
   await router.navigate('list').finished;
-  await router.navigate('again').finished;
-  assert.deepEqual(starts, ['list']);
-  await router.navigate('fresh').finished;
-  assert.deepEqual(starts, ['list', 'fresh']);
+  assert.equal(owner.getCurrent(), owner.getChildApp('list'));
   await router.navigate('/list?skip').finished;
   assert.equal(router.getCurrent().name, 'home');
   assert.equal(owner.getCurrent(), null);
-  assert.deepEqual(starts, ['list', 'fresh']);
 });
 
-test('can retain a child shared by a mount and a terminal selection', async() => {
+test('restarts a shared child for a distinct named route and retains the same redirect destination', async() => {
+  const starts = [];
+  const options = [];
+  const Page = Application.extend({
+    onStart(_app, { id, presentation }) { starts.push([id, presentation]); },
+  });
+  const Owner = RouteApplication.extend({
+    childApps: { page: Page },
+    routes: {
+      '/items/:id': { name: 'item', select: 'page' },
+      '/details/:id': { name: 'detail', select: 'page' },
+      '/old/:id': { name: 'old', redirect: { name: 'detail' } },
+    },
+    childRouteOptions({ name }) { options.push(name); return { presentation: name }; },
+  });
+  const { owner, router } = await boot(Owner);
+  const page = owner.getChildApp('page');
+
+  await router.navigate('item', { id: 'one' }).finished;
+  await router.navigate('detail', { id: 'one' }).finished;
+  assert.equal(owner.getCurrent(), page);
+  assert.deepEqual(starts, [['one', 'item'], ['one', 'detail']]);
+
+  await router.navigate('old', { id: 'one' }).finished;
+  assert.equal(router.getCurrent().name, 'detail');
+  await router.navigate('/details/%6Fne').finished;
+  assert.deepEqual(options, ['item', 'detail', 'detail', 'detail']);
+  assert.deepEqual(starts, [['one', 'item'], ['one', 'detail']]);
+});
+
+test('restarts the same child when switching between a mount and a terminal selection', async() => {
   const rendered = [];
   const Page = RouteApplication.extend({
     routes: { '': { name: 'nested', handler() { rendered.push('nested'); } } },
-    onStart() { rendered.push('start'); },
+    onStart(_app, { id, mode }) { rendered.push([id, mode]); },
     onStop() { rendered.push('stop'); },
   });
   const Owner = RouteApplication.extend({
     childApps: { page: Page },
     routes: {
-      nested: { mount: 'page' },
-      leaf: { select: 'page', name: 'leaf' },
-      fresh: { select: 'page', name: 'fresh', restart: true },
+      'nested/:id': { mount: 'page' },
+      'leaf/:id': { select: 'page', name: 'leaf' },
     },
+    childRouteOptions(match) { return { mode: match.name }; },
   });
   const { owner, router } = await boot(Owner);
   const page = owner.getChildApp('page');
-  await router.navigate('nested').finished;
-  await router.navigate('leaf').finished;
+  await router.navigate('nested', { id: 'one' }).finished;
+  await router.navigate('leaf', { id: 'one' }).finished;
   assert.equal(owner.getCurrent(), page);
-  assert.deepEqual(rendered, ['start', 'nested']);
-  await router.navigate('fresh').finished;
+  assert.deepEqual(rendered, [['one', 'nested'], 'nested', 'stop', ['one', 'leaf']]);
+  await router.navigate('nested', { id: 'one' }).finished;
   assert.equal(owner.getCurrent(), page);
-  assert.deepEqual(rendered, ['start', 'nested', 'stop', 'start']);
+  assert.deepEqual(rendered, [
+    ['one', 'nested'], 'nested', 'stop', ['one', 'leaf'], 'stop', ['one', 'nested'], 'nested',
+  ]);
 });
 
 test('matches mount completion when the still-current child stops during startup', async() => {

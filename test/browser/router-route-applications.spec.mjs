@@ -217,4 +217,60 @@ for (const mode of ['native', 'history']) {
     expect(result).toEqual({ phases: [['startup', 'child', 'start'], ['route', 'child', 'route'], ['route', 'child', 'route']],
       handled: [true, true], original: true, reported: [[true, 'page', 'origin']], running: true });
   });
+
+  test(`${mode} terminal child identity follows the named route and own path params`, async({ page }) => {
+    await routerModule(page, mode);
+    const result = await page.evaluate(async driver => {
+      const { Router, RouteApplication, historyDriver } = await import('/router.js');
+      const { View } = await import('marionette');
+      const starts = [];
+      const views = [];
+      const Page = RouteApplication.extend({
+        routes: { '': { name: 'nested' } },
+        onStart(_app, { id, presentation }) {
+          starts.push([id, presentation]);
+          views.push(this.showView(new View({ template: () => `${ presentation }:${ id }` })));
+        },
+      });
+      const Root = RouteApplication.extend({
+        childApps: { page: Page },
+        routes: {
+          '/items/:id': { name: 'list', select: 'page' },
+          '/details/:id': { name: 'detail', select: 'page' },
+          '/old/:id': { name: 'old', redirect: { name: 'detail' } },
+          '/nested/:id': { mount: 'page' },
+        },
+        childRouteOptions({ name }) { return { presentation: name }; },
+      });
+      const root = new Root({ region: { el: '#content' } });
+      const router = new Router(driver === 'history' ? { driver: historyDriver() } : {});
+      root.mountRoutes(router);
+      const showing = () => document.querySelector('#content').textContent;
+      try {
+        await root.start(); await router.start(); await router.getInitialDispatch();
+        await router.navigate('list', { id: 'one' }).finished;
+        const list = showing();
+        await router.navigate('detail', { id: 'one' }).finished;
+        const detail = showing();
+        const child = root.getCurrent();
+        const detailView = child.getView();
+        await router.navigate('/details/one?filter=recent').finished;
+        await router.refresh();
+        await router.navigate('old', { id: 'one' }).finished;
+        const retained = child.getView() === detailView && !detailView.isDestroyed();
+        await router.navigate('nested', { id: 'one' }).finished;
+        const nested = showing();
+        await router.navigate('detail', { id: 'one' }).finished;
+        const selectedAgain = showing();
+        await router.navigate('nested', { id: 'one' }).finished;
+        return { starts, list, detail, retained, nested, selectedAgain, nestedAgain: showing(),
+          sameChild: root.getCurrent() === child, replacedViews: views.slice(0, -1).every(view => view.isDestroyed()) };
+      } finally { router.destroy(); root.destroy(); }
+    }, mode);
+    expect(result).toEqual({
+      starts: [['one', 'list'], ['one', 'detail'], ['one', 'nested'], ['one', 'detail'], ['one', 'nested']],
+      list: 'list:one', detail: 'detail:one', retained: true, nested: 'nested:one',
+      selectedAgain: 'detail:one', nestedAgain: 'nested:one', sameChild: true, replacedViews: true,
+    });
+  });
 }
