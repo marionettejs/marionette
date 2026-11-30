@@ -11,10 +11,10 @@ const browserFile = ({ name, bytes }) => ({ name, mimeType: 'text/plain', buffer
 function submittedFileNamesAndBytes(page, index) {
   return page.evaluate(async submission => {
     const { file: uploads, ...submitted } = window.receipt.submissions[submission];
-    const file = await Promise.all(uploads.map(async ({ name, file: upload }) => ({
+    const files = await Promise.all(uploads.map(async({ name, file: upload }) => ({
       name, bytes: await upload.text(),
     })));
-    return { ...submitted, file };
+    return { ...submitted, file: files };
   }, index);
 }
 const values = {
