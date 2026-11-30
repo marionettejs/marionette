@@ -303,7 +303,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     if (entry.$el === null) {draw(entry.children,parent,before,locals,owner);return;}
     if (entry.$el === 'text') {draw(entry.children,parent,before,locals,owner);return;}
     if (typeof entry.$el === 'string' && entry.$el.startsWith('$')) {
-      const end = insertionPoint(parent,before,owner);let child = scope(),previous;owner.add(()=>child.destroy());
+      const end = borrowedEnd ?? insertionPoint(parent,before,owner);let child = scope(),previous;owner.add(()=>child.destroy());
       binding(entry.$el,locals,owner,tag=>{if (tag === previous) {return;}previous = tag;child.destroy();child = scope();if (tag != null) {draw(projectSchema(entry,[],{$el: tag}),parent,end,locals,child,childProps);}});return;
     }
     if (typeof entry.$el !== 'string') {throw new TypeError('Section tag must resolve to a string');}

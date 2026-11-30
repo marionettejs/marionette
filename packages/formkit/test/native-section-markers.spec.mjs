@@ -1,5 +1,7 @@
 import { expect, it, vi } from 'vitest';
-import { Region, View } from 'marionette';
+import { createMarionette, Region, View } from 'marionette';
+import { html } from '@mnjs/html';
+import { HtmlDomApi } from '@mnjs/html/marionette';
 import { attachFormKit } from '../src/index.mjs';
 import { renderSections } from '../src/schema/section-renderer.mjs';
 
@@ -69,12 +71,18 @@ it('switches conditional and dynamic branches without touching siblings or leaki
   } finally {region.destroy();host.remove();}
 });
 
-it('reuses its conditional boundary and lets a ref clean up its own sibling', () => {
+it.each(['default', 'html'])('uses one conditional boundary through dynamic tag changes (%s DomApi)', provider => {
+  const runtime = createMarionette();
+  if (provider === 'html') {runtime.setDomApi(HtmlDomApi);}
   const host = document.createElement('main');
   document.body.append(host);
-  const region = new Region({ el: host });
-  const form = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
-  const kit = attachFormKit(form);
+  const region = new runtime.Region({ el: host });
+  const form = new runtime.View({
+    tagName: 'form',
+    template: provider === 'html' ? () => html`<div class="slot"></div>` : () => '<div class="slot"></div>',
+    regions: { slot: '.slot' },
+  });
+  const kit = attachFormKit(form, { runtime });
   const calls = [];
   let sibling;
   const ref = el => {
@@ -90,8 +98,9 @@ it('reuses its conditional boundary and lets a ref clean up its own sibling', ()
   };
   try {
     region.show(form);
+    const templateComments = countComments(host);
     const fragment = kit.schema([
-      { $el: 'span', attrs: { id: 'before' } },
+      { $el: 'input', attrs: { id: 'before', value: 'Unsubmitted draft' } },
       { if: '$visible', then: { $el: '$tag', attrs: { ref }, children: 'Field' } },
       { $el: 'span', attrs: { id: 'after' } },
     ], { data: { visible: false, tag: 'p' } });
@@ -101,14 +110,20 @@ it('reuses its conditional boundary and lets a ref clean up its own sibling', ()
     const boundary = earlier.nextSibling;
     expect(boundary.nodeType).toBe(Node.COMMENT_NODE);
     expect(boundary.nextSibling).toBe(later);
+    const comments = () => [...earlier.parentElement.childNodes].filter(node => node.nodeType === Node.COMMENT_NODE);
+    expect(comments()).toEqual([boundary]);
     expect(calls).toEqual([]);
+    earlier.focus();
+    earlier.setSelectionRange(1, 5);
 
     fragment.updateData({ visible: true, tag: 'p' });
     expect(host.querySelectorAll('output')).toHaveLength(1);
+    expect(comments()).toEqual([boundary]);
     expect(calls).toEqual(['P']);
     fragment.updateData({ visible: true, tag: 'strong' });
     expect(host.querySelector('strong')?.textContent).toBe('Field');
     expect(host.querySelectorAll('output')).toHaveLength(1);
+    expect([...earlier.parentElement.children].map(element => element.localName)).toEqual(['input', 'strong', 'output', 'span']);
     fragment.updateData({ visible: false, tag: 'strong' });
     expect(host.querySelectorAll('output')).toHaveLength(0);
     expect(calls).toEqual(['P', null, 'STRONG', null]);
@@ -120,8 +135,13 @@ it('reuses its conditional boundary and lets a ref clean up its own sibling', ()
     expect(host.querySelector('strong')?.textContent).toBe('Field');
     expect(host.querySelectorAll('output')).toHaveLength(1);
     expect(later.previousSibling).toBe(boundary);
+    expect(comments()).toEqual([boundary]);
+    expect(document.activeElement).toBe(earlier);
+    expect([earlier.selectionStart, earlier.selectionEnd]).toEqual([1, 5]);
     form.getRegion('slot').empty();
     expect(calls).toEqual(['P', null, 'STRONG', null, 'STRONG', null]);
+    expect(countComments(host)).toBe(templateComments);
+    region.empty();
     expect(countComments(host)).toBe(0);
   } finally {
     region.destroy();
