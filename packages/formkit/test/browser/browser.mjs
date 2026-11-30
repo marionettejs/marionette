@@ -10,6 +10,7 @@ import { build } from 'vite';
 import { stockKitchen } from './kitchen-browser.mjs';
 import { dynamicList } from './dynamic-list-browser.mjs';
 import { validationSummary } from './summary-browser.mjs';
+import { standaloneIcon } from './icon-browser.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const work = fileURLToPath(new URL('../tmp/browser', import.meta.url));
@@ -204,6 +205,7 @@ try {
         cases.stockKitchen = () => stockKitchen(browser, arm, origin);
         cases.dynamicList = () => dynamicList(browser, arm, origin);
         cases.validationSummary = () => validationSummary(browser, arm, origin);
+        cases.standaloneIcon = () => standaloneIcon(browser, arm, origin);
         for (const [scenario, test] of Object.entries(cases)) {
           const identity = { engine, version: browser.version(), arm, scenario };
           const observed = {};
