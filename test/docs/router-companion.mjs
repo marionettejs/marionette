@@ -32,7 +32,11 @@ for (const [name, paths] of [
 const markdown = readFileSync(join(root, 'docs/guides/routing.md'), 'utf8');
 const fences = [...markdown.matchAll(/```js\n([\s\S]*?)```/g)];
 assert.equal(fences.length, 1, 'Update the companion fixture for changed runnable examples');
-writeFileSync(join(directory, 'app.mjs'), fences[0][1]);
+const example = fences[0][1];
+const featuredSelect = 'select: \'featured\'';
+assert.equal(example.split(featuredSelect).length, 2);
+writeFileSync(join(directory, 'app.mjs'), example);
+writeFileSync(join(directory, 'restarting-app.mjs'), example.replace(featuredSelect, featuredSelect + ', restart: true'));
 writeFileSync(join(directory, 'catalog.mjs'), readFileSync(join(root, 'packages/router/examples/catalog/catalog.mjs'), 'utf8'));
 writeFileSync(join(directory, 'check.mjs'), `
 import assert from 'node:assert/strict';
@@ -100,6 +104,23 @@ assert(app.router.isDestroyed());
 assert(app.catalog.isDestroyed());
 assert(child.isDestroyed());
 assert(featured.isDestroyed());
+const { createApp: createRestartingApp } = await import('./restarting-app.mjs');
+const restarting = createRestartingApp({
+  driver: memoryDriver({ url: 'https://example.test/catalog/featured/42' }),
+});
+assert.equal((await restarting.start()).status, 'matched');
+const restarted = restarting.catalog.getCurrent();
+const initialView = restarted.getView();
+assert.equal(await restarting.router.refresh(), true);
+assert.equal(initialView.isDestroyed(), true, 'same-key refresh must stop the selected child');
+assert.equal(restarting.catalog.getCurrent(), restarted);
+const refreshedView = restarted.getView();
+assert.equal(await restarting.router.navigate('catalog:featured', { id: '42' }, { query: { sort: 'name' } }).finished, true);
+assert.equal(refreshedView.isDestroyed(), true, 'same-key query dispatch must stop the selected child');
+assert.equal(restarting.catalog.getCurrent(), restarted);
+assert.equal(document.querySelector('h1').textContent, 'Featured item 42');
+restarting.frame.destroy();
+assert.equal(document.querySelector('h1'), null);
 const failed = createApp({ driver: memoryDriver({ url: 'https://example.test/catalog/bad' }),
   loadItem: async () => { throw new Error('initial failed'); } });
 await assert.rejects(failed.start(), /initial failed/);
@@ -145,7 +166,7 @@ sourceCatalog.destroy(); sourceRouter.destroy();
 assert(sourceItem.isDestroyed());
 assert.equal(document.querySelector('h1'), null);
 dom.window.close();
-console.log('Published companion example: initial dispatch, escaping, mount and select reuse/restart, failure recovery, cancellation and teardown passed.');
+console.log('Published companion example: initial dispatch, escaping, mount and select reuse, same-key opt-in restart, failure recovery, cancellation and teardown passed.');
 `);
 run(process.execPath, ['check.mjs']);
 writeFileSync(join(directory, 'consumer.mts'), `

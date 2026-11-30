@@ -8,18 +8,24 @@ test('routing guidance links the released companion and recorded browser coverag
   const guide = read('docs/guides/routing.md');
   const companions = JSON.parse(read('test/docs/companion-versions.json'));
   for (const version of Object.values(companions)) { assert.match(version, /^\d+\.\d+\.\d+$/); }
-  const evidence = read('docs/packages/router.md').split('## Published example verification')[1];
+  const packageGuide = read('docs/packages/router.md');
+  const sections = packageGuide.split(/^## /m);
+  const evidence = sections.find(section => section.startsWith('Published example verification\n'));
   assert(guide.includes('../packages/router.md#published-example-verification'));
   for (const [name, version] of Object.entries(companions)) {
     assert(evidence.includes(`${name}@${version}`));
   }
   assert(guide.includes('node_modules/@mnjs/router/readme.md'));
-  assert.match(evidence, /github\.com\/marionettejs\/marionette\/tree\/(?:router-v\d+\.\d+\.\d+|[a-f0-9]{40})\/packages\/router/);
+  const routerVersion = companions['@mnjs/router'];
+  const routerSource = 'd1be0a202298f0f964a5597a0e778a0df530e7ea';
+  assert.equal(routerVersion, '0.3.0');
+  assert(evidence.includes(`[Router ${routerVersion} source](https://github.com/marionettejs/marionette/tree/${routerSource}/packages/router)`));
   for (const capability of ['URLPattern', 'AbortSignal.any', 'Promise.withResolvers', 'URL.canParse', 'structuredClone']) {
     assert(guide.includes(capability), capability);
   }
-  assert.match(evidence, /Chromium, Firefox and Playwright WebKit/);
-  assert(guide.includes('../packages/router.md#browser-coverage'));
+  assert.match(guide, /\[[^\]]+\]\(\.\.\/packages\/router\.md#browser-coverage\)/);
+  const browserEvidence = sections.find(section => section.startsWith('Browser coverage\n'));
+  assert.match(browserEvidence, /Historical baseline: Router 0\.1\.1's runtime has passing \*\*Chromium, Firefox and Playwright WebKit\*\*/);
   assert.match(guide, /mountRoutes\(router\).*registers routes but does not activate/);
   assert.match(guide, /Stop retains registrations; destroy\s+unmounts them/);
 });

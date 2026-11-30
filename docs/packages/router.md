@@ -29,9 +29,9 @@ exercise browser navigation, focus, scroll or direct-link server behavior.
 
 Use `select` (available in Router 0.3.0) for a named destination that starts a
 registered child Application without dispatching its routes. Use `mount` when
-the child owns nested routes, or `handler` when the current Application needs
-to run its own method. See the [routing guide](../guides/routing.md) for a
-working example and when to use `restart: true`.
+the child owns nested routes, or `handler` to run a callback or a named method
+on the current Application. See the [routing guide](../guides/routing.md) for
+a working example and when to use `restart: true`.
 
 ## Conditional History downloads
 

@@ -25,8 +25,8 @@ children it owns. Choose the entry that matches the work:
   it for a page that owns its startup and View but does not need its own routes.
 - **`mount`** starts a registered child RouteApplication and delegates the
   remaining route to that child's table. Use it for nested feature routes.
-- **`handler`** calls a method on the current owner. Use it when the owner
-  shows a View itself or needs to coordinate route-specific work.
+- **`handler`** accepts a callback or the name of a method on the current owner.
+  Use it when the owner shows a View itself or coordinates route-specific work.
 
 Keep required data loading in `prepareStart`, apply the prepared result in
 `onStart`, and let Views and Regions own displayed content. A nested URL alone
