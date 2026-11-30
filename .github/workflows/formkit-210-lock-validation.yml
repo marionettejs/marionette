@@ -1,40 +1,58 @@
-name: FormKit 2.10 public lock verification
+name: FormKit 2.10 React binding verification
 on:
   push:
     branches: [codex/formkit-210-lock-validation]
     paths:
       - '.github/workflows/formkit-210-lock-validation.yml'
-      - 'tools/formkit-210-lock-validation/**'
 permissions:
   contents: read
 jobs:
   verify:
     if: github.run_attempt == 1
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 4
+          fetch-depth: 2
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24.19.0'
           package-manager-cache: false
-      - name: Resolve official npm metadata and verify an isolated lock
+      - name: Verify the official tarball and compare published binding bytes
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = fd59c656d58901e4fc1368eecbb453c959387d6c
-          test "$(git rev-parse HEAD^^^)" = 4a80b2b87001f4d255411d2300c7950f74e4f3d6
-          echo "Candidate ancestry verified"
-          test "$(git diff 4a80b2b87001f4d255411d2300c7950f74e4f3d6 HEAD --name-only | wc -l)" = 5
-          test "$(git diff 4a80b2b87001f4d255411d2300c7950f74e4f3d6 HEAD --name-only | grep -Ec '^(\.github/workflows/formkit-210-lock-validation\.yml|tools/formkit-210-lock-validation/(recover-lock\.sh|verify-lock\.mjs|release-provenance\.json|staged-manifest\.json))$')" = 5
-          echo "Candidate paths verified"
-          env -i HOME="$RUNNER_TEMP" PATH="$PATH" RUNNER_TEMP="$RUNNER_TEMP" LANG=C.UTF-8 bash "$PWD/tools/formkit-210-lock-validation/recover-lock.sh" "$PWD/packages/formkit/package-lock.json" "$PWD/tools/formkit-210-lock-validation/staged-manifest.json" "$RUNNER_TEMP/formkit-public-lock"
+          test "$(git rev-parse HEAD^)" = f797f42d7f90ff30caa4a304bc07570a9d29b526
+          test "$(git diff HEAD^ HEAD --name-only)" = '.github/workflows/formkit-210-lock-validation.yml'
+          provenance="$PWD/packages/formkit/scripts/bindings-adaptation.json"
+          work="$(mktemp -d "$RUNNER_TEMP/react-binding.XXXXXX")"
+          cd "$work"
+          touch user.npmrc global.npmrc
+          env -i PATH="$PATH" HOME="$work" LANG=C.UTF-8 CI=1 NPM_CONFIG_USERCONFIG="$work/user.npmrc" NPM_CONFIG_GLOBALCONFIG="$work/global.npmrc" NPM_CONFIG_CACHE="$work/cache" npm pack @formkit/react@2.10.0 --ignore-scripts --registry=https://registry.npmjs.org/ --loglevel=error
+          test "$(sha1sum < formkit-react-2.10.0.tgz | cut -d' ' -f1)" = 2274c66df994a646dff889e3b75a25858d57e772
+          test "$(openssl dgst -sha512 -binary < formkit-react-2.10.0.tgz | openssl base64 -A)" = NNTl0qjJn+pZAxIJ/q/c7mHa2LCP71TBFMxXP3nLMSkeS1ozDaXNQXDczL2dm+mWBddURuOxQ9601mfe14G8Jg==
+          tar -xOzf formkit-react-2.10.0.tgz package/dist/index.mjs > index.mjs
+          mkdir "$RUNNER_TEMP/formkit-react-binding-receipt"
+          node --input-type=module - "$provenance" <<'JS' > "$RUNNER_TEMP/formkit-react-binding-receipt/binding.json"
+          import assert from 'node:assert/strict';
+          import { createHash } from 'node:crypto';
+          import { readFileSync } from 'node:fs';
+          const { reference } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+          const sha = value => createHash('sha256').update(value).digest('hex');
+          const source = readFileSync('index.mjs', 'utf8');
+          const start = source.indexOf(reference.startMarker);
+          const end = source.indexOf(reference.endMarker, start);
+          assert.ok(start >= 0 && end > start);
+          assert.equal(source.indexOf(reference.startMarker, start + 1), -1);
+          assert.equal(source.indexOf(reference.endMarker, end + 1), -1);
+          const sliceSHA256 = sha(source.slice(start, end));
+          console.log(JSON.stringify({ version: '2.10.0', fileSHA256: sha(source), sliceSHA256, matchesPreviousSlice: sliceSHA256 === reference.sliceSHA256 }));
+          JS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: public-formkit-210-lock
-          path: ${{ runner.temp }}/formkit-public-lock/
+          name: public-formkit-react-210-binding-receipt
+          path: ${{ runner.temp }}/formkit-react-binding-receipt/
           if-no-files-found: error
           retention-days: 3
