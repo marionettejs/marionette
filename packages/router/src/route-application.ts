@@ -7,15 +7,17 @@ import type { ActiveMatch, Redirect, RouteDefinition, RouteHandler } from './typ
 import { clearSelection, currentApp, initSelection, switchTo } from './selection.ts';
 import type { SwitchOptions } from './selection.ts';
 
-export type ApplicationRouteLeaf = { name: string; handler?: string | RouteHandler; redirect?: Redirect; meta?: Record<string, unknown>; mount?: never; namespace?: never; region?: never };
-export type ApplicationRouteMount = { mount: string; namespace?: string; region?: string; meta?: Record<string, unknown>; name?: never; handler?: never; redirect?: never };
-export type ApplicationRouteDefinition = (ApplicationRouteLeaf | ApplicationRouteMount) & { path: string };
-export type ApplicationRoutes = readonly ApplicationRouteDefinition[] | Record<string, ApplicationRouteLeaf | ApplicationRouteMount>;
+export type ApplicationRouteLeaf = { name: string; handler?: string | RouteHandler; redirect?: Redirect; meta?: Record<string, unknown>; mount?: never; namespace?: never; region?: never; select?: never; restart?: never };
+export type ApplicationRouteMount = { mount: string; namespace?: string; region?: string; meta?: Record<string, unknown>; name?: never; handler?: never; redirect?: never; select?: never; restart?: never };
+export type ApplicationRouteSelect = { select: string; name: string; region?: string; restart?: boolean; redirect?: Redirect; meta?: Record<string, unknown>; mount?: never; handler?: never; namespace?: never; children?: never };
+type ApplicationRoute = ApplicationRouteLeaf | ApplicationRouteMount | ApplicationRouteSelect;
+export type ApplicationRouteDefinition = ApplicationRoute & { path: string };
+export type ApplicationRoutes = readonly ApplicationRouteDefinition[] | Record<string, ApplicationRoute>;
 export interface RouteApplicationOptions extends ApplicationOptions {
   routes?: never;
   onCleanupError?: (this: RouteApplicationInstance, error: unknown, app: ApplicationInstance<object, unknown>) => void;
 }
-export interface ApplicationRouteErrorContext { mount: string | undefined; phase: 'start' | 'route' }
+export interface ApplicationRouteErrorContext { mount: string | undefined; phase: 'start' | 'route'; select?: string }
 interface Methods {
   routes: ApplicationRoutes;
   mountRoutes(router: RouterInstance, options?: { parent?: string }): () => void;
@@ -23,7 +25,7 @@ interface Methods {
   routeBranch(match: ActiveMatch, index: number): Promise<unknown>;
   onBeforeRoute?(match: ActiveMatch): unknown;
   clearMountedChild(match?: ActiveMatch): void;
-  childRouteOptions(match: ActiveMatch, mount: string): Record<string, unknown>;
+  childRouteOptions(match: ActiveMatch, childName: string): Record<string, unknown>;
   getMountRegion(region?: string): RegionInstance | undefined;
   handleRouteError(error: unknown, match: ActiveMatch, context: ApplicationRouteErrorContext): unknown;
   switchTo(appName: string, selection?: SwitchOptions): Promise<ApplicationInstance<object, unknown> | undefined>;
@@ -84,8 +86,9 @@ export type CompiledApplicationRoutes<S, Namespace extends string = ''> = readon
 const joinName = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(':');
 
 // Each compilation owns its branch nodes, independently of other data users.
+type RouteAction = Pick<ApplicationRoute, 'handler' | 'mount' | 'region' | 'restart' | 'select'>;
 class RouteStep {
-  constructor(readonly table: object, readonly mounts: ReadonlySet<string>, readonly handler?: string | RouteHandler, readonly mount?: string, readonly region?: string) {}
+  constructor(readonly table: object, readonly selections: ReadonlySet<string>, readonly action: RouteAction) {}
 }
 
 function definitionsOf(routes: ApplicationRoutes): readonly ApplicationRouteDefinition[] {
@@ -110,17 +113,26 @@ function compileTable(source: Source, namespace: string, table: object, ancestor
   const stack = [...ancestors, source];
   const { routes = {}, childApps } = declaration;
   const mounts = new Set<string>();
+  const selections = new Set<string>();
   return definitionsOf(routes).map(definition => {
-    const { path, mount, region, name, handler, redirect, meta } = definition;
+    const { path, mount, select, name, handler, region, restart, redirect, meta } = definition;
+    if (select !== undefined) {
+      const { children } = definition as ApplicationRouteSelect;
+      if ([mount, handler, children].some(option => option !== undefined)) {
+        throw new TypeError(`Route "${ path }" cannot combine select with mount, handler, or children`);
+      }
+      selections.add(select);
+    }
     if (mount !== undefined) {
       if (mounts.has(mount)) {throw new TypeError(`Route "${ path }" selects child "${ mount }", which is already mounted in this Application`);}
       mounts.add(mount);
+      selections.add(mount);
       const Child = mountedApplication(childApps, mount, path);
       if (stack.includes(Child)) {throw new TypeError(`Route "${ path }" mounts "${ mount }" in a route cycle`);}
-      return { path, meta, data: new RouteStep(table, mounts, undefined, mount, region), children: compileTable(Child, joinName(namespace, definition.namespace), table, stack) };
+      return { path, meta, data: new RouteStep(table, selections, { mount, region }), children: compileTable(Child, joinName(namespace, definition.namespace), table, stack) };
     }
     if (typeof name !== 'string' || !name) {throw new TypeError(`Route "${ path }" requires a name`);}
-    return { path, name: joinName(namespace, name), meta, redirect, handler: 'routeTo', data: new RouteStep(table, mounts, handler) };
+    return { path, name: joinName(namespace, name), meta, redirect, handler: 'routeTo', data: new RouteStep(table, selections, { handler, region, restart, select }) };
   });
 }
 
@@ -128,6 +140,11 @@ export function routeTable<const S extends Source>(source: S): CompiledApplicati
 export function routeTable<const S extends Source, const Options extends { namespace?: string } | undefined>(source: S, options: Options): CompiledApplicationRoutes<NoInfer<S>, NamespaceOf<Options>>;
 export function routeTable(source: Source, options?: { namespace?: string }): readonly RouteDefinition[] {
   return compileTable(source, options?.namespace ?? '', {});
+}
+
+// A terminal route has its own start options even when it shares a child.
+function selectedRouteKey(name: string, params: Record<string, string>) {
+  return JSON.stringify([name, Object.keys(params).sort().map(param => [param, params[param]])]);
 }
 
 function firstStepIndex(match: ActiveMatch) {
@@ -164,28 +181,29 @@ export const RouteApplication = /* @__PURE__ */ Application.extend({
   async routeBranch(this: RouteApplicationInstance, match: ActiveMatch, index: number): Promise<unknown> {
     const { signal } = match;
     const entry = match.branch[index];
-    const { handler, mount, region } = entry.data as RouteStep;
+    const { handler, mount, region, restart, select } = (entry.data as RouteStep).action;
+    const target = select ?? mount;
     let phase: ApplicationRouteErrorContext['phase'] = 'route';
     try {
       if (signal.aborted) {return;}
       this.triggerMethod('before:route', match);
       if (signal.aborted) {return;}
-      if (mount === undefined) {
+      if (target === undefined) {
         this.clearMountedChild(match);
         if (signal.aborted || handler === undefined) {return;}
         return await (resolveMethod(this, handler, match.name) as RouteHandler).call(this, match, { signal });
       }
       phase = 'start';
-      const child = await this.switchTo(mount, {
-        key: entry.params, signal,
-        options: { ...entry.params, ...this.childRouteOptions(match, mount), region: this.getMountRegion(region) },
-      }) as RouteApplicationInstance | undefined;
+      const key = select === undefined ? entry.params : selectedRouteKey(match.name, entry.params);
+      const options = { ...entry.params, ...this.childRouteOptions(match, target), region: this.getMountRegion(region) };
+      const selection = { key, signal, options };
+      const selected = await this.switchTo(target, restart ? { ...selection, restart } : selection);
+      if (mount === undefined || !selected) {return;}
       phase = 'route';
-      if (!child) {return;}
-      return await child.routeBranch(match, index + 1);
+      return await (selected as RouteApplicationInstance).routeBranch(match, index + 1);
     } catch (error) {
       if (signal.aborted) {return;}
-      return this.handleRouteError(error, match, { mount, phase });
+      return this.handleRouteError(error, match, { mount, phase, ...(select === undefined ? {} : { select }) });
     }
   },
 
@@ -193,8 +211,9 @@ export const RouteApplication = /* @__PURE__ */ Application.extend({
     const current = this.getCurrent();
     if (!current) {return;}
     const step = match?.branch.at(-1)?.data;
-    const mounts = step instanceof RouteStep ? step.mounts : definitionsOf(this.routes).flatMap(({ mount }) => mount === undefined ? [] : [mount]);
-    if ([...mounts].some(mount => this.getChildApp(mount) === current)) {this.clear();}
+    const selections = step instanceof RouteStep ? step.selections :
+      definitionsOf(this.routes).map(({ select, mount }) => select ?? mount);
+    if ([...selections].some(name => name !== undefined && this.getChildApp(name) === current)) {this.clear();}
   },
 
   childRouteOptions() {return {};},

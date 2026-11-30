@@ -349,6 +349,8 @@ static descriptor into an ordinary readonly route array. Leaves declare
 `{ name, handler?, redirect?, meta? }`; mounts declare
 `{ mount, namespace?, region?, meta? }`. Hash keys are paths; array entries also
 specify `path`. A mount must name a RouteApplication class in a `childApps` object.
+A terminal selection declares `{ name, select, region?, restart?, redirect?, meta? }`.
+It looks up a registered child Application at dispatch without reading its routes.
 Compilation rejects missing mounts/names and cycles in the current ancestor stack;
 the same child class may be reused in independent sibling mounts.
 Each owner's declaration may use a child mount name only once. Duplicate names
@@ -411,8 +413,20 @@ params plus `childRouteOptions(match, mount)` and the selected Region.
 its current View. A mount's `namespace` changes descendant names, not paths.
 
 `routeTo(match)` enters the appropriate table, and `routeBranch(match, index)`
-awaits selection then delegates to the selected child's next branch. A leaf calls
-`clearMountedChild(match)` to clear only a selected child declared as a mount by
+awaits selection then delegates to the mounted child's next branch. A `select`
+leaf awaits selection without delegating to that child. Its key combines the
+compiled route name and that entry's own canonical path params; mount keys
+still use only their own params. Distinct select routes restart a shared child,
+and changing between a mount and a select restarts it rather than retaining the
+mounted subtree. Routing to the same selected leaf through a named redirect,
+query-only dispatch, or `refresh()` retains it by default when those params are unchanged.
+`restart: true` opts a select leaf into stop/start on each dispatch. Ordinary
+native fragment changes do not dispatch. Region and `childRouteOptions(match,
+childName)` are evaluated on every selection attempt, but a running child
+ignores new start options.
+
+An ordinary leaf calls `clearMountedChild(match)` to clear only a selected
+child declared by `mount` or `select` in
 that owner's compiled table, then awaits its local handler. The optional Match
 context lets the default implementation use that registration's snapshot even
 if live declarations later change. A manual no-argument call uses current
@@ -422,7 +436,8 @@ runs. Local handlers that use manual selection own its explicit `clear()` policy
 No per-route name-to-method forwarding map or second matcher is required.
 
 `handleRouteError(error, match, { mount, phase })` receives a current failure from
-this branch (`phase: 'start' | 'route'`). A child's rethrow reaches its parent's
+this branch (`phase: 'start' | 'route'`). A select leaf includes its child name
+as `context.select`; `context.mount` remains undefined there. A child's rethrow reaches its parent's
 boundary, then Router `route:error` if nobody handles it. Returning a result means
 handled completion. Stale canceled errors are suppressed. The authorized async
 branch catch provides this error boundary; other synchronous callback failures

@@ -649,6 +649,14 @@
     {
       "file": "router-route-applications.spec.mjs",
       "title": "history route-owning fallback provenance and compiled cleanup survive declaration edits"
+    },
+    {
+      "file": "router-route-applications.spec.mjs",
+      "title": "native terminal child identity follows the named route and own path params"
+    },
+    {
+      "file": "router-route-applications.spec.mjs",
+      "title": "history terminal child identity follows the named route and own path params"
     }
   ]
 }
