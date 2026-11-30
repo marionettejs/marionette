@@ -256,21 +256,33 @@ for (const mode of ['native', 'history']) {
         const detailView = child.getView();
         await router.navigate('/details/one?filter=recent').finished;
         await router.refresh();
-        await router.navigate('old', { id: 'one' }).finished;
+        const aliasReady = [];
+        const onAliasReady = ({ name, params }) => aliasReady.push([name, params.id]);
+        router.on('route:ready', onAliasReady);
+        const aliasFinished = await router.navigate('old', { id: 'one' }).finished;
+        router.off('route:ready', onAliasReady);
+        const aliasPath = location.pathname;
         const retained = child.getView() === detailView && !detailView.isDestroyed();
-        await router.navigate('nested', { id: 'one' }).finished;
+
+        await router.navigate('detail', { id: 'two' }).finished;
+        const changedId = showing();
+        const idReplacedView = root.getCurrent() === child && child.getView() !== detailView && detailView.isDestroyed();
+        await router.navigate('nested', { id: 'two' }).finished;
         const nested = showing();
-        await router.navigate('detail', { id: 'one' }).finished;
+        await router.navigate('detail', { id: 'two' }).finished;
         const selectedAgain = showing();
-        await router.navigate('nested', { id: 'one' }).finished;
-        return { starts, list, detail, retained, nested, selectedAgain, nestedAgain: showing(),
-          sameChild: root.getCurrent() === child, replacedViews: views.slice(0, -1).every(view => view.isDestroyed()) };
+        await router.navigate('nested', { id: 'two' }).finished;
+        return { starts, list, detail, aliasFinished, aliasReady, aliasPath, retained, changedId, idReplacedView,
+          nested, selectedAgain, nestedAgain: showing(), sameChild: root.getCurrent() === child,
+          replacedViews: views.slice(0, -1).every(view => view.isDestroyed()) };
       } finally { router.destroy(); root.destroy(); }
     }, mode);
     expect(result).toEqual({
-      starts: [['one', 'list'], ['one', 'detail'], ['one', 'nested'], ['one', 'detail'], ['one', 'nested']],
-      list: 'list:one', detail: 'detail:one', retained: true, nested: 'nested:one',
-      selectedAgain: 'detail:one', nestedAgain: 'nested:one', sameChild: true, replacedViews: true,
+      starts: [['one', 'list'], ['one', 'detail'], ['two', 'detail'], ['two', 'nested'], ['two', 'detail'], ['two', 'nested']],
+      list: 'list:one', detail: 'detail:one',
+      aliasFinished: true, aliasReady: [['detail', 'one']], aliasPath: '/details/one', retained: true,
+      changedId: 'detail:two', idReplacedView: true, nested: 'nested:two',
+      selectedAgain: 'detail:two', nestedAgain: 'nested:two', sameChild: true, replacedViews: true,
     });
   });
 }
