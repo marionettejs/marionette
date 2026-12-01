@@ -214,7 +214,8 @@ export type NativeFieldView = ViewInstance & {
 };
 export interface NativeFormList {
   readonly node: FormKitNode;
-  row(owner: ViewInstance, key?: string | number, options?: {
+  /** Defaults to owner.model; keys must be non-null and unique within this list. */
+  row(owner: ViewInstance, key?: unknown, options?: {
     defaultValue?: FormValues;
     index?: number;
     preserve?: boolean;
@@ -238,6 +239,10 @@ export interface NativeForm<Values extends object = FormValues> extends NativeFo
 export interface NativeFormOptions<Values extends object = FormValues> extends FormKitConfigOptions {
   values?: Partial<Values>;
   components?: ComponentLibrary;
+  /** Lexical data for direct fields' named schema children. */
+  data?: Record<string, unknown>;
+  /** Advertise root slot names to Core; the owning View renders its own layout. */
+  slots?: Record<string, Slot>;
   formProps?: FormProps;
   defaultConfig?: boolean;
   domRoot?: Document | ShadowRoot;

@@ -43,3 +43,21 @@ form.reset();
 void [state, helpers, customMessage, scopedEmail, submitted];
 scopedOwner.destroy();
 owner.destroy();
+
+const lexicalOptions: NativeFormOptions = {
+  data: { heading: 'Hello' },
+  slots: { aside({ parent, before }) { const text = document.createTextNode('Aside'); parent.insertBefore(text, before); return () => text.remove(); } },
+};
+// @ts-expect-error Lexical data must be an object.
+const invalidData: NativeFormOptions = { data: 'Hello' };
+// @ts-expect-error Root slots use the public slot callback contract.
+const invalidSlots: NativeFormOptions = { slots: { aside: 42 } };
+const rowOwner = new View({ model: { id: 'row-a' } });
+const rows = form.list('rows');
+rows.row(rowOwner);
+rows.row(rowOwner, rowOwner.model);
+rows.row(rowOwner, 'explicit-key', { index: 0, preserve: true });
+// @ts-expect-error A row requires a View owner.
+rows.row({ id: 'row-b' });
+void [lexicalOptions, invalidData, invalidSlots];
+rowOwner.destroy();
