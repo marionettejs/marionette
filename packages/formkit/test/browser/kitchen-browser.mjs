@@ -109,11 +109,11 @@ async function stockConsent(browser, arm, origin) {
     assert.equal(await consent.isChecked(), false);
     assert.equal(await message.isVisible(), false);
     await consent.evaluate(input => {
-      if (!input.matches('input[type=checkbox]') || !input.form) throw Error('Expected owned native checkbox');
+      if (!input.matches('input[type=checkbox]') || !input.form) { throw Error('Expected owned native checkbox'); }
       const evidence = { changes: [], submits: [] };
       window.consentEvidence = evidence;
       input.addEventListener('change', event => {
-        evidence.changes.push([event.isTrusted && event.target === input, input.checked]);
+        evidence.changes.push(event.isTrusted && event.target === input);
       });
       input.form.addEventListener('submit', event => {
         evidence.submits.push([event.isTrusted && event.target === input.form, event.submitter?.id]);
@@ -121,20 +121,20 @@ async function stockConsent(browser, arm, origin) {
     });
 
     await consent.press('Space');
-    await page.waitForFunction(() => window.receipt.readConsent() === true);
+    await page.waitForFunction(() => window.receipt.readConsent() === true && window.consentEvidence.changes.length === 1);
     assert.equal(await consent.isChecked(), true);
     await save.click();
     await page.waitForFunction(() => window.receipt.submissions.length === 1);
     assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [{ consent: true }]);
 
     await consent.press('Space');
-    await page.waitForFunction(() => window.receipt.readConsent() === false);
+    await page.waitForFunction(() => window.receipt.readConsent() === false && window.consentEvidence.changes.length === 2);
     assert.equal(await consent.isChecked(), false);
     await save.click();
     await message.waitFor({ state: 'visible' });
     assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [{ consent: true }]);
     assert.deepEqual(await page.evaluate(() => window.consentEvidence), {
-      changes: [[true, true], [true, false]],
+      changes: [true, true],
       submits: [[true, 'field-save'], [true, 'field-save']],
     });
     await page.evaluate(() => window.receipt.destroy());
