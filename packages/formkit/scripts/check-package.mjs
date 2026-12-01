@@ -78,6 +78,8 @@ await writeFile(join(consumer, 'native-form-consumer.mjs'), await readFile(join(
 const fixture = await readFile(join(root, 'test/fixtures/packed-consumer.mjs'), 'utf8');
 await writeFile(join(consumer, 'consumer.mjs'), fixture);
 const behavior = execFileSync(process.execPath, ['consumer.mjs'], { cwd: consumer, encoding: 'utf8' });
+await writeFile(join(consumer, 'mixed-format-config.mjs'), await readFile(join(root, 'test/fixtures/mixed-format-config.mjs')));
+const mixedFormatConfig = execFileSync(process.execPath, ['mixed-format-config.mjs'], { cwd: consumer, encoding: 'utf8' });
 await writeFile(join(consumer, 'expanded-packed-contract.mjs'), await readFile(join(root, 'test/fixtures/expanded-packed-contract.mjs')));
 const expandedBehavior = execFileSync(process.execPath, ['expanded-packed-contract.mjs'], { cwd: consumer, encoding: 'utf8' });
 for (const file of ['esm.mts', 'cjs.cts', 'expanded-packed-contract.mts', 'expanded-packed-contract.cts', 'tsconfig.json']) {
@@ -122,7 +124,7 @@ const report = {
   passed: true, package: manifest.name, version: manifest.version,
   tarball: join(temporary, packed.filename), integrity: packed.integrity,
   files: packed.files.map(({ path }) => path),
-  behavior: JSON.parse(behavior.trim()), expandedBehavior: JSON.parse(expandedBehavior.trim()), artifactImportGraph: 'contained relative imports and declared external dependencies', nativeOnlyExcludesLegacyPlacement: true, typeConsumers: ['NodeNext ESM .mts', 'NodeNext CommonJS .cts'],
+  behavior: JSON.parse(behavior.trim()), mixedFormatConfig: JSON.parse(mixedFormatConfig.trim()), expandedBehavior: JSON.parse(expandedBehavior.trim()), artifactImportGraph: 'contained relative imports and declared external dependencies', nativeOnlyExcludesLegacyPlacement: true, typeConsumers: ['NodeNext ESM .mts', 'NodeNext CommonJS .cts'],
   expandedTypeConsumers: ['NodeNext ESM positive/negative/any guards .mts', 'NodeNext CommonJS positive/negative/any guards .cts'],
   notes: ['Tarball installed by extraction into an isolated consumer; external dependencies reused read-only.', 'No registry publication or installation was performed.']
 };

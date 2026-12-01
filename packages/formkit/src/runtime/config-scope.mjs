@@ -12,7 +12,9 @@ export { formKitScope, providerBoundary } from './provider-scope.mjs';
 // Provider configs are already configured options, like the official adapters.
 // Providers can use these ready-made plugins as-is. A View that adds defaults
 // instead rebuilds from its final declarative options and keeps only extra plugins.
-export const preparedDefaults = Symbol('prepared FormKit defaults');
+// A public config can pass between the independent import/require builds.
+// Version the metadata shape so those builds recognize the same preparation.
+export const preparedDefaults = Symbol.for('@mnjs/formkit/prepared-defaults/v1');
 const mergeable = ['inputs', 'rules', 'locales', 'messages', 'icons'];
 export function withPreparedDefaults(options) {
   const prepared = options[preparedDefaults];
