@@ -1,6 +1,43 @@
 import assert from 'node:assert/strict';
 import { edits } from './kitchen-fixture.mjs';
 
+export async function selectOptionsRefresh(browser, origin) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
+    await page.goto(`${origin}/?scenario=select-options&arm=marionette`);
+    const select = page.locator('#choice');
+    await select.waitFor({ state: 'visible' });
+    assert.deepEqual(await select.locator('option').evaluateAll(options => options.map(option => option.value)), ['remove', 'keep']);
+    assert.equal(await select.inputValue(), 'keep');
+    await select.focus();
+    const original = await select.elementHandle();
+    await page.evaluate(() => window.receipt.refreshOptions());
+    await page.waitForFunction(() => [...document.querySelector('#choice').options].map(option => option.value).join(',') === 'keep,new');
+    const retained = await original.evaluate(element => ({
+      sameSelect: element === element.ownerDocument.querySelector('#choice'),
+      focused: element === element.ownerDocument.activeElement,
+      value: element.value,
+      options: [...element.options].map(option => option.value),
+    }));
+    assert.deepEqual(retained, { sameSelect: true, focused: true, value: 'keep', options: ['keep', 'new'] });
+    await select.selectOption('new');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.waitForFunction(() => window.receipt.submissions.length === 1);
+    const submissions = await page.evaluate(() => window.receipt.submissions);
+    assert.deepEqual(submissions, [{ choice: 'new' }]);
+    await page.evaluate(() => window.receipt.destroy());
+    assert.equal(await original.evaluate(element => element.isConnected), false);
+    assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
+    assert.deepEqual(errors, []);
+    return { ...retained, submissions, cleanTeardown: true };
+  } finally {
+    await page.close();
+  }
+}
+
 const file = { name: 'fixture.txt', bytes: 'synthetic fixture' };
 const multipleFiles = [
   { name: 'fixture-alpha.txt', bytes: 'first synthetic file' },

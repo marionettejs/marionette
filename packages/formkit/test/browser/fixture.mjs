@@ -86,6 +86,23 @@ if (params.get('scenario') === 'stock-kitchen') {
 } else if (params.get('scenario') === 'dynamic-list') {
   toggle.hidden = true;
   window.receipt = await openDynamicList({ host, arm: params.get('arm') });
+} else if (params.get('scenario') === 'select-options') {
+  toggle.hidden = true;
+  const { fragment, destroy } = await showNativeSchemaForm(host, {
+    schema: [
+      { $formkit: 'select', name: 'choice', id: 'choice', label: 'Choice', value: 'keep', options: '$options' },
+      { $formkit: 'submit', label: 'Save' },
+    ],
+    data: { options: [{ value: 'remove', label: 'Remove' }, { value: 'keep', label: 'Keep' }] },
+    onSubmit,
+  });
+  window.receipt = {
+    submissions,
+    destroy,
+    refreshOptions: () => fragment.updateData({
+      options: [{ value: 'keep', label: 'Keep' }, { value: 'new', label: 'New' }],
+    }),
+  };
 } else if (params.get('scenario') === 'validation-summary') {
   toggle.hidden = true;
   window.receipt = await openValidationSummary(host, params.get('arm'));
