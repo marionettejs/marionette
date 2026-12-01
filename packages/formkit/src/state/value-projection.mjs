@@ -43,11 +43,7 @@ export function createValueProjection({signal, isClosed, whenPendingEditsSettled
           if (current(own)) { return; }
         }
       } catch (error) {
-        if (!ended() && report) {
-          try { Reflect.apply(report, undefined, [error]); } catch {
-            // Reporting cannot replace the rejected operation's original error.
-          }
-        }
+        if (!ended() && report) {Reflect.apply(report, undefined, [error]);}
         throw error;
       } finally { if (pending === task) { pending = undefined; } }
     });

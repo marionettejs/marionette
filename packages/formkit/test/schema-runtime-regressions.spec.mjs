@@ -92,6 +92,73 @@ it('limits the error summary to validation and error messages', async() => {
   expect(summary.textContent).toContain('Server error');expect(summary.textContent).not.toContain('Informational notice');
 });
 
+it('opens the summary only when a submit encounters visible errors', async() => {
+  const onShow = vi.fn(), onSubmit = vi.fn();
+  const {host, form, show} = open({values: {answer: 'Ready'}, onSubmit});
+  show(form.schema([{$formkit: 'text', name: 'answer'}, {$cmp: 'FormKitSummary', props: {onShow}}]));
+  const summary = host.querySelector('[aria-live="polite"]');
+  await form.submit(new Event('submit', {cancelable: true}));await tick();
+  expect(onSubmit).toHaveBeenCalledTimes(1);
+  form.setErrors([], {answer: ['Later server error']});await tick();
+  expect(summary.textContent).toBe('');expect(onShow).not.toHaveBeenCalled();
+  await form.submit(new Event('submit', {cancelable: true}));await tick();
+  expect(summary.textContent).toContain('Later server error');expect(onShow).toHaveBeenCalledTimes(1);
+  form.setErrors([], {answer: ['Updated server error']});await tick();
+  expect(summary.textContent).toContain('Updated server error');
+});
+
+it.each(['constructor', 'toString', 'valueOf'])('does not resolve the inherited root token $%s', name => {
+  const {host, form, show} = open();
+  show(form.schema([
+    {$el: 'output', attrs: {'data-plain': true}, children: `$${name}`},
+    {$el: 'output', attrs: {'data-compiled': true}, children: `$: $${name} || ''`},
+    {$formkit: 'text', name: 'answer', label: `$${name}`, children: {suffix: {$el: 'output', attrs: {'data-slot': true}, children: `$${name}`}}},
+  ]));
+  expect(host.querySelector('[data-plain]').textContent).toBe('');
+  expect(host.querySelector('[data-compiled]').textContent).toBe('');
+  expect(host.querySelector('[data-slot]').textContent).toBe('');
+  expect(form.node.at('answer').props.label).toBeUndefined();
+});
+
+it('keeps errors added by a valid submit callback out of an unopened summary', async() => {
+  const {host, form, show} = open({onSubmit() {form.setErrors([], {answer: ['Business rule error']});}});
+  show(form.schema([{$formkit: 'text', name: 'answer'}, {$cmp: 'FormKitSummary'}]));
+  await form.submit(new Event('submit', {cancelable: true}));await tick();
+  expect(form.node.at('answer').context.messages).not.toEqual({});
+  expect(host.querySelector('[aria-live="polite"]').textContent).toBe('');
+});
+
+it('keeps explicitly supplied token names and object prototype methods bound to their receivers', () => {
+  class Record {
+    constructor(label) {this.label = label;}
+    describe() {return this.label.toUpperCase();}
+  }
+  const record = new Record('first');
+  const {host, form, show} = open();
+  const panel = show(form.schema({$el: 'output', children: [
+    '$toString()', '/', '$record.describe()', '/', '$record.label.toUpperCase()', '/', '$record.label.toString()',
+  ]}, {data: {toString: () => 'Explicit', record}}));
+  expect(host.querySelector('output').textContent).toBe('Explicit/FIRST/FIRST/first');
+  panel.updateData({toString: () => 'Changed', record: new Record('second')});
+  expect(host.querySelector('output').textContent).toBe('Changed/SECOND/SECOND/second');
+});
+
+it('releases normally constructed slot fields and component resources once with their Region', () => {
+  const destroyed = vi.fn(), disposed = vi.fn();
+  const {host, owner, form, show} = open({components: {Frame({renderSlot}) {
+    const slot = renderSlot('default');
+    return {destroy() {slot.destroy();disposed();}};
+  }}});
+  show(form.schema({$cmp: 'Frame', slots: {default: [
+    {$formkit: 'text', name: 'answer', onNode(node) {node.on('destroyed', destroyed);}},
+    {$cmp: 'FormKitMessages'},
+  ]}}));
+  expect(host.querySelector('input')).not.toBeNull();expect(form.node.at('answer')).toBeDefined();
+  owner.getRegion('fields').empty();owner.getRegion('fields').empty();
+  expect(host.querySelector('input')).toBeNull();expect(form.node.at('answer')).toBeUndefined();
+  expect(destroyed).toHaveBeenCalledTimes(1);expect(disposed).toHaveBeenCalledTimes(1);
+});
+
 it.each(['constructor', 'toString', 'valueOf'])('rejects inherited %s as an undeclared component factory', name => {
   const {form, show} = open();
   expect(() => show(form.schema({$cmp: name}))).toThrow('Unknown component factory');
@@ -110,8 +177,8 @@ it.each([
   {attrs: {'__raw__innerHTML': '<b>Authored markup</b>'}},
   {bind: '$markup'},
 ])('rejects unsafe HTML assignment from authored field slots', attributes => {
-  const {form, show} = open();
-  expect(() => show(form.schema({$formkit: 'text', name: 'answer', children: {help: {$el: 'aside', ...attributes}}}, {data: {markup: {innerHTML: '<b>Authored markup</b>'}}}))).toThrow('Authored schema raw HTML unsupported');
+  const {form, show} = open({data: {markup: {innerHTML: '<b>Authored markup</b>'}}});
+  expect(() => show(form.field({name: 'answer', children: {help: {$el: 'aside', ...attributes}}}))).toThrow('Authored schema raw HTML unsupported');
 });
 
 it('leaves unconfigured icons empty with defaultConfig:false and honors an explicit loader', () => {

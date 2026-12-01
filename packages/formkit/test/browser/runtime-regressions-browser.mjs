@@ -25,6 +25,8 @@ try {
   await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
   await page.goto(origin);await page.waitForSelector('#answer');
   assert.deepEqual(await page.evaluate(() => [window.receipt.changes.length, window.receipt.fieldChanges.length]), [0, 0]);
+  assert.equal(await page.locator('#implicit-token').textContent(), '');
+  assert.equal(await page.locator('#explicit-method').textContent(), 'Explicit/Prototype method/STRING METHOD');
   for (const method of ['reset', 'revert']) {
     await page.evaluate(action => window.receipt.restore(action), method);
     await page.waitForFunction(() => document.querySelector('#answer').value === 'Original');
@@ -47,6 +49,6 @@ try {
   await page.evaluate(() => window.receipt.destroy());
   assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
   assert.deepEqual(errors, []);
-  const report = {passed: true, browser: await browser.version(), executable: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ?? 'Playwright Chromium', entry: 'built dist/index.js with published Marionette 5.2.0', checks: ['initial callbacks', 'synchronous reset and revert', 'successive nested-call updates', 'native attrs.onChange', 'hosted View rerender', 'duplicate ordinary async submit', 'unmounted error clearing', 'teardown'], releaseCertification: false};
+  const report = {passed: true, browser: await browser.version(), executable: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ?? 'Playwright Chromium', entry: 'built dist/index.js with published Marionette 5.2.0', checks: ['initial callbacks', 'declared root tokens and explicit methods', 'synchronous reset and revert', 'successive nested-call updates', 'native attrs.onChange', 'hosted View rerender', 'duplicate ordinary async submit', 'unmounted error clearing', 'teardown'], releaseCertification: false};
   await writeFile(join(root, 'result.json'), JSON.stringify(report, null, 2) + '\n');console.log(JSON.stringify(report));
 } finally {await browser?.close();await new Promise(resolve => server.close(resolve));}

@@ -1,6 +1,6 @@
 import { diagnostics } from '../runtime/diagnostics.mjs';
 import { containsOutletTarget, insertNode, removeNode, displayContents } from '../utils/dom-operations.mjs';
-import {enumerableKeys, defineScopeProperties} from '../utils/scope-properties.mjs';
+import {enumerableKeys, defineScopeProperties, hasScopeProperty} from '../utils/scope-properties.mjs';
 import { providerBoundary, nativeFormKitFactory } from '../runtime/provider-scope.mjs';
 // Bounded DOM-layout composition over the existing sole FormKit node owner.
 import { compile } from '@formkit/core';
@@ -30,7 +30,8 @@ export function createLayoutController({form,schema,data: externalData = {},comp
   const slots = {...externalSlots},outlets = new Map(),expressions = new Map();let next = 0,activeScope = {};
   const ownedField = (fields,ownerNode,name,key)=>fields.get(name !== undefined ? String(name) : form._anonymousKeys.get(ownerNode)?.keys.get(key));
   function read(token) {
-    const parts = token.split('.');let object = parts[0] in activeScope ? activeScope : layoutData,owner;
+    const parts = token.split('.');let object = hasScopeProperty(activeScope,parts[0]) ? activeScope : layoutData,owner;
+    if (!hasScopeProperty(object,parts[0])) {return undefined;}
     for (const part of parts) {owner = object;object = object?.[part];}
     return typeof object === 'function' ? object.bind(owner) : object;
   }
@@ -75,10 +76,8 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     const unsubscribe = subscribeReactiveStore(field.node.context,()=>{
       if (pending || closed) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!closed && !dead) {projection?.refresh();nested?.update();form._placeSchemaFields?.();}});
     });
-    try {
-      projection = createSchemaController({node: field.node,schema: childSchema.fields,data,dataOnly: true,valuesRoot,onFields: fields=>field.setChildren(fields)});
-      nested = renderSections({allowRawHtml: false,Dom,host,schema: childSchema.dom,context: {node: field.node},data,slots: scopedSlots,components,configScope: form._configScopes.get(field.node),domRoot: field.node.props.__root,parentNode: form._schemaParent ? field.node : undefined,metrics: form[diagnostics]});
-    } catch (error) {unsubscribe();projection?.destroy();removeNode(Dom,host);throw error;}
+    projection = createSchemaController({node: field.node,schema: childSchema.fields,data,dataOnly: true,valuesRoot,onFields: fields=>field.setChildren(fields)});
+    nested = renderSections({allowRawHtml: false,Dom,host,schema: childSchema.dom,context: {node: field.node},data,slots: scopedSlots,components,configScope: form._configScopes.get(field.node),domRoot: field.node.props.__root,parentNode: form._schemaParent ? field.node : undefined,metrics: form[diagnostics]});
     // Native section-schema redraws replace the child anchor, retaining owners.
     const receipt = field.node.on('schema',event=>{if (event.origin === field.node) {queueMicrotask(()=>{if (!closed && !dead) {place();nested.refresh();form._placeSchemaFields?.();}});}});
     return {update(nextScope) {lexical = nextScope;place();projection.updateData(data);nested.update();},destroy(remove = true,bulkRemovalRoot) {
@@ -210,19 +209,17 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     renderer?.destroy(!form._ending,outside ? host : bulkRemovalRoot);
     if (!form._ending || outside) {removeNode(Dom,host);}
   };
-  try {
-    form._placeSchemaFields = ()=>{for (const {fields,ownerNode,name,identity,anchor} of outlets.values()) {const field = ownedField(fields,ownerNode,name,identity);if (field && field.el.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,field.el,anchor);}}};
-    controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,valuesRoot,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
-    insertNode(Dom,form._fieldAnchor.parentNode,host,form._fieldAnchor);
-    renderer = renderSections({allowRawHtml: false,Dom,host,schema: parsed.dom,context: form._schemaDataOnly ? {} : {node: form.node},data: layoutData,slots,components,configScope: form._providerScope,domRoot: form._domRoot,parentNode: form._schemaParent,metrics: form[diagnostics]});
-    const refreshValues = ()=>{
-      if (pending || dead) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!dead) {renderer.update();}});
-    };
-    // Layout values have known sources; only field projection needs dependency discovery.
-    const valueNodes = valuesRoot && valuesRoot !== form.node ? [form.node,valuesRoot] : [form.node];
-    for (const node of valueNodes) {valueReceipts.push([node,node.on('commit',refreshValues)]);}
-    refreshValues();
-  } catch (error) {try {destroy();} catch { /* Preserve the construction error. */ } throw error;}
+  form._placeSchemaFields = ()=>{for (const {fields,ownerNode,name,identity,anchor} of outlets.values()) {const field = ownedField(fields,ownerNode,name,identity);if (field && field.el.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,field.el,anchor);}}};
+  controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,valuesRoot,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
+  insertNode(Dom,form._fieldAnchor.parentNode,host,form._fieldAnchor);
+  renderer = renderSections({allowRawHtml: false,Dom,host,schema: parsed.dom,context: form._schemaDataOnly ? {} : {node: form.node},data: layoutData,slots,components,configScope: form._providerScope,domRoot: form._domRoot,parentNode: form._schemaParent,metrics: form[diagnostics]});
+  const refreshValues = ()=>{
+    if (pending || dead) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!dead) {renderer.update();}});
+  };
+  // Layout values have known sources; only field projection needs dependency discovery.
+  const valueNodes = valuesRoot && valuesRoot !== form.node ? [form.node,valuesRoot] : [form.node];
+  for (const node of valueNodes) {valueReceipts.push([node,node.on('commit',refreshValues)]);}
+  refreshValues();
   const api = {destroy,[destroyWithRemovalRoot]: teardown,get fieldAnchor() {return host.parentNode ? host : form._fieldAnchor;},detach() {removeNode(Dom,host);},place() {if (dead) {return;} const anchor = form._fieldAnchor;if (host.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,host,anchor);}form._placeSchemaFields();},updateData(nextScope = {}) {if (dead) {return;} for (const key of Object.keys(layoutData)) {if (!reserved.has(key)) {delete layoutData[key];}} for (const [key,value] of Object.entries(nextScope)) {if (!reserved.has(key)) {layoutData[key] = value;}}controller.updateData(layoutData);renderer.update();form._placeSchemaFields();},get destroyed() {return dead;}};
   form._layoutController = api;return api;
 }

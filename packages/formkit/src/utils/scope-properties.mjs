@@ -1,4 +1,11 @@
 // Schema slot scopes intentionally include inherited enumerable aliases.
+export function hasScopeProperty(source, key) {
+  for (let current = source; current != null && current !== Object.prototype && current !== Function.prototype; current = Object.getPrototypeOf(current)) {
+    if (Object.hasOwn(current, key)) {return true;}
+  }
+  return false;
+}
+
 export function enumerableKeys(source) {
   const keys = [], seen = new Set();
   for (let current = source; current != null; current = Object.getPrototypeOf(current)) {

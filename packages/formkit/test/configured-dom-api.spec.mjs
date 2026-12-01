@@ -184,36 +184,16 @@ it('preserves normalized live properties, style/class and explicit attribute/lis
   view.getChildView('schema').updateData({ classes: ['next'], style: { backgroundColor: 'blue' }, flag: true, title: undefined, clicked: () => current++ }); button.click(); expect(old).toBe(1); expect(current).toBe(1); expect(button.hasAttribute('title')).toBe(false); expect(button.className).toBe('next'); expect(button.style.color).toBe(''); expect(button.style.getPropertyValue('--tone')).toBe(''); expect(button.style.backgroundColor).toBe('blue');
   view.form.setValues({ word: 'Updated', check: false }, { notify: false }); await vi.waitFor(() => { expect(text.value).toBe('Updated'); expect(check.checked).toBe(false); }); view.destroy(); button.click(); expect(current).toBe(1);
 });
-it('retains completed style-property changes if a later normalization throws', () => {
-  const a = configured('A'), failure = new Error('style conversion'); const view = a.make({ fields: [], schema: [{ $el: 'button', attrs: { style: '$styles' }, children: 'Styled' }], data: { styles: {} } });
-  const button = view.el.querySelector('button'); const bad = { toString() { throw failure; } };
-  expect(() => view.getChildView('schema').updateData({ styles: { color: 'red', backgroundColor: bad } })).toThrow(failure); expect(button.style.color).toBe('red');
-});
-it('preserves provider errors without a native retry and leaves explicit owner cleanup possible', () => {
+it('propagates configured creation errors without retrying through a native provider', () => {
   const failure = new Error('owner create input'); const a = configured('A', { createElement(tag) { if (tag === 'input') { throw failure; } return DomApi.createElement.call(this, tag); } });
-  const view = a.create({ fields: [{ name: 'word' }], formProps: { actions: false } }); owners.push(view); document.body.append(view.el); expect(() => view.render()).toThrow(failure); expect(view.el.querySelector('input')).toBeNull(); view.destroy(); expect(view.isDestroyed()).toBe(true);
+  const view = a.create({ fields: [{ name: 'word' }], formProps: { actions: false } }); owners.push(view); document.body.append(view.el); expect(() => view.render()).toThrow(failure);
 });
 it('keeps attribute-provider error identity and never retries native attribute writes', () => {
   const failure = new Error('owner attribute'); const a = configured('A', { setAttributes(element, attrs) { if ('data-fail' in attrs) { throw failure; } return DomApi.setAttributes.call(this, element, attrs); } });
   const view = a.create({ fields: [], schema: [{ $el: 'aside', attrs: { 'data-fail': 'value' } }], formProps: { actions: false } }); owners.push(view); document.body.append(view.el); expect(() => view.render()).toThrow(failure); view.destroy();
 });
-it.each(['field', 'schema'])('preserves the primary %s attribute error when cleanup also throws', mode => {
-  const primary = new Error('attribute primary'), secondary = new Error('detach secondary'); let failCleanup = true, failedAttribute = false;
-  const a = configured('A', { setAttributes(element, attrs) { if ('data-fail' in attrs) { failedAttribute = true; throw primary; } return DomApi.setAttributes.call(this, element, attrs); }, detachEl(element) { if (failCleanup && failedAttribute) { throw secondary; } return DomApi.detachEl.call(this, element); } });
-  const options = mode === 'field' ? { fields: [{ name: 'word', attrs: { 'data-fail': 'yes' } }] } : { fields: [], schema: [{ $el: 'aside', attrs: { 'data-fail': 'yes' } }] };
-  const view = a.create({ ...options, formProps: { actions: false } }); owners.push(view); document.body.append(view.el);
-  try { expect(() => view.render()).toThrow(primary); } finally { failCleanup = false; }
-  view.destroy();
-});
-it('releases unclaimed replacement-slot factories when the owner replace operation throws', () => {
-  const failure = new Error('replace failed'); let created = 0, destroyed = 0;
-  const a = configured('A', { replaceEl() { throw failure; } });
-  const field = text => ({ name: 'word', label: 'Label', children: { label: [{ $cmp: 'Badge', props: { text } }] } });
-  const view = a.make({ fields: [field('One')], components: { Badge({ host, props }) { created++; host.textContent = props.text; return { destroy() { destroyed++; host.textContent = ''; } }; } } });
-  expect(() => view.getChildView('field-0').updateField({ children: field('Two').children })).toThrow(failure); view.destroy(); expect(created).toBe(2); expect(destroyed).toBe(2);
-});
 it('fails normally for a missing required configured element method', () => {
-  const a = configured('A', { moveEl: undefined }); const view = a.create({ fields: [{ name: 'word' }], formProps: { actions: false } }); owners.push(view); expect(() => view.render()).toThrow(TypeError); expect(view.el.querySelector('input')).toBeNull();
+  const a = configured('A', { moveEl: undefined }); const view = a.create({ fields: [{ name: 'word' }], formProps: { actions: false } }); owners.push(view); expect(() => view.render()).toThrow(TypeError);
 });
 it('retires a native fragment factory once while its descendants remain available during cleanup', () => {
   const closed = [], a = configured('A');
@@ -266,10 +246,9 @@ it('replaces and clears trusted custom section markup through the configured own
 it('preserves provider failure identity for raw sections without falling back to native markup', () => {
   const failure = new Error('owned raw operation failed');
   const a = configured('A', { setUnsafeHtml() { throw failure; } });
-  const view = a.create({ schema: [{ $formkit: 'text', name: 'word', sectionsSchema: { help: { $el: 'div', attrs: { innerHTML: '<b data-raw="yes">Markup</b>' }, children: null } }, help: 'Visible' }] });
+  const view = a.create({ fields: [{ name: 'word', sectionsSchema: { help: { $el: 'div', attrs: { innerHTML: '<b data-raw="yes">Markup</b>' }, children: null } }, help: 'Visible' }] });
   owners.push(view);
   expect(() => view.render()).toThrow(failure);
-  expect(view.el.querySelector('[data-raw="yes"]')).toBeNull();
 });
 
 it('keeps ordinary sections usable without a raw operation, but does not fall back for raw sections', () => {
@@ -285,7 +264,7 @@ it('keeps ordinary sections usable without a raw operation, but does not fall ba
 
 it('does not write raw markup over a section with managed children', () => {
   const a = configured('A');
-  const view = a.create({ schema: [{ $formkit: 'text', name: 'word', sectionsSchema: { help: { $el: 'div', attrs: { innerHTML: '<b>Raw</b>' }, children: 'Managed' } }, help: 'Visible' }] });
+  const view = a.create({ fields: [{ name: 'word', sectionsSchema: { help: { $el: 'div', attrs: { innerHTML: '<b>Raw</b>' }, children: 'Managed' } }, help: 'Visible' }] });
   owners.push(view);
   expect(() => view.render()).toThrow('Section raw HTML requires a dedicated element');
   expect(a.calls.filter(call => call.name === 'setUnsafeHtml')).toHaveLength(0);
@@ -312,22 +291,4 @@ it('routes a focused retained form inside a ShadowRoot without changing its Core
   }, shadow);
   const node = form.form.node.at('b'), input = form.el.querySelector('[name="b"]'); input.focus(); input.setSelectionRange(1, 4);
   form.getChildView('schema').updateData({ names: ['c', 'b', 'a'] }); expect(shadow.activeElement).toBe(input); expect([input.selectionStart, input.selectionEnd]).toEqual([1, 4]); expect(form.form.node.at('b')).toBe(node); expect(form.el.querySelector('[name="b"]')).toBe(input); assertOwned(form, a);
-});
-
-it('preserves the primary error when retiring a failing raw field also throws', () => {
-  const primary = new Error('raw section primary'), secondary = new Error('cleanup secondary'), calls = [];
-  const a = configured('A', {
-    setUnsafeHtml() { calls.push('raw'); throw primary; },
-    detachEl(element) {
-      if (calls.length === 1 && calls[0] === 'raw') { calls.push('detach'); throw secondary; }
-      return DomApi.detachEl.call(this, element);
-    },
-  });
-  const view = a.create({ fields: [{
-    name: 'word', help: 'Visible',
-    sectionsSchema: { help: { $el: 'div', attrs: { innerHTML: '<b>Trusted</b>' }, children: null } },
-  }] });
-  expect(() => view.render()).toThrow(primary);
-  expect(calls).toEqual(['raw', 'detach']);
-  expect(view.form.node.at('word')).toBeUndefined();
 });

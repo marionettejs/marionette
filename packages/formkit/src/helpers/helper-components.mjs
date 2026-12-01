@@ -141,13 +141,16 @@ function createMessageHelper(args, environment, isSummary) {
         localize('summaryHeader', 'There were errors in your form.')(node);
         on('child.deep', schedule);
         on('childRemoved.deep', schedule);
-        on('submit-raw', () => { shown = true; submitPending = true; schedule(); });
+        on('submit-raw', () => {
+          refresh();
+          if (summaries.length) {shown = true;submitPending = true;schedule();}
+        });
       } else if (!undefine(props.defaultPosition)) {disposers.push(moveMessages(node.context));}
       renderer = renderSections({ Dom, host, schema: (isSummary ? summarySchema : messageSchema)(props.sectionsSchema || {}), context: node.context, data, components: factoryLibrary(environment, props) });
     }
     refresh();
   }
-  try { update(args.props || {}); } catch (error) { clear(); closed = true; throw error; }
+  update(args.props || {});
   const destroy = (remove = true,bulkRemovalRoot)=>{if (closed) {return;}closed = true;clear(remove,bulkRemovalRoot);node = undefined;};
   return {update,destroy,[destroyWithRemovalRoot]: root=>destroy(false,root)};
 }
@@ -237,8 +240,7 @@ export function FormKitIcon(args, environment = {}) {
     if (typeof props.icon !== 'string' || (!props.icon.startsWith('<svg') && !/^[A-Za-z0-9_:-]+$/.test(props.icon))) {return;}
     const resolve = loader || url ? createIconHandler(loader, url) : handler;
     if (typeof resolve !== 'function') {return;}
-    let result;
-    try { result = resolve(props.icon); } catch { return; }
+    const result = resolve(props.icon);
     if (result && typeof result.then === 'function') {
       Promise.resolve(result).then(markup => {
         if (closed || request !== generation) {return;}

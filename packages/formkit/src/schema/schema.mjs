@@ -5,6 +5,7 @@ import { eq } from '@formkit/utils';
 import { createObserver } from '@formkit/observer';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo, isClassReset, schemaIteration, schemaValueKeys } from './schema-value.mjs';
+import { hasScopeProperty } from '../utils/scope-properties.mjs';
 // Shared only by field projection and layout; never a user-requested key.
 export const schemaFieldKey = Symbol('schema field fallback key');
 // Native container children are projected only after their Core context exists.
@@ -41,13 +42,14 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
     if (token === 'get') {return registry.get;}
     const parts = token.split('.');
     let resolvedValue = currentData;
-    if (parts[0] in activeScope) {
+    if (hasScopeProperty(activeScope, parts[0])) {
       resolvedValue = activeScope;
     } else if (parts[0] === 'values' && (observedRoot || !dataOnly)) {
       resolvedValue = {values: (observedRoot ?? activeNode).value};
     } else if (parts[0] === 'value' && observedRoot) {
       resolvedValue = {value: activeNode.value};
     }
+    if (!hasScopeProperty(resolvedValue, parts[0])) {return undefined;}
     let owner;
     for (const part of parts) { owner = resolvedValue; resolvedValue = resolvedValue?.[part]; }
     return typeof resolvedValue === 'function' ? resolvedValue.bind(owner) : resolvedValue;
@@ -124,7 +126,7 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
   const receive = fields => { latest = fields; if (pending || dead) {return;} pending = true; queueMicrotask(() => { pending = false; if (!dead) {apply(latest);} }); };
   const destroy = () => { if (dead) {return;} dead = true; dependencies.destroy(); registry.destroy(); observer.kill(); if (observedRoot && observedRoot !== observer) {observedRoot.kill();} node.off(destroyReceipt); };
   const destroyReceipt = node.on('destroyed', destroy);
-  try { observer.watch(evaluate, receive); apply(latest); } catch (error) { destroy(); throw error; }
+  observer.watch(evaluate, receive); apply(latest);
   return {
     destroy,
     // Plain data objects are deliberately not proxied. Call updateData after

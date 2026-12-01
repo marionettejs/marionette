@@ -7,6 +7,7 @@ import { compile, isConditional } from '@formkit/core';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaIteration,schemaValueKeys } from './schema-value.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
+import { hasScopeProperty } from '../utils/scope-properties.mjs';
 
 // Schema producers (including Pro) can expose non-enumerable getters.
 // Only project the schema node when removing control keys; spreading it loses
@@ -76,7 +77,8 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   function read(path,locals) {
     if (path === 'get') {return registry.get;}
     let object = locals,owner;const parts = path.split('.');
-    if (!(parts[0] in locals)) {object = parts[0] in data ? data : context;}
+    if (!hasScopeProperty(locals,parts[0])) {object = hasScopeProperty(data,parts[0]) ? data : context;}
+    if (!hasScopeProperty(object,parts[0])) {return undefined;}
     for (const part of parts) {if (object == null) {return undefined;}owner = object;object = object[part];}
     if (typeof object !== 'function') {return object;}
     // Keep callback identity without retaining removed row objects or functions.
@@ -216,7 +218,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           if (row) {Object.assign(row.locals,inner);} else {
             const rowOwner = scope(),rowBounds = range(parent,end,rowOwner);row = {...rowBounds,owner: rowOwner,locals: inner};rows.set(identity,row);
             // The row owns both edges; its direct conditional can use the end.
-            try {draw(projectSchema(entry,['for']),parent,row.end,row.locals,rowOwner,childProps,row.end);} catch (error) {rowOwner.destroy();rows.delete(identity);throw error;}
+            draw(projectSchema(entry,['for']),parent,row.end,row.locals,rowOwner,childProps,row.end);
             metric('structuralChanges');
           }
           ordered.push(row);
@@ -287,7 +289,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         const outletEffects = tracked ? {effects: new Set(),parent: locals[scopedEffects]} : undefined;
         if (outletEffects) {Object.defineProperty(childLocals,scopedEffects,{value: outletEffects});}
         setProps(slotData);childScopes.add(destroy);
-        try {draw(content,target,beforeChild,childLocals,child,inheritedProps);} catch (error) {destroy();throw error;}
+        draw(content,target,beforeChild,childLocals,child,inheritedProps);
         return tracked ? {
           update(next = {}) {if (closed) {return;}put(next);for (const effect of [...outletEffects.effects]) {if (outletEffects.effects.has(effect)) {effect();}}},
           destroy,[destroyWithRemovalRoot]: destroy[destroyWithRemovalRoot],
@@ -433,7 +435,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       draw(entry.children,element,null,locals,descendants);
     } else {draw(entry.children,element,null,locals,owner);}
   }
-  try {draw(schema,host,null,{},root);} catch (error) {dead = true;try {root.destroy();} catch { /* Preserve the construction error. */ }effects.clear();throw error;}
+  draw(schema,host,null,{},root);
   const unsubscribe = subscribeReactiveStore(context,()=>{if (dead) {return;}metric('contextNotifications');for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}});
   // Attribute-only schema changes retain DOM and mount-owned plugin resources.
   // The stock help outlet can also change its fallback tag without redrawing its siblings.

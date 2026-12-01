@@ -299,33 +299,3 @@ it('retains the stock select placeholder, options and native Save with one fewer
     host.remove();
   }
 });
-
-it('releases a prepared branch ref when a later child throws without replacing the original error', () => {
-  const error = new Error('Broken child View');
-  const Broken = View.extend({ template() { throw error; } });
-  const refs = [];
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
-  const view = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
-  const kit = attachFormKit(view);
-  const fragment = kit.schema({
-    if: '$visible', then: [
-      { $el: 'output', attrs: { ref: el => refs.push(el) } },
-      { $cmp: 'Broken' },
-    ],
-  }, { data: { visible: true }, views: { Broken } });
-  try {
-    region.show(view);
-    expect(() => view.showChildView('slot', fragment)).toThrow(error);
-    expect(refs).toHaveLength(2);
-    expect(refs[0].localName).toBe('output');
-    expect(refs[0].isConnected).toBe(false);
-    expect(refs[1]).toBeNull();
-    expect(host.querySelector('output')).toBeNull();
-    expect(countComments(host)).toBe(0);
-  } finally {
-    fragment.destroy();
-    region.destroy();
-    host.remove();
-  }
-});

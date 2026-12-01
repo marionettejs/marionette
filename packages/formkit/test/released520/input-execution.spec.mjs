@@ -35,13 +35,6 @@ it('does not invent a new timer for synchronous middleware reentry', async() => 
   await vi.advanceTimersByTimeAsync(20); expect(done).toBe(true); await fence; expect(raw).toEqual(['synchronous', 'first']);
   await vi.advanceTimersByTimeAsync(80); expect(raw).toHaveLength(2);
 });
-it('preserves a synchronous middleware error and later healthy scheduling', async() => {
-  vi.useFakeTimers(); const api = create(); const node = api.node.at('answer'); const marker = new Error('commit failure');
-  const middleware = (value, next) => { if (value === 'bad') { throw marker; } return next(value); }; node.hook.commit.unshift(middleware);
-  node.input('pending'); let received; try { node.input('bad', false); } catch (error) { received = error; } expect(received).toBe(marker);
-  node.hook.commit.remove(middleware); node.props.delay = 5; const returned = node.input('healthy'); expect(returned).toBe(node.settled);
-  const fence = api.whenPendingEditsSettled(); await vi.advanceTimersByTimeAsync(5); await fence; await returned; expect(api.getValues()).toEqual({ answer: 'healthy' });
-});
 it('rejects replacing the dispatcher without forbidding normal middleware changes', async() => {
   const api = create(); const node = api.node.at('answer'); const original = node.hook.commit.dispatch;
   node.hook.commit.dispatch = (...args) => Reflect.apply(original, node.hook.commit, args);

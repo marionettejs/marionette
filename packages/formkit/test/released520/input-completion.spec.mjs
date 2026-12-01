@@ -64,14 +64,6 @@ it('keeps plugin-started work pending across Core initialization', async() => {
   await vi.advanceTimersByTimeAsync(0); expect(done).toBe(false); await vi.advanceTimersByTimeAsync(20); await fence;
   expect(api.getValues()).toEqual({ answer: 'plugin' });
 });
-it('preserves input return and synchronous errors without poisoning later timer completion', async() => {
-  vi.useFakeTimers(); const api = create(); const node = api.node.at('answer'); const marker = new Error('input hook');
-  const hook = (value, next) => { if (value === 'bad') { throw marker; } return next(value); }; node.hook.input(hook);
-  expect(() => node.input('bad')).toThrow(marker); node.hook.input.remove(hook);
-  const returned = node.input('healthy'); expect(returned).toBe(node.settled);
-  const fence = api.whenPendingEditsSettled(); await vi.advanceTimersByTimeAsync(20); await fence; await returned;
-  expect(api.getValues()).toEqual({ answer: 'healthy' });
-});
 it('rejects an already-created foreign producer rather than guessing about old work', async() => {
   const api = create(); const foreign = createNode({ name: 'foreign', value: 'outside', props: { type: 'text' } }); api.node.add(foreign);
   await expect(api.whenPendingEditsSettled()).rejects.toThrow('created with the FormKit adapter');

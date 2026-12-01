@@ -43,11 +43,11 @@ function install(node, completionScope) {
   function dispatch(...args) {
     // Initialization and synchronous input/add/calm commits do not execute a timer.
     const executing = node.isCreated && !state.depth ? state.pending : false;
-    try { return Reflect.apply(originalDispatch, this, args); } finally {
-      // Middleware can schedule/cancel/replace work before or after calling next.
-      // Retire only the generation that entered this dispatch, never its successor.
-      if (executing && state.pending === executing) { state.pending = false; notify(); }
-    }
+    const result = Reflect.apply(originalDispatch, this, args);
+    // Middleware can schedule/cancel/replace work before or after calling next.
+    // Retire only the generation that entered this dispatch, never its successor.
+    if (executing && state.pending === executing) { state.pending = false; notify(); }
+    return result;
   }
   dispatcher.dispatch = dispatch;
   const dispose = () => {

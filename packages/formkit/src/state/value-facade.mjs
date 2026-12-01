@@ -56,7 +56,10 @@ export function installValueFacade({node, el, metrics, signal, hasListeners, pub
     const origin = name === 'resetForm' ? 'reset' : 'programmatic';
     const before = name === 'resetForm' ? (count('resetComparisonSnapshots'),cloneAny(node.value)) : undefined;
     const outer = operation;operation = {source: origin};const leave = getTracker()?.enter(origin);
-    try {return callback();} finally {leave?.();operation = outer;source = origin;if (name === 'resetForm') {dirty = !eq(before,node.value);} if (!outer) {committed({origin: node});}}
+    let result;
+    try {result = callback();} finally {leave?.();operation = outer;}
+    source = origin;if (name === 'resetForm') {dirty = !eq(before,node.value);} if (!outer) {committed({origin: node});}
+    return result;
   };
   const setValues = (values,options = {})=>{
     if (signal.aborted) {return;}
@@ -66,7 +69,8 @@ export function installValueFacade({node, el, metrics, signal, hasListeners, pub
     }
     const changed = !eq(candidate,node.value),previous = operation;operation = {source: options.source ?? 'programmatic'};
     const leave = getTracker()?.enter('programmatic');
-    try {if (changed) {node.input(candidate,false);}} finally {leave?.();operation = previous;dirty = false;}
+    try {if (changed) {node.input(candidate,false);}} finally {leave?.();operation = previous;}
+    dirty = false;
     if (changed && options.notify !== false) {emitChange(options.source ?? 'programmatic');}
     source = 'programmatic';emitState();
   };

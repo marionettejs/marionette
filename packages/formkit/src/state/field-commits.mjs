@@ -77,25 +77,18 @@ export function createFieldCommitTracker(root, metrics, owner) {
     flushScheduled = true; const lifetime = cycle;
     queueMicrotask(() => {
       if (!active || dead || lifetime !== cycle) { return; }
-      flushScheduled = false; flushing = true; const jobs = queue; queue = []; let index = 0;
-      try {
-        for (; index < jobs.length; index++) {
-          const job = jobs[index];
-          for (const observer of job.targets) {
-            if (!observer.live || !job.record.live || !contributes(job.record.node) || dead) { continue; }
-            if (job.failed) { for (const target of job.targets) { close(target); } rejectWaiters(job.error); throw job.error; }
-            try {
-              const fact = Object.freeze({ node: job.record.node, generation: job.generation, path: job.path, source: job.source,
-                changed: job.changed, value: copy(job.value), previous: copy(job.previous) });
-              if (!active || dead || lifetime !== cycle || !observer.live || !job.record.live) { continue; }
-              Reflect.apply(observer.callback, undefined, [fact]);
-            } catch (error) { close(observer); if (lifetime === cycle) { rejectWaiters(error); } throw error; }
-          }
+      flushScheduled = false; flushing = true; const jobs = queue; queue = [];
+      for (const job of jobs) {
+        for (const observer of job.targets) {
+          if (!observer.live || !job.record.live || !contributes(job.record.node) || dead) { continue; }
+          if (job.failed) { for (const target of job.targets) { close(target); } rejectWaiters(job.error); throw job.error; }
+          const fact = Object.freeze({ node: job.record.node, generation: job.generation, path: job.path, source: job.source,
+            changed: job.changed, value: copy(job.value), previous: copy(job.previous) });
+          if (!active || dead || lifetime !== cycle || !observer.live || !job.record.live) { continue; }
+          Reflect.apply(observer.callback, undefined, [fact]);
         }
-      } finally {
-        if (active && !dead && lifetime === cycle) { queue = [...jobs.slice(index + 1), ...queue]; }
-        flushing = false; scheduleFlush(); scheduleCheck(); stopIfUnused();
       }
+      flushing = false; scheduleFlush(); scheduleCheck(); stopIfUnused();
     });
   }
   function captureFailure(error, record, targets = [...observers]) {
@@ -133,57 +126,53 @@ export function createFieldCommitTracker(root, metrics, owner) {
   }
   function start() {
     if (active || dead) { return; } active = true; cycle++;
-    try {
-      walk(root, node => track(node));
-      if (owner && active && !dead) {
-        for (const node of owner.nodes) { trackOwned(node); }
-        releaseOwner = owner.watch((kind, node) => {
-          if (kind === 'add') { trackOwned(node); } else { retireOwned(node); }
-          revision++; scheduleCheck();
-        });
-      }
-      rootReceipts.push(root.on('child.deep', event => { walk(event.payload, node => track(node)); revision++; scheduleCheck(); }, 'unshift'));
-      rootReceipts.push(root.on('childRemoved.deep', event => { walk(event.payload, node => { if (!contributes(node)) { retire(records.get(node)); } }); revision++; scheduleCheck(); }, 'unshift'));
-      rootReceipts.push(root.on('input.deep', event => {
-        const record = records.get(event.origin); if (!record?.live || !contributes(event.origin)) { return; }
-        revision++;
-        if (event.origin.type === 'input' && event.origin !== root) { record.input = observers.size ? { source: originOf(event.origin) } : null; }
-        scheduleCheck();
-      }));
-      rootReceipts.push(root.on('commitRaw.deep', event => {
-        const record = records.get(event.origin); if (!record?.live || !contributes(event.origin)) { return; }
-        revision++;
-        if (event.origin.type === 'input' && event.origin !== root && observers.size) {
-          const input = record.input; record.input = null;
-          try {
-            const value = copy(event.payload), previous = record.snapshot, ready = record.ready;
-            if (!active || dead || !record.live) { return; }
-            record.snapshot = value; record.ready = true;
-            if (ready) {
-              const path = pathOf(event.origin);
-              if (path) {
-                queue.push({ record, generation: record.generation, targets: [...observers], path, source: input?.source ?? originOf(event.origin),
-                  value, previous, changed: !sameValue(previous, value) }); count('fieldCommitEvents'); scheduleFlush();
-              }
+    walk(root, node => track(node));
+    if (owner && active && !dead) {
+      for (const node of owner.nodes) { trackOwned(node); }
+      releaseOwner = owner.watch((kind, node) => {
+        if (kind === 'add') { trackOwned(node); } else { retireOwned(node); }
+        revision++; scheduleCheck();
+      });
+    }
+    rootReceipts.push(root.on('child.deep', event => { walk(event.payload, node => track(node)); revision++; scheduleCheck(); }, 'unshift'));
+    rootReceipts.push(root.on('childRemoved.deep', event => { walk(event.payload, node => { if (!contributes(node)) { retire(records.get(node)); } }); revision++; scheduleCheck(); }, 'unshift'));
+    rootReceipts.push(root.on('input.deep', event => {
+      const record = records.get(event.origin); if (!record?.live || !contributes(event.origin)) { return; }
+      revision++;
+      if (event.origin.type === 'input' && event.origin !== root) { record.input = observers.size ? { source: originOf(event.origin) } : null; }
+      scheduleCheck();
+    }));
+    rootReceipts.push(root.on('commitRaw.deep', event => {
+      const record = records.get(event.origin); if (!record?.live || !contributes(event.origin)) { return; }
+      revision++;
+      if (event.origin.type === 'input' && event.origin !== root && observers.size) {
+        const input = record.input; record.input = null;
+        try {
+          const value = copy(event.payload), previous = record.snapshot, ready = record.ready;
+          if (!active || dead || !record.live) { return; }
+          record.snapshot = value; record.ready = true;
+          if (ready) {
+            const path = pathOf(event.origin);
+            if (path) {
+              queue.push({ record, generation: record.generation, targets: [...observers], path, source: input?.source ?? originOf(event.origin),
+                value, previous, changed: !sameValue(previous, value) }); count('fieldCommitEvents'); scheduleFlush();
             }
-          } catch (error) { if (active && !dead && record.live) { record.ready = false; captureFailure(error, record); } }
-        }
-        scheduleCheck();
-      })); receiptsChanged();
-    } catch (error) { try { stop(); } catch { /* Setup retains its original error. */ } throw error; }
+          }
+        } catch (error) { if (active && !dead && record.live) { record.ready = false; captureFailure(error, record); } }
+      }
+      scheduleCheck();
+    })); receiptsChanged();
   }
   function observe(callback) {
     if (typeof callback !== 'function') { throw new TypeError('observeFieldCommits requires a callback.'); }
     if (dead) { return () => {}; } start(); const lifetime = cycle;
-    try {
-      for (const record of [...records.values()]) {
-        if (record.node.type === 'input' && record.node !== root && !record.ready) {
-          const value = copy(record.node.value);
-          if (!active || dead || lifetime !== cycle) { return () => {}; }
-          if (record.live) { record.snapshot = value; record.ready = true; }
-        }
+    for (const record of [...records.values()]) {
+      if (record.node.type === 'input' && record.node !== root && !record.ready) {
+        const value = copy(record.node.value);
+        if (!active || dead || lifetime !== cycle) { return () => {}; }
+        if (record.live) { record.snapshot = value; record.ready = true; }
       }
-    } catch (error) { stopIfUnused(); throw error; }
+    }
     if (!active || dead || lifetime !== cycle) { return () => {}; }
     const observer = { callback, live: true }; observers.add(observer);
     if (metrics.enabled) { metrics.fieldCommitObservers = observers.size; }

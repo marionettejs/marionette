@@ -87,6 +87,12 @@ attributes or section classes without clearing entries added by plugins.
 input and `errors: []` to clear declared errors. Show a new field View to change
 its identity, type, default value, or setup hooks.
 
+Configured DOM operations, component factories, and synchronous lifecycle and
+observer callbacks must return normally. An exception aborts the operation;
+rollback, remaining cleanup after a throw, and continued use of partial instances
+are unsupported. Ordinary View destruction releases owned resources when its
+cleanup callbacks return normally.
+
 ## Form layout and actions
 
 The ordinary form View owns its template, Regions, attributes and actions.
@@ -210,17 +216,15 @@ shared backing buffers are preserved within each snapshot, with no shared mutabl
 copy between recipients. File/Blob values retain immutable
 file-data handles; custom expando properties are outside that data contract.
 Callable or opaque objects cannot be captured. Initial unsupported captures throw
-from registration; later capture failures and callback errors preserve their
-identity, end the affected subscriptions and reject current fences. Delivery stops
-at the first throwing observer for that fact; later recipients do
-not receive that fact, while surviving observers can receive subsequent facts.
+from registration; later capture failures end the affected subscriptions and reject
+current fences. Observer callbacks must return normally. A synchronous callback
+exception aborts delivery; continuing that observation session is unsupported.
 Errors from a retired observation session do not reject a new session's fence.
 Core constructor initialization (before its public `isCreated` flag becomes true)
 is labeled programmatic, including new fields rendered inside opaque component
 children. Later direct Core writes remain unknown unless an explicit adapter
 operation establishes their origin. Core commits are not rolled back. Queued errors retain normal asynchronous
-reporting. A new
-healthy observation/fence can be started afterward.
+reporting.
 
 The disposer is idempotent. Form destruction cancels queued delivery and rejects
 waiting fences with `AbortError`. Aborting a fence rejects only that wait with the
@@ -269,10 +273,10 @@ instead of reusing the callback argument.
 Every operation returns a promise. Without `onError`, callers must handle rejection.
 An explicit `onError` reports once per failed/coalesced operation and owns notification
 for fire-and-forget requests. Awaiting the operation still rejects with the original
-error; a throwing reporter cannot replace it. A later request/flush retries after a
+error when the reporter returns normally. A later request/flush retries after a
 transient failure rather than retaining a permanent error latch. An independently
-throwing field observer still follows its documented terminal subscription contract;
-this value controller neither hides that error nor silently resubscribes it.
+throwing field observer aborts its delivery; this value controller neither hides
+that error nor silently resubscribes it.
 
 The controller retires on owner destruction or explicit dispose. Pending and later
 requests reject with AbortError, and no late value write occurs. With `onError`,
@@ -352,6 +356,11 @@ Treat schemas, component libraries and configuration as trusted application code
 Schema expressions can call functions you expose, and `FormKitLazyProvider` can
 import a module from its `configFile` URL. Pass untrusted strings as data.
 
+Root tokens resolve declared data, context, and enclosing loop or slot aliases.
+Inherited `Object.prototype` names such as `$constructor` and `$toString` are not
+implicit tokens. Explicitly supplied names and object methods, including
+`$record.describe()` and `$label.toUpperCase()`, retain their receivers.
+
 ```js
 const fragment = profile.form.schema([
   { $el: 'h2', children: '$heading' },
@@ -380,7 +389,10 @@ nested component factories, and `getPlugins()` supplies icon handlers. The direc
 helper exports also accept that environment as a second argument. Messages follow
 visible Core context messages, summary links navigate to fields, and icons use
 configured loaders with a conservative SVG vocabulary. Summaries include visible
-validation and error messages, excluding informational UI messages. These
+validation and error messages, excluding informational UI messages. A submit with
+visible errors opens the summary. A submit without errors leaves an unopened
+summary hidden; once opened, it continues reflecting visible errors. Use `forceShow`
+to show errors before submitting. These
 factories do not
 provide Vue/React injection or framework slots.
 

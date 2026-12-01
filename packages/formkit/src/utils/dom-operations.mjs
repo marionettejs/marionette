@@ -15,9 +15,8 @@ export function removeNode(Dom, node) {
 }
 export function applyStyle(Dom, element, next, previous = {}, reset = false) {
   if (reset) { Dom.setAttributes(element, { style: null }); }
-  // Normalize lazily, preserving the original check/apply ordering. A later
-  // membership check or conversion error cannot undo completed removals.
-  let probe, failed = false;
+  // Normalize lazily, preserving priorities and unrelated provider styles.
+  let probe;
   const apply = (key, value, remove = false) => {
     if (!probe) {
       probe = Dom.createElement('span');
@@ -29,23 +28,13 @@ export function applyStyle(Dom, element, next, previous = {}, reset = false) {
     const normalized = probe.getAttribute('style');
     if (element.getAttribute('style') !== normalized) { Dom.setAttributes(element, { style: normalized }); }
   };
-  try {
-    for (const key of Object.keys(previous)) {
-      if (!(key in next)) { apply(key, undefined, true); }
-    }
-    for (const [key, value] of Object.entries(next)) {
-      if (previous[key] !== value) { apply(key, value); }
-    }
-  } catch (error) {
-    failed = true;
-    throw error;
-  } finally {
-    if (failed) {
-      try { if (probe) { Dom.detachEl(probe); } } catch {
-        // Releasing the temporary normalizer must not replace the original error.
-      }
-    } else if (probe) { Dom.detachEl(probe); }
+  for (const key of Object.keys(previous)) {
+    if (!(key in next)) { apply(key, undefined, true); }
   }
+  for (const [key, value] of Object.entries(next)) {
+    if (previous[key] !== value) { apply(key, value); }
+  }
+  if (probe) {Dom.detachEl(probe);}
 }
 export function displayContents(Dom, element) { applyStyle(Dom, element, { display: 'contents' }); }
 

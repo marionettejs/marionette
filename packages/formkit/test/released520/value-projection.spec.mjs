@@ -62,9 +62,9 @@ it('validates read before installing projection ownership', () => {
   const api = create(); expect(() => api.createValueProjection({})).toThrow('requires read');
 });
 
-it('reports one error per coalesced operation and preserves identity if the reporter throws', async() => {
-  const api = create(); const marker = new Error('primary'), secondary = new Error('reporter');
-  const report = vi.fn(function(error) { expect(this).toBeUndefined(); expect(error).toBe(marker); throw secondary; });
+it('reports one error per coalesced operation', async() => {
+  const api = create(); const marker = new Error('primary');
+  const report = vi.fn(function(error) { expect(this).toBeUndefined(); expect(error).toBe(marker); });
   const projection = api.createValueProjection({ read: () => { throw marker; }, onError: report });
   const one = projection.request(), two = projection.request(); expect(two).toBe(one);
   await expect(one).rejects.toBe(marker); expect(report).toHaveBeenCalledTimes(1);

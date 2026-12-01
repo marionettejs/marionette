@@ -1,6 +1,32 @@
 import assert from 'node:assert/strict';
 import { sampleServerErrors } from './summary-fixture.mjs';
 
+export async function validSubmissionSummary(browser, arm, origin) {
+  const page = await browser.newPage(), errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
+    await page.goto(`${origin}/?scenario=validation-summary&arm=${arm}`);
+    await page.waitForFunction(() => window.receipt && document.querySelector('#summary-email'));
+    await page.locator('#summary-name').fill('Example Person');
+    await page.locator('#summary-email').fill('someone@example.test');
+    const send = page.getByRole('button', {name: 'Send', exact: true});
+    await send.click();
+    await page.waitForFunction(() => window.receipt.submissions.length === 1);
+    await page.evaluate(() => window.receipt.rejectSave());
+    await page.locator('[data-server-errors]').getByText(sampleServerErrors.form, {exact: true}).waitFor({state: 'visible'});
+    const summary = page.locator('[aria-live="polite"] a[href="#summary-email"]');
+    assert.equal(await summary.count(), 0, 'A valid Save must not expose later errors in the summary');
+    await send.click();
+    await summary.waitFor({state: 'visible'});
+    assert.equal(await summary.textContent(), sampleServerErrors.email);
+    await page.evaluate(() => window.receipt.destroy());
+    assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
+    assert.deepEqual(errors, []);
+    return {validSaveKeptSummaryHidden: true, laterErrorsStayedQuiet: true, nextSubmitOpenedSummary: true, cleanTeardown: true};
+  } finally {await page.close();}
+}
+
 export async function validationSummary(browser, arm, origin) {
   const page = await browser.newPage();
   const pageErrors = [];

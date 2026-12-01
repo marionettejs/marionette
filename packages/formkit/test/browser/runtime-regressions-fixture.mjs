@@ -2,6 +2,9 @@ import {Region, View} from 'marionette';
 import {attachFormKit} from '@mnjs/formkit';
 
 const receipt = window.receipt = {changes: [], fieldChanges: [], nativeChanges: [], submissions: [], releases: [], destroyedEditors: 0};
+class Record {
+  describe() {return 'Prototype method';}
+}
 const Editor = View.extend({template: () => '<input id="hosted-editor" value="Original editor">', onDestroy() {receipt.destroyedEditors++;}});
 const owner = new View({tagName: 'form',
   template: () => '<div data-fields></div><div data-future></div><button id="save" type="submit">Save</button>',
@@ -18,8 +21,10 @@ const panel = owner.showChildView('fields', form.schema([
   {$formkit: 'text', name: 'answer', id: 'answer', value: 'Original', config: {delay: 80},
     onChange: value => receipt.fieldChanges.push(value), attrs: {onChange: event => receipt.nativeChanges.push(event.type)}},
   {$el: 'output', attrs: {id: 'derived'}, children: '$wrap($values.answer).label'},
+  {$el: 'output', attrs: {id: 'implicit-token'}, children: '$constructor'},
+  {$el: 'output', attrs: {id: 'explicit-method'}, children: '$toString() + "/" + $record.describe() + "/" + $record.label.toUpperCase()'},
   {$cmp: 'Editor'},
-], {data: {wrap: label => ({label})}, views: {Editor}}));
+], {data: {wrap: label => ({label}), toString: () => 'Explicit', record: Object.assign(new Record(), {label: 'string method'})}, views: {Editor}}));
 Object.assign(receipt, {
   form, panel,
   restore(method) {

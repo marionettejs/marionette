@@ -59,18 +59,6 @@ function changedEntries(next,previous) {
 }
 
 export function createField(node,spec,view,initial,renderDefault,present,ownerEl) {
-  try {
-    return initializeField(node,spec,view,initial,renderDefault,present,ownerEl);
-  } catch (error) {
-    // A field that never reached its owner cannot remain in the form's Core tree.
-    if (node.context) {
-      try {node.destroy();} catch { /* Preserve the construction error. */ }
-    }
-    throw error;
-  }
-}
-
-function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
   const Dom = view._formKitDom, el = ownerEl ?? Dom.createElement('div');Dom.setAttributes(el, {'data-mnjs-formkit-field': String(node.name)});
   const initialVisibility = nativeProps(spec,node.props.definition);
   const initialDefinitionProps = node.props.definition.props ?? [];
@@ -100,21 +88,13 @@ function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
           const source = key in locals ? locals : key in (scopeSpec.__schemaScope ?? {}) ? scopeSpec.__schemaScope : scopeSpec.__schemaData;
           return source?.[key];
         });
-        try {
-          nextRenderer = renderSections({allowRawHtml: false,Dom,host: nextHost,schema,context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,currentLibrary),data});
-          nextObserver.watch(()=>nextRenderer.update());
-          if (host) {
-            const previousObserver = observer, previousRenderer = active;
-            observer = undefined;active = undefined;
-            previousObserver?.kill();previousRenderer?.destroy();Dom.replaceEl(nextHost,host);
-          } else {insertNode(Dom,parent,nextHost,before);}
-        } catch (error) {
-          // The replacement is not owned by the controller until installation succeeds.
-          try {nextObserver.kill();} catch { /* Preserve the installation error. */ }
-          try {nextRenderer?.destroy();} catch { /* Preserve the installation error. */ }
-          try {if (nextHost.parentNode) {removeNode(Dom,nextHost);}} catch { /* Preserve the installation error. */ }
-          throw error;
-        }
+        nextRenderer = renderSections({allowRawHtml: false,Dom,host: nextHost,schema,context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,currentLibrary),data});
+        nextObserver.watch(()=>nextRenderer.update());
+        if (host) {
+          const previousObserver = observer, previousRenderer = active;
+          observer = undefined;active = undefined;
+          previousObserver?.kill();previousRenderer?.destroy();Dom.replaceEl(nextHost,host);
+        } else {insertNode(Dom,parent,nextHost,before);}
         host = nextHost;active = nextRenderer;observer = nextObserver;
       };
       const controller = {name,update,setScope(next) {scopeSpec = next;active?.refresh();},refresh() {if (!closed) {active?.refresh();}},refreshScope() {if (!closed) {active?.update();}},destroy(remove = true,bulkRemovalRoot) {if (closed) {return;}closed = true;observer?.kill();active?.destroy(remove,bulkRemovalRoot);if (remove) {removeNode(Dom,host);}slotControllers.delete(controller);}};
@@ -249,7 +229,7 @@ function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
   const inputReceipt = node.on('modelUpdated',()=>{field.spec.onInputRaw?.(node.context?.value,node);field.spec.onInput?.(node.context?.value,node);if (isModeled(field.spec)) {const value = shallowClone(node.value);field.spec.onUpdateModelValue?.(value);field.spec['onUpdate:modelValue']?.(value);field.spec.onChange?.(value,node);}});
   const schemaReceipt = node.on('schema',event=>{if (event.origin !== node || dead || schemaQueued) {return;}schemaQueued = true;queueMicrotask(()=>{schemaQueued = false;if (!dead) {redraw(field.spec);}});});
   queueMicrotask(notifyMounted);
-  try {spec.onNode?.(node);renderer = renderFieldSections(schemaFor(node,spec.sectionsSchema),spec.library);field.update(spec);present?.(el);return field;} catch (error) {try {field.destroy();} catch { /* Preserve the construction error. */ } throw error;}
+  spec.onNode?.(node);renderer = renderFieldSections(schemaFor(node,spec.sectionsSchema),spec.library);field.update(spec);present?.(el);return field;
 }
 
 const generalProps = new Set([...runtimeProps,'label','help','disabled','validationVisibility','slots','definition','defaultValue','onUpdateModelValue','onChange','sync','dynamic','ignore','preserve']);
@@ -307,13 +287,7 @@ export function createFieldNode(view,parent,spec,initial,configScope = view._con
   if (props.validationVisibility === undefined) {delete props.validationVisibility;}
   if (attrs.validationVisibility === undefined) {delete attrs.validationVisibility;}
   const releaseName = !props.ignore && spec.name != null && view.claimFieldName?.(parent,String(spec.name));
-  let node;
-  try {
-    node = createNode({parent: props.ignore ? null : parent,plugins: [completion.plugin,...(scopedOptions ? [...(view[diagnostics].enabled ? [view._countCore] : []),...(scopedOptions.plugins ?? [])] : view.plugins),...(spec.plugins ?? [])],index: spec.index,sync: !!(spec.sync ?? spec.dynamic),config: {...(scopedOptions ? scopedOptions.config : {...(view.config.rootConfig ? {rootConfig: view.config.rootConfig} : {}),...(props.ignore ? view.config : {})}),...spec.config},name: spec.name,value,props: {...props,type,attrs,__root: domRoot,id: props.id ?? view.nextFieldId(),__slots: Array.isArray(children) ? {default: ()=>[]} : Object.fromEntries(Object.keys(children ?? {}).map(name=>[name,name === 'default' ? ()=>[] : true]))}});
-  } catch (error) {
-    if (releaseName) {releaseName();}
-    throw error;
-  }
+  const node = createNode({parent: props.ignore ? null : parent,plugins: [completion.plugin,...(scopedOptions ? [...(view[diagnostics].enabled ? [view._countCore] : []),...(scopedOptions.plugins ?? [])] : view.plugins),...(spec.plugins ?? [])],index: spec.index,sync: !!(spec.sync ?? spec.dynamic),config: {...(scopedOptions ? scopedOptions.config : {...(view.config.rootConfig ? {rootConfig: view.config.rootConfig} : {}),...(props.ignore ? view.config : {})}),...spec.config},name: spec.name,value,props: {...props,type,attrs,__root: domRoot,id: props.id ?? view.nextFieldId(),__slots: Array.isArray(children) ? {default: ()=>[]} : Object.fromEntries(Object.keys(children ?? {}).map(name=>[name,name === 'default' ? ()=>[] : true]))}});
   if (releaseName) {node.on('destroyed',releaseName);}
   if (configScope) {view._configScopes.set(node,configScope);}
   return node;
@@ -385,19 +359,16 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
     scope._ending = true;
     stopAttachment();
     unsubscribe();
-    try {
-      if (bulkRemovalRoot) {
-        scope._layoutController?.[destroyWithRemovalRoot](bulkRemovalRoot);
-      } else {
-        scope._layoutController?.destroy();
-      }
-      for (const field of scope.fields.values()) {field.disposeView(removeDom, bulkRemovalRoot);}
-    } finally {
-      for (const field of scope.fields.values()) {field.disposeNodes();}
-      scope.fields.clear();
-      scope._anonymousKeys = new WeakMap();
-      if (removeDom) {removeNode(Dom, anchor);}
+    if (bulkRemovalRoot) {
+      scope._layoutController?.[destroyWithRemovalRoot](bulkRemovalRoot);
+    } else {
+      scope._layoutController?.destroy();
     }
+    for (const field of scope.fields.values()) {field.disposeView(removeDom, bulkRemovalRoot);}
+    for (const field of scope.fields.values()) {field.disposeNodes();}
+    scope.fields.clear();
+    scope._anonymousKeys = new WeakMap();
+    if (removeDom) {removeNode(Dom, anchor);}
   };
   const refresh = ()=>{if (!dead) {scope._layoutController?.updateData(current?.data ?? {});}};
   const changed = ()=>{if (dead || pending) {return;}pending = true;queueMicrotask(()=>{pending = false;refresh();});};
@@ -417,10 +388,7 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
       createLayoutController({form: scope,schema: next.schema ?? [],data: scope._schemaData,components: scope.components,slots});
     } else {refresh();}
   };
-  try {update(props);attached();queueMicrotask(attached);} catch (error) {
-    try {dispose();} catch { /* Preserve the schema construction error. */ }
-    throw error;
-  }
+  update(props);attached();queueMicrotask(attached);
   return {update,refresh,destroy(remove = true,root) {if (dead) {return;}removeDom = remove;bulkRemovalRoot = root ?? (remove ? host : undefined);dispose();}};
 }
 
@@ -436,11 +404,7 @@ export function createFormComponents(context, overrides, publish) {
     const present = el=>{displayContents(context._formKitDom,el);for (const child of [...el.childNodes]) {insertNode(context._formKitDom,host.parentNode,child,host);}};
     const renderDefault = hasChildren && !namedSlots ? (target,before,data)=>renderSlot('default',target,before,data) : undefined;
     const field = createField(node,spec,context,undefined,renderDefault,present);
-    try {insertNode(context._formKitDom,host,field.el);} catch (error) {
-      // The schema renderer has not received the field owner yet.
-      try {field.destroy();} catch { /* Preserve the placement error. */ }
-      throw error;
-    }
+    insertNode(context._formKitDom,host,field.el);
 
     return {update: next=>{field.update({...next,name,children: spec.children,__schemaScope: locals,__schemaData: schemaData});if (legacySlots && !authoredSlots.length) {field.refresh();}},...(authoredSlots.length ? {refresh: ()=>field.refreshSlotScopes()} : {}),destroy: (remove = true)=>{if (remove) {field.destroy();} else {field.disposeView(false);field.disposeNodes(true);}},[destroyWithRemovalRoot]: root=>{field.disposeView(false,root);field.disposeNodes(true);}};
   },...overrides};

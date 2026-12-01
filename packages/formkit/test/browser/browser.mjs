@@ -9,7 +9,7 @@ import { chromium, firefox, webkit } from 'playwright';
 import { build } from 'vite';
 import { stockKitchen } from './kitchen-browser.mjs';
 import { dynamicList } from './dynamic-list-browser.mjs';
-import { validationSummary } from './summary-browser.mjs';
+import { validationSummary, validSubmissionSummary } from './summary-browser.mjs';
 import { standaloneIcon } from './icon-browser.mjs';
 import { pendingSaveReplacement } from './pending-save-browser.mjs';
 
@@ -209,6 +209,7 @@ try {
         cases.stockKitchen = () => stockKitchen(browser, arm, origin);
         cases.dynamicList = () => dynamicList(browser, arm, origin);
         cases.validationSummary = () => validationSummary(browser, arm, origin);
+        cases.validSubmissionSummary = () => validSubmissionSummary(browser, arm, origin);
         cases.standaloneIcon = () => standaloneIcon(browser, arm, origin);
         for (const [scenario, test] of Object.entries(cases)) {
           const identity = { engine, version: browser.version(), arm, scenario };
