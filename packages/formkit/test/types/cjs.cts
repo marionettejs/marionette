@@ -1,3 +1,4 @@
+import type { NativeFormOptions } from '@mnjs/formkit';
 import marionette = require('marionette');
 import formkit = require('@mnjs/formkit');
 import components = require('@mnjs/formkit/components');
@@ -22,3 +23,21 @@ void scope.then(value => {
 const helpers = components.createFormKitHelpers();
 void [title, invalid, helpers];
 owner.destroy();
+
+const lexicalOptions: NativeFormOptions = {
+  data: { heading: 'Hello' },
+  slots: { aside({ parent, before }) { const text = document.createTextNode('Aside'); parent.insertBefore(text, before); return () => text.remove(); } },
+};
+// @ts-expect-error Lexical data must be an object.
+const invalidData: NativeFormOptions = { data: 'Hello' };
+// @ts-expect-error Root slots use the public slot callback contract.
+const invalidSlots: NativeFormOptions = { slots: { aside: 42 } };
+const rowOwner = new marionette.View({ model: { id: 'row-a' } });
+const rows = attached.list('rows');
+rows.row(rowOwner);
+rows.row(rowOwner, rowOwner.model);
+rows.row(rowOwner, 'explicit-key', { index: 0, preserve: true });
+// @ts-expect-error A row requires a View owner.
+rows.row({ id: 'row-b' });
+void [lexicalOptions, invalidData, invalidSlots];
+rowOwner.destroy();
