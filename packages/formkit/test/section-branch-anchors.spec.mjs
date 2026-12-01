@@ -610,7 +610,8 @@ it('keeps the control while a stock prefix icon is customized, toggled and activ
   const field = { name: 'answer', id: 'answer-icon', value: 'draft text', prefixIcon: svg,
     onPrefixIconClick() { clicks++; },
   };
-  const form = show({ host, fields: [field], formProps: { actions: false } });
+  // Empty-icon lookups stay local; this fixture exercises section activation.
+  const form = show({ host, fields: [field], formProps: { actions: false }, iconLoader: () => undefined });
   const flush = () => new Promise(resolve => setTimeout(resolve, 0));
   const ref = el => refValues.push(el);
   const custom = { ...field, sectionsSchema: { prefixIcon: { attrs: { ref } } } };
