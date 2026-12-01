@@ -1,4 +1,4 @@
---- published-react-2.9.0-binding-slice.mjs
+--- published-react-2.10.0-binding-slice.mjs
 +++ adapted-upstream-bindings.mjs
 @@ -1,18 +1,35 @@
 +// Adapted from @formkit/react 2.5.0 published reactiveStore.ts/bindings.ts.

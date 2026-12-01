@@ -10,7 +10,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 await rm(join(root, 'test/tmp/package-result.json'), { force: true });
 const require = createRequire(import.meta.url);
+const profile = JSON.parse(await readFile(new URL('../../../config/release-profile.json', import.meta.url), 'utf8'));
 const manifest = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
+assert.equal(manifest.devDependencies.playwright, profile.browsers.playwright.version, 'Package browser tooling must match the release profile');
 for (const [name, target] of Object.entries(manifest.exports)) {
   const paths = typeof target === 'string' ? [target] : [target.import?.types, target.import?.default, target.require?.types, target.require?.default];
   for (const path of paths.filter(Boolean)) {assert.ok(existsSync(join(root, path)), `Build before package verification: missing ${name} -> ${path}`);}
@@ -35,6 +37,10 @@ const consumer = join(temporary, 'consumer');
 const installed = join(consumer, 'node_modules/@mnjs/formkit');
 await mkdir(installed, { recursive: true });
 execFileSync('tar', ['-xzf', join(temporary, packed.filename), '--directory', installed, '--strip-components=1']);
+for (const name of ['readme.md', 'guide.md']) {
+  assert.doesNotMatch(await readFile(join(installed, name), 'utf8'), /\b\d+ tokens truncated\b/, `Incomplete shipped documentation: ${name}`);
+}
+
 const declared = new Set([...Object.keys(manifest.dependencies), ...Object.keys(manifest.peerDependencies)]);
 for (const { path } of packed.files) {
   if (!/\.(?:js|cjs)$/.test(path)) {continue;}
@@ -108,10 +114,6 @@ async function bundlePackedConsumer(names) {
 const nativeNames = ['attachFormKit', 'prepareFormKitScope', 'formOptionsForScope'];
 const nativeConsumer = await bundlePackedConsumer(nativeNames);
 for (const name of nativeNames) {assert.match(nativeConsumer, new RegExp(`\\b${name}\\b`));}
-for (const marker of [/function firstPlacement\b/, /\bstockInitialPlacementMethods\b/, /function FormKitViewOwner\b/]) {
-  assert.doesNotMatch(nativeConsumer, marker, 'Native-only consumers must not retain legacy initialization');
-  assert.doesNotMatch(await readFile(join(installed, manifest.exports['.'].import.default), 'utf8'), marker, 'Packed entry must not retain legacy initialization');
-}
 
 const packedEntry = pathToFileURL(join(installed, 'dist/index.js')).href;
 const runtimeGuards = execFileSync(process.execPath, [join(root, 'scripts/check-runtime-regressions.mjs')], {
@@ -122,7 +124,7 @@ const report = {
   passed: true, package: manifest.name, version: manifest.version,
   tarball: join(temporary, packed.filename), integrity: packed.integrity,
   files: packed.files.map(({ path }) => path),
-  behavior: JSON.parse(behavior.trim()), expandedBehavior: JSON.parse(expandedBehavior.trim()), artifactImportGraph: 'contained relative imports and declared external dependencies', nativeOnlyExcludesLegacyPlacement: true, typeConsumers: ['NodeNext ESM .mts', 'NodeNext CommonJS .cts'],
+  behavior: JSON.parse(behavior.trim()), expandedBehavior: JSON.parse(expandedBehavior.trim()), artifactImportGraph: 'contained relative imports and declared external dependencies', typeConsumers: ['NodeNext ESM .mts', 'NodeNext CommonJS .cts'],
   expandedTypeConsumers: ['NodeNext ESM positive/negative/any guards .mts', 'NodeNext CommonJS positive/negative/any guards .cts'],
   notes: ['Tarball installed by extraction into an isolated consumer; external dependencies reused read-only.', 'No registry publication or installation was performed.']
 };

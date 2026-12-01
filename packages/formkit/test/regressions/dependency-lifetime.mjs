@@ -60,7 +60,7 @@ try {
   checks.push('equal projection retains Core and DOM while changing dependencies');
   await close();
 
-  // React 2.5 requires an explicit schema-data refresh for external $get changes.
+  // React 2.10.0 requires an explicit schema-data refresh for external $get changes.
   // Vue and this adapter subscribe automatically; pending-event counts are adapter-specific.
   if (arm === 'experiment') {
     const runtime = await import(new URL(process.env.FORMKIT_LIFETIME_ENTRY ?? '../../dist/index.js', root));
