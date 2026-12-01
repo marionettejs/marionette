@@ -118,7 +118,7 @@ try {
   assert.equal(installedManifest.version, expectedVersions.helper);
   cpSync(fixture, consumer, { recursive: true, filter: path => !path.split('/').includes('node_modules') });
   assertIsolated(consumer);
-  // Change only the helper's local locator/integrity; keep every external pin intact.
+  // Replace only the local helper with the verified archive; keep every external pin intact.
   const locator = 'file:../artifact.tgz';
   cpSync(artifact, join(workspace, 'packages/test/artifact.tgz'));
   const consumerManifest = JSON.parse(readFileSync(join(consumer, 'package.json'), 'utf8'));
@@ -139,9 +139,17 @@ try {
   writeFileSync(join(consumer, 'package.json'), `${JSON.stringify(consumerManifest, null, 2)}\n`);
   const consumerLock = JSON.parse(originalLock);
   consumerLock.packages[''].dependencies['@mnjs/test'] = locator;
-  consumerLock.packages['node_modules/@mnjs/test'].resolved = locator;
+  const helperLock = consumerLock.packages['node_modules/@mnjs/test'];
+  if (helperLock.link) {
+    // A directory link lacks package metadata. The packed artifact owns that metadata now.
+    delete helperLock.link;
+    for (const key of ['version', 'license', 'engines', 'peerDependencies', 'peerDependenciesMeta']) {
+      if (Object.hasOwn(installedManifest, key)) { helperLock[key] = installedManifest[key]; }
+    }
+  }
+  helperLock.resolved = locator;
   report.archiveIntegrity = `sha512-${createHash('sha512').update(readFileSync(artifact)).digest('base64')}`;
-  consumerLock.packages['node_modules/@mnjs/test'].integrity = report.archiveIntegrity;
+  helperLock.integrity = report.archiveIntegrity;
   const lockedConsumer = `${JSON.stringify(consumerLock, null, 2)}\n`;
   writeFileSync(join(consumer, 'package-lock.json'), lockedConsumer);
   report.consumerLockSha256 = createHash('sha256').update(lockedConsumer).digest('hex');
