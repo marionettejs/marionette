@@ -150,7 +150,11 @@ function createMessageHelper(args, environment, isSummary) {
     }
     refresh();
   }
-  update(args.props || {});
+  try {update(args.props || {});} catch (error) {
+    // No helper owner has reached the caller; the Core node may be borrowed.
+    closed = true;clear();
+    throw error;
+  }
   const destroy = (remove = true,bulkRemovalRoot)=>{if (closed) {return;}closed = true;clear(remove,bulkRemovalRoot);node = undefined;};
   return {update,destroy,[destroyWithRemovalRoot]: root=>destroy(false,root)};
 }

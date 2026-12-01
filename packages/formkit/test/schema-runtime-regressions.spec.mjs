@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { createMessage } from '@formkit/core';
 import { attachFormKit, defaultConfig } from '@mnjs/formkit';
+import { FormKitSummary as createSummary } from '@mnjs/formkit/components';
 
 const cleanup = [];
 afterEach(() => {for (const close of cleanup.splice(0).reverse()) {close();}});
@@ -90,6 +91,27 @@ it('limits the error summary to validation and error messages', async() => {
   form.setErrors([], {answer: ['Server error']});await tick();
   const summary = host.querySelector('[aria-live="polite"]');
   expect(summary.textContent).toContain('Server error');expect(summary.textContent).not.toContain('Informational notice');
+});
+
+it('releases receipts from a failed Summary factory without destroying its borrowed live node', async() => {
+  const onShow = vi.fn(), onSubmit = vi.fn();
+  const {host, form, show} = open({onSubmit});show(form.field({name: 'answer'}));
+  const node = form.node, field = node.at('answer'), helperHost = host.appendChild(document.createElement('aside'));
+  const on = node.on, off = node.off, receipts = new Set();let registered = 0;
+  // Track acquisitions through Core's public extension/event APIs.
+  node.extend('on', {get: () => (...args) => {const receipt = on(...args);receipts.add(receipt);registered++;return receipt;}});
+  node.extend('off', {get: () => receipt => {off(receipt);receipts.delete(receipt);}});
+  try {
+    expect(() => createSummary({host: helperHost, props: {node, onShow, sectionsSchema: {summary: {$cmp: 'Missing'}}}})).toThrow('Unknown component factory: Missing');
+    form.setErrors([], {answer: ['Later borrowed-node error']});node.emit('submit-raw');await tick();
+    expect(onShow).not.toHaveBeenCalled();expect(registered).toBeGreaterThan(0);expect(receipts.size).toBe(0);
+    expect(helperHost.childNodes).toHaveLength(0);expect(node.at('answer')).toBe(field);
+    await form.submit(new Event('submit', {cancelable: true}));await tick();
+    expect(onSubmit).toHaveBeenCalledTimes(1);expect(onShow).not.toHaveBeenCalled();expect(receipts.size).toBe(0);
+  } finally {
+    for (const receipt of receipts) {off(receipt);}
+    node.extend('on', {get: () => on});node.extend('off', {get: () => off});
+  }
 });
 
 it('keeps delayed rejection in Messages until an invalid attempt and retains the summary latch across reset', async() => {
