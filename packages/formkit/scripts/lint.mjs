@@ -16,6 +16,7 @@ const eslint = new ESLint({
     files: ['packages/formkit/test/**/*.spec.mjs'],
     plugins: { vitest },
     rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['**/src/**'], message: 'Exercise FormKit through its public package exports.' }] }],
       'vitest/no-disabled-tests': 'error',
       'vitest/no-focused-tests': 'error',
       'vitest/valid-describe-callback': 'error',

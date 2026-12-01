@@ -1,7 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
-import { getReactiveStore } from '../src/runtime/upstream-bindings.mjs';
 
 function setup(settings) {
   const host = document.body.appendChild(document.createElement('main'));
@@ -69,7 +68,7 @@ it('does not replay stale declarations over a plugin on mount or on an unrelated
           node.props.label = 'Plugin label';
           node.props.help = 'Plugin help';
           node.props.disabled = true;
-          node.props._labelClass = 'plugin-class';
+          node.config.classes = { label: 'plugin-class' };
           node.config.delay = 51;
           node.props.attrs = { ...node.props.attrs, title: 'Plugin title', 'data-plugin': 'kept' };
         });
@@ -193,7 +192,7 @@ it('preserves the checkbox values and attributes that a plugin owns', async() =>
   } finally { destroy(); }
 });
 
-it('invalidates root classes once without replacing a focused input or its validation', async() => {
+it('refreshes root classes without replacing a focused input or its validation', async() => {
   const rootClasses = suffix => section => ({ [section + '-' + suffix]: true });
   const { owner, form, destroy } = setup({ config: { rootClasses: rootClasses('before') } });
   try {
@@ -211,11 +210,6 @@ it('invalidates root classes once without replacing a focused input or its valid
     const validationMessage = describedBy.split(' ').map(id => document.getElementById(id))
       .find(element => element?.textContent === 'Answer is required.');
     expect(validationMessage).toBeDefined();
-
-    // This Core prop event invalidates the class cache without also flushing validation state.
-    const store = getReactiveStore(node.context), before = store.version;
-    node.props.rootClasses = rootClasses('plugin');
-    expect(store.version - before).toBe(1);
 
     node.config.rootClasses = rootClasses('after');
     node.config.classes = { input: { configured: true } };

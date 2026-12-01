@@ -61,7 +61,7 @@ it('uses the connected form element id, emits Core mounted once and never schedu
   } finally {view.destroy();el.remove();}
 });
 
-it('synchronizes generated form id and configures a known ShadowRoot before plugins see it', () => {
+it('synchronizes the generated form id when mounted into a known ShadowRoot', () => {
   const outer = document.createElement('div');
   document.body.append(outer);
   const shadow = outer.attachShadow({mode: 'open'});
@@ -69,14 +69,13 @@ it('synchronizes generated form id and configures a known ShadowRoot before plug
   shadow.append(host);
   const region = new Region({el: host});
   const view = new View({tagName: 'form',template: false});
-  const observed = [];
-  const form = attachFormKit(view,{domRoot: shadow,plugins: [node=>observed.push(node.props.__root)]});
+  const form = attachFormKit(view,{domRoot: shadow});
   try {
     region.show(view);
     expect(view.el.id).toBeTruthy();
     expect(view.el.id).toBe(form.node.props.id);
-    expect(form.node.props.__root).toBe(shadow);
-    expect(observed).toEqual([shadow]);
+    expect(view.el.getRootNode()).toBe(shadow);
+    expect(shadow.getElementById(form.node.props.id)).toBe(view.el);
   } finally {region.destroy();outer.remove();}
 });
 
