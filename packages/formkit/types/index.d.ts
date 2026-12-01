@@ -17,8 +17,9 @@ type ComponentSchema = Omit<FormKitSchemaComponent, 'children' | 'slots'> & {
 };
 type DOMSchema = Omit<FormKitSchemaDOMNode, 'children'> & { children?: Schema };
 type ConditionalSchema = Omit<FormKitSchemaCondition, 'then' | 'else'> & { then: Schema; else?: Schema };
+type FragmentSchema = { if: string | boolean; children?: Schema };
 type FieldSchema = Omit<FormKitSchemaFormKit, 'children'> & { $formkit: string; children?: Schema };
-export type Schema = FormKitSchemaDefinition | ComponentSchema | DOMSchema | ConditionalSchema | FieldSchema |
+export type Schema = FormKitSchemaDefinition | ComponentSchema | DOMSchema | ConditionalSchema | FragmentSchema | FieldSchema |
   number | false | null | readonly Schema[];
 export type SectionClasses = NonNullable<FormKitConfig['classes']>;
 export type Dispose = (remove?: boolean) => void;

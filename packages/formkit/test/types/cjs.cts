@@ -41,3 +41,5 @@ rows.row(rowOwner, 'explicit-key', { index: 0, preserve: true });
 rows.row({ id: 'row-b' });
 void [lexicalOptions, invalidData, invalidSlots];
 rowOwner.destroy();
+
+attached.schema({ if: '$visible', children: [{ $formkit: 'text', name: 'conditionalAnswer' }] });

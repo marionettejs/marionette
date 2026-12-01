@@ -59,7 +59,9 @@ or `profile.form.reset()` to restore its initial values. Use a field View's
 `updateField()` to change its options in place. Emptying a Region
 destroys the current child by Marionette's normal lifecycle. Calling `render()`
 again on the form View replaces its Region children;
-it is not how you update existing controls. For schema fragments within a form,
+it is not how you update existing controls. Rendering an existing schema fragment
+again retains its hosted Views; use `updateData()` to change its data. For schema
+fragments within a form,
 show the View returned by `form.schema(fragment)` in an ordinary Region.
 
 In an attached form's schema fragment, `$values` reads the whole form and
@@ -90,6 +92,9 @@ its identity, type, default value, or setup hooks.
 The ordinary form View owns its template, Regions, attributes and actions.
 Use a native submit button in that template or a FormKit `submit` field in
 a schema fragment, and delegate the form's submit event to `form.submit(event)`.
+Ordinary submissions suppress duplicate attempts while edits, validation, or an
+asynchronous `onSubmit` are pending. Set `formProps.submitBehavior: 'live'` to allow
+intentional concurrent submissions.
 Add `{ $cmp: 'FormKitMessages' }` to a schema fragment for form-level messages.
 Replace or empty a Region to replace its contents; use `updateData()` on a
 schema fragment or `updateField()` on a field View for in-place updates.
@@ -109,8 +114,9 @@ callback receives `null`. The renderer only removes content it owns.
 
 Field declarations accept both `onUpdateModelValue` and `'onUpdate:modelValue'`,
 including a callback without an explicit `value` or `modelValue`. Both callbacks
-follow the existing queued model-update behavior: initialization, direct Core
-writes and external value updates may invoke them. They are not user-only events.
+follow queued model-update behavior for direct Core writes and external value
+updates. Registration does not replay construction values. These callbacks are
+not user-only events.
 For external state synchronization, `setValues(patch, { notify: false })` suppresses
 `form:change`; it does not suppress field model callbacks. The form event retains
 its `(wholeValues, state, { source })` arguments. Await `node.settled` after an
@@ -282,8 +288,10 @@ a form that never creates it.
 Core's blocking ledger is empty; `errors` contains form-level error messages.
 Field errors remain on their Core nodes. This snapshot does not wait for pending
 input, asynchronous validation, or submission. Use `form:state` on the owning
-View to observe changes. `setErrors()` clears existing errors before setting the
-supplied form and field errors; `setErrors([], {})` clears them.
+View to observe changes. `setErrors()` replaces errors from the form's Core
+set-errors source while preserving declaration and plugin error sources. Calling
+`setErrors([], {})` clears that source, including errors queued for unmounted
+fields. Reset also clears queued field errors.
 
 ## Own groups and repeated rows
 
@@ -310,8 +318,9 @@ list.follow(collectionView);
 
 `follow(collectionView)` uses the source collection's DataApi order for the Core
 payload, independent of presentation sorting/filtering. It listens to
-`render:children` and retains surviving row nodes and pending edits during
-reorders. It does not create row Views or reconcile business identity. One live
+source collection notifications and `render:children`, retaining surviving row
+nodes and pending edits during reorders even with `sortWithCollection: false`.
+It does not create row Views or reconcile business identity. One live
 CollectionView can be followed per list. The CollectionView owns its child Views;
 normal destruction removes rows. Remove manually declared rows before projecting
 an empty list. Reordering Core indices is separate from changing row keys.
@@ -370,7 +379,9 @@ node; explicit helper `props.node` takes precedence. `getComponents()` supplies
 nested component factories, and `getPlugins()` supplies icon handlers. The direct
 helper exports also accept that environment as a second argument. Messages follow
 visible Core context messages, summary links navigate to fields, and icons use
-configured loaders with a conservative SVG vocabulary. These factories do not
+configured loaders with a conservative SVG vocabulary. Summaries include visible
+validation and error messages, excluding informational UI messages. These
+factories do not
 provide Vue/React injection or framework slots.
 
 ## Load configuration with an Application
@@ -426,10 +437,14 @@ and pass that root through `domRoot` when attaching the new form.
   ShadowRoot, and `defaultConfig: false` for an explicitly supplied raw pipeline.
 
 The default pipeline installs stock inputs, bindings, validation, i18n and theme
-support. `defaultConfig(options)` prepares that configuration for reuse. Keep a
-prepared result and its consuming form in the same module-format graph. Raw
-pipelines must supply their own form definition, library, bindings and context.
-No browser framework runtime is required.
+support. `defaultConfig(options)` prepares that configuration for reuse, including
+when it passes between the package's ESM and CommonJS entries in the same JavaScript
+realm. Raw pipelines must supply their own form definition, library, bindings and
+context. With `defaultConfig: false`, `FormKitIcon` needs an explicit loader or a
+configured theme handler; it does not add its own fallback pipeline.
+The `bindings` export supplies the portable Core context for an explicit raw
+pipeline; ordinary forms already install it. No browser framework runtime is
+required.
 
 ## Build and test from source
 
@@ -503,8 +518,10 @@ Namespace creation and text/comment operations use owner-document primitives whe
 the DomApi interface has no equivalent. FormKit retains normalized live property,
 listener and focus behavior rather than treating these as plain attributes.
 
-Use `innerHTML` only for trusted markup in a dedicated section without managed
-children, such as a built-in icon. The captured provider's `setUnsafeHtml` writes
+Layouts and authored schema slots reject `innerHTML`, including bound values.
+Use `innerHTML` only for trusted markup in a dedicated definition section without
+managed children, such as a built-in icon. The captured provider's `setUnsafeHtml`
+writes
 it without renderer dispatch or sanitization. Do not mix it with ordinary
 children; keep ordinary text as text. The separate
 `FormKitIcon` helper still sanitizes SVG.
