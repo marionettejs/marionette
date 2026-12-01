@@ -3,6 +3,7 @@ import { openDynamicList } from './dynamic-list-fixture.mjs';
 import { showNativeSchemaForm } from './native-schema-fixture.mjs';
 import { openValidationSummary } from './summary-fixture.mjs';
 import { openStandaloneIcon } from './icon-fixture.mjs';
+import { openPendingSaveFixture } from './pending-save-fixture.mjs';
 
 const params = new URLSearchParams(location.search);
 const host = document.querySelector('#host');
@@ -88,6 +89,9 @@ if (params.get('scenario') === 'stock-kitchen') {
 } else if (params.get('scenario') === 'validation-summary') {
   toggle.hidden = true;
   window.receipt = await openValidationSummary(host, params.get('arm'));
+} else if (params.get('scenario') === 'pending-save') {
+  toggle.hidden = true;
+  window.receipt = await openPendingSaveFixture(host);
 } else if (params.get('scenario') === 'standalone-icon') {
   toggle.hidden = true;
   window.receipt = await openStandaloneIcon(host, params.get('arm'));

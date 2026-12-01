@@ -1,3 +1,4 @@
+import { getNode } from '@formkit/core';
 import { showNativeSchemaForm } from './native-schema-fixture.mjs';
 
 const textLabels = {
@@ -29,7 +30,14 @@ export const stockCases = [
 export async function openFixture(host, arm) {
   const submissions = [];
   const onSubmit = value=>submissions.push(structuredClone(value));
-  const schema = structuredClone(stockCases);
+  const consent = new URLSearchParams(host.ownerDocument.location.search).get('case') === 'consent';
+  const schema = structuredClone(consent ? [
+    field('checkbox', {
+      name: 'consent', id: 'field-consent', label: 'Consent', value: false,
+      validation: 'accepted', validationLabel: 'consent', validationVisibility: 'submit',
+    }),
+    field('submit', { name: 'save', id: 'field-save', label: 'Save sample' }),
+  ] : stockCases);
   let destroy;
   if (arm === 'marionette') {
     const mounted = await showNativeSchemaForm(host, { schema, onSubmit });
@@ -55,5 +63,5 @@ export async function openFixture(host, arm) {
     ));
     destroy = () => flushSync(() => root.unmount());
   } else {throw new Error('Unknown framework');}
-  return {submissions,destroy};
+  return {submissions,destroy, ...(consent ? { readConsent: () => getNode('field-consent')?.value } : {})};
 }

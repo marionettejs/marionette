@@ -5,7 +5,10 @@ View owns the form and its Core nodes, so replacing a Region also cleans up the
 form. No Vue or React runtime is required.
 
 This 0.1.0 candidate targets Marionette 5.2.0 and FormKit 2.10.0. It is not
-published to npm. Start with the [FormKit authoring guide](https://github.com/marionettejs/marionette/blob/9bf01714a069c535fb5fd760a7028ba36cf13f4a/packages/formkit/guide.md) for runnable examples, or see [Scope](#scope) for the supported feature set.
+published to npm. Start with the [FormKit authoring guide](./guide.md) for
+runnable examples. It is included as `node_modules/@mnjs/formkit/guide.md`
+when you install a package archive. See [Scope](#scope) for the supported
+feature set.
 
 ## Compose a form with Views and Regions
 

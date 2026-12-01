@@ -276,3 +276,20 @@ const cleanupMatch = strict.getCurrent();
 if (cleanupMatch?.signal && cleanupMatch.navigationType) {
   cleanupOwner.clearMountedChild({ ...cleanupMatch, signal: cleanupMatch.signal, navigationType: cleanupMatch.navigationType });
 }
+
+const Terminal = RouteApplication.extend({
+  routes: { 'records/:recordId': { name: 'record', select: 'runtime', region: 'body', restart: true } },
+  handleRouteError(error: unknown, match: ActiveMatch, context: import('@mnjs/router').ApplicationRouteErrorContext) {
+    const child: string | undefined = context.select;
+    return child;
+  },
+});
+const terminalTable = routeTable(Terminal);
+new Router({ routes: terminalTable }).url('record', { recordId: 'one' });
+// @ts-expect-error A terminal selection cannot also run a handler.
+const terminalHandler: ApplicationRoutes = { record: { name: 'record', select: 'runtime', handler: 'show' } };
+// @ts-expect-error A terminal selection cannot also mount a route table.
+const terminalMount: ApplicationRoutes = { record: { name: 'record', select: 'runtime', mount: 'another' } };
+// @ts-expect-error Restart is only a terminal selection option.
+const handlerRestart: ApplicationRoutes = { record: { name: 'record', handler: 'show', restart: true } };
+void [terminalHandler, terminalMount, handlerRestart];

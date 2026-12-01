@@ -19,7 +19,7 @@ await mkdir(join(root, 'test/tmp'), { recursive: true });
 const temporary = await mkdtemp(join(root, 'test/tmp/packed-'));
 const output = execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temporary], { cwd: root, encoding: 'utf8' });
 const [packed] = JSON.parse(output);
-const allowedRootFiles = new Set(['package.json', 'readme.md', 'license.txt', 'LICENSE.formkit']);
+const allowedRootFiles = new Set(['package.json', 'readme.md', 'guide.md', 'license.txt', 'LICENSE.formkit']);
 const shipped = new Set(packed.files.map(({ path }) => path));
 for (const name of allowedRootFiles) {
   assert.ok(shipped.has(name), `Missing release artifact: ${name}`);

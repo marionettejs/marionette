@@ -87,8 +87,59 @@ export async function stockKitchen(browser, arm, origin) {
     await page.evaluate(() => window.receipt.destroy());
     assert.equal(await page.locator('#host form, #host input, #host button').count(), 0);
     assert.deepEqual(errors, []);
-    return { fixture: 'stock', payloadKeys: Object.keys(payload).sort(), fileCleared: true,
+    await stockConsent(browser, arm, origin);
+    return { fixture: 'stock', consent: true, payloadKeys: Object.keys(payload).sort(), fileCleared: true,
       multipleFileChooserCleared: true, datetimeLocalType, destroyed: true };
+  } finally {
+    await page.close();
+  }
+}
+
+async function stockConsent(browser, arm, origin) {
+  const page = await browser.newPage({ locale: 'en-US' });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/*', route => route.request().url().startsWith(origin + '/') ? route.continue() : route.abort());
+    await page.goto(origin + '/?' + new URLSearchParams({ arm, scenario: 'stock-kitchen', case: 'consent' }));
+    const consent = page.getByRole('checkbox', { name: 'Consent', exact: true });
+    const save = page.getByRole('button', { name: 'Save sample', exact: true });
+    const message = page.getByText('Please accept the consent.', { exact: true });
+    await page.waitForFunction(() => window.receipt?.readConsent() === false);
+    assert.equal(await consent.isChecked(), false);
+    assert.equal(await message.isVisible(), false);
+    await consent.evaluate(input => {
+      if (!input.matches('input[type=checkbox]') || !input.form) throw Error('Expected owned native checkbox');
+      const evidence = { changes: [], submits: [] };
+      window.consentEvidence = evidence;
+      input.addEventListener('change', event => {
+        evidence.changes.push([event.isTrusted && event.target === input, input.checked]);
+      });
+      input.form.addEventListener('submit', event => {
+        evidence.submits.push([event.isTrusted && event.target === input.form, event.submitter?.id]);
+      }, { capture: true });
+    });
+
+    await consent.press('Space');
+    await page.waitForFunction(() => window.receipt.readConsent() === true);
+    assert.equal(await consent.isChecked(), true);
+    await save.click();
+    await page.waitForFunction(() => window.receipt.submissions.length === 1);
+    assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [{ consent: true }]);
+
+    await consent.press('Space');
+    await page.waitForFunction(() => window.receipt.readConsent() === false);
+    assert.equal(await consent.isChecked(), false);
+    await save.click();
+    await message.waitFor({ state: 'visible' });
+    assert.deepEqual(await page.evaluate(() => window.receipt.submissions), [{ consent: true }]);
+    assert.deepEqual(await page.evaluate(() => window.consentEvidence), {
+      changes: [[true, true], [true, false]],
+      submits: [[true, 'field-save'], [true, 'field-save']],
+    });
+    await page.evaluate(() => window.receipt.destroy());
+    assert.equal(await page.locator('#host form, #host input, #host button').count(), 0);
+    assert.deepEqual(errors, []);
   } finally {
     await page.close();
   }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0
+
+- Add terminal `select` routes to start a registered child Application without
+  mounting another route table. Selection identity combines the compiled route
+  name and its own path params; `restart: true` opts into a fresh start.
+- Use the existing Region, start-options, and route-error hooks for terminal
+  selection. Start failures identify the child as `context.select`. Existing
+  mount and handler error contexts are unchanged.
+
 ## 0.2.0
 
 - Add the public `@mnjs/router/history` entry, exporting the named

@@ -11,6 +11,7 @@ import { stockKitchen } from './kitchen-browser.mjs';
 import { dynamicList } from './dynamic-list-browser.mjs';
 import { validationSummary } from './summary-browser.mjs';
 import { standaloneIcon } from './icon-browser.mjs';
+import { pendingSaveReplacement } from './pending-save-browser.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const work = fileURLToPath(new URL('../tmp/browser', import.meta.url));
@@ -201,7 +202,10 @@ try {
       assert.equal(browser.version(), expectedBrowsers.get(engine), `Unexpected ${engine} version`);
       for (const arm of arms) {
         const cases = engine === 'chromium' ? { keyboard, composition } : { keyboard };
-        if (arm === 'marionette') { cases.stockDescriptions = stockDescriptions; }
+        if (arm === 'marionette') {
+          cases.stockDescriptions = stockDescriptions;
+          cases.pendingSaveReplacement = () => pendingSaveReplacement(browser, origin);
+        }
         cases.stockKitchen = () => stockKitchen(browser, arm, origin);
         cases.dynamicList = () => dynamicList(browser, arm, origin);
         cases.validationSummary = () => validationSummary(browser, arm, origin);
