@@ -94,7 +94,7 @@ function createMessageHelper(args, environment, isSummary) {
         if (!contextSubscriptions.has(context)) {contextSubscriptions.set(context, subscribeReactiveStore(context, schedule));}
       }
       summaries = contexts.flatMap(context => Object.values(context.messages || {})
-        .filter(item => typeof item.value === 'string')
+        .filter(item => ['error','validation'].includes(item.type) && typeof item.value === 'string')
         .map(item => ({ message: item.value, id: context.id, key: `${context.id}-${item.key}`, type: item.type })));
     }
     renderer?.update();
@@ -235,7 +235,8 @@ export function FormKitIcon(args, environment = {}) {
     const request = ++generation;
     currentMarkup = undefined; clearSpan();
     if (typeof props.icon !== 'string' || (!props.icon.startsWith('<svg') && !/^[A-Za-z0-9_:-]+$/.test(props.icon))) {return;}
-    const resolve = loader || url ? createIconHandler(loader, url) : handler || createIconHandler();
+    const resolve = loader || url ? createIconHandler(loader, url) : handler;
+    if (typeof resolve !== 'function') {return;}
     let result;
     try { result = resolve(props.icon); } catch { return; }
     if (result && typeof result.then === 'function') {

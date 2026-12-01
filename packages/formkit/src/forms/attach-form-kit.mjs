@@ -140,7 +140,9 @@ function createNativeFormAdapter() {
             }
             source = collectionView;
             // Read the source snapshot, not the visible/sorted subset of child Views.
+            const stopSource = collectionView.Data.observeCollection(collectionView.collection,syncOrder);
             const detach = () => {
+              stopSource();
               collectionView.off('render:children', syncOrder);
               collectionView.off('destroy', detach);
               list.off(receipt);
@@ -159,6 +161,7 @@ function createNativeFormAdapter() {
         if (!FragmentView) {
           FragmentView = RuntimeView.extend({
             template() {},
+            render() {if (this.isRendered()) {return this;} return RuntimeView.prototype.render.call(this);},
             attachElContent() {this.getOption('renderFragment')(this);},
             updateData(nextData) {this.getOption('applyData')(nextData);return this;},
           }).setRenderer(() => undefined);

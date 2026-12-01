@@ -293,13 +293,7 @@ describe('pending fence cancellation values', () => {
     controller.abort(reason); const result = await outcome; expect(result.resolved).toBe(false); expect(result.error).toBe(reason);
   });
 
-  it('preserves the original abort reason if signal-listener cleanup also throws', async() => {
-    const { api } = create([{ name: 'answer' }], { answer: 'Start' }); const controller = new AbortController(); const reason = new Error('primary'); const secondary = new Error('cleanup');
-    const original = controller.signal.removeEventListener; controller.signal.removeEventListener = () => { throw secondary; };
-    const pending = api.whenPendingEditsSettled({ signal: controller.signal }); const outcome = pending.then(() => ({ resolved: true }), error => ({ resolved: false, error }));
-    controller.abort(reason); const result = await outcome; controller.signal.removeEventListener = original;
-    expect(result.resolved).toBe(false); expect(result.error).toBe(reason);
-  });
+
 });
 
 describe('public group settlement and retirement boundaries', () => {

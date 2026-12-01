@@ -4,7 +4,7 @@ import { View } from 'marionette';
 import { containsOutletTarget, insertNode, removeNode, displayContents, applyStyle } from '../utils/dom-operations.mjs';
 import { formKitScope, formKitDomRoot, formKitParent } from '../runtime/provider-scope.mjs';
 import { compile, isConditional } from '@formkit/core';
-import { createSchemaDependencies } from './schema-registry.mjs';
+import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaIteration,schemaValueKeys } from './schema-value.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
 
@@ -47,12 +47,13 @@ function sectionProgram(programs,source) {
   return plan;
 }
 
-export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,programs,slots = {},data = {},components = {},configScope,domRoot,parentNode}) {
+export function renderSections({host,Dom = View.prototype.Dom,schema,context,metrics,programs,slots = {},data = {},components = {},configScope,domRoot,parentNode,allowRawHtml = true}) {
   let dead = false,removeDom = true,removedSubtree;const effects = new Set(),elements = new Set(),schemaCells = new WeakMap();
   const cellFor = entry=>{const source = entry[sectionSource] ?? entry;let cell = schemaCells.get(source);if (!cell) {cell = {current: source};schemaCells.set(source,cell);} return cell;};
   const helpOutlets = new WeakMap();
   const iterationScope = Symbol('iteration scope'), scopedEffects = Symbol('outlet effects'),methodBindings = new WeakMap();
   let primitiveMethodBindings;
+  const registry = createSchemaRegistry(()=>{if (!dead) {for (const effect of [...effects]) {if (effects.has(effect)) {effect(true);}}}});
   function registerEffect(effect,locals,owner) {
     const outlets = locals[scopedEffects];
     effects.add(effect);for (let outlet = outlets;outlet;outlet = outlet.parent) {outlet.effects.add(effect);}
@@ -73,14 +74,24 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   }
   const root = scope();
   function read(path,locals) {
+    if (path === 'get') {return registry.get;}
     let object = locals,owner;const parts = path.split('.');
     if (!(parts[0] in locals)) {object = parts[0] in data ? data : context;}
     for (const part of parts) {if (object == null) {return undefined;}owner = object;object = object[part];}
     if (typeof object !== 'function') {return object;}
     // Keep callback identity without retaining removed row objects or functions.
     const weakReceiver = typeof owner === 'function' || (owner !== null && typeof owner === 'object');
-    const cache = weakReceiver ? methodBindings : (primitiveMethodBindings ??= new WeakMap());
-    let receivers = cache.get(object);if (!receivers) {receivers = weakReceiver ? new WeakMap() : new Map();cache.set(object,receivers);}
+    if (!weakReceiver) {
+      // One current receiver per lexical path; editing a string cannot retain
+      // every primitive value previously shown by this renderer.
+      primitiveMethodBindings ??= new WeakMap();
+      let paths = primitiveMethodBindings.get(locals);
+      if (!paths) {paths = new Map();primitiveMethodBindings.set(locals,paths);}
+      const previous = paths.get(path);
+      if (previous && Object.is(previous.receiver,owner) && previous.method === object) {return previous.bound;}
+      const bound = object.bind(owner);paths.set(path,{receiver: owner,method: object,bound});return bound;
+    }
+    let receivers = methodBindings.get(object);if (!receivers) {receivers = new WeakMap();methodBindings.set(object,receivers);}
     if (!receivers.has(owner)) {receivers.set(owner,object.bind(owner));}
     return receivers.get(owner);
   }
@@ -106,7 +117,13 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       if (programs && !value.includes('(')) {
         const {evaluate,requirements} = sectionProgram(programs,value), localTokens = provide(requirements);
         fn = ()=>evaluate(localTokens);
-      } else {fn = compile(value).provide(provide);}
+      } else {
+        // Tail calls request extra tokens at evaluation time. Keep those reads
+        // separate from the expression's original invalidation requirements.
+        const evaluate = compile(value), provider = required=>Object.fromEntries(required.map(token=>[token,()=>read(token,locals)]));
+        evaluate.provide(required=>{tokens = required;return provider(required);});
+        fn = evaluate.provide(provider);
+      }
     }
     const effect = (force = false)=>{
       if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshot(read(token,locals));});
@@ -129,7 +146,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         if (raw) {result[name] = value[source];continue;}valueBinding(value[source],locals,owner,setProperty(name),name,nested);
       }
       ready = true;apply(snapshot());
-    } else if (isClassReset(value,key)) {apply(value);} else {binding(value,locals,owner,apply);}
+    } else if (isClassReset(value,key)) {apply(value);} else {binding(value,locals,owner,apply,['value','checked','selected'].includes(key));}
   }
   function bindExplicitAttributes(bag,locals,owner,setProperty) {
     for (const {source,key,raw,deep} of schemaValueKeys(bag)) {
@@ -188,7 +205,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         keyDependencies.run(() => {
           for (const [key,value] of entries) {
             const inner = Object.assign(Object.create(locals),{[name]: value});Object.defineProperty(inner,iterationScope,{value: true});if (keyName !== null) {inner[keyName] = Array.isArray(values) ? Number(key) : key;}
-            keyLocals = inner;const explicit = keyValue();const identity = explicit == null ? (Array.isArray(values) ? Number(key) : key) : String(explicit);
+            keyLocals = inner;const explicit = keyValue();const identity = explicit == null ? (Array.isArray(values) ? Number(key) : key) : explicit;
             if (keys.has(identity)) {throw new TypeError(`Duplicate schema iteration key: ${identity}`);}keys.add(identity);next.push({identity,inner});
           }
         });
@@ -216,11 +233,12 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       const end = borrowedEnd ?? insertionPoint(parent,before,owner);
       let child,previous;
       owner.add(()=>child?.destroy());
-      const yes = Object.hasOwn(entry,'then') ? entry.then : projectSchema(entry,['if']);
+      const conditional = Object.hasOwn(entry,'then');
+      const yes = conditional ? entry.then : !['$el','$cmp'].some(key=>Object.hasOwn(entry,key)) ? entry.children : projectSchema(entry,['if']);
       const helpCell = isHelpOutlet(entry) ? cellFor(entry) : undefined;
       const renderBranch = flag=>{
         child?.destroy();child = undefined;metric('structuralChanges');
-        const branch = flag ? yes : (helpCell?.current ?? entry).else;
+        const branch = flag ? yes : conditional ? (helpCell?.current ?? entry).else : undefined;
         if (branch == null || branch === false) {return;}
         child = scope();
         // Only a directly nested conditional borrows this branch boundary.
@@ -239,7 +257,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       return;
     }
     if (Object.hasOwn(entry,'$cmp')) {
-      const component = typeof entry.$cmp === 'string' ? components[entry.$cmp] : entry.$cmp;
+      const component = typeof entry.$cmp === 'string' ? (Object.hasOwn(components,entry.$cmp) ? components[entry.$cmp] : undefined) : entry.$cmp;
       if (typeof component !== 'function') {throw new TypeError(`Unknown component factory: ${String(entry.$cmp)}`);}
       const container = Dom.createElement('span');displayContents(Dom,container);insertNode(Dom,parent,container,before);
       let instance,mounted = false,componentKey,generation = 0;const childScopes = new Set();
@@ -333,6 +351,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       }
       // Raw markup belongs to a dedicated section outlet, not managed contents.
       if (name === 'innerHTML') {
+        if (!allowRawHtml) {throw new TypeError('Authored schema raw HTML unsupported');}
         if (entry.children != null) {throw new TypeError('Section raw HTML requires a dedicated element without managed children');}
         const next = value == null ? '' : String(value);
         if (element.innerHTML !== next) {Dom.setUnsafeHtml(element,next);metric('domWrites');}
@@ -346,7 +365,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       if (name === 'style') {if (styleValue === value) {return;}styleValue = value;}
       if (name === 'class') {if (value && typeof value === 'object') {value = Array.isArray(value) ? value.filter(Boolean).join(' ') : Object.keys(value).filter(key=>value[key]).join(' ');} if (classValue === value) {return;}classValue = value;}
       if (name === 'multiple' || name === 'readOnly' || name === 'required' || name === 'autofocus') {const next = !!value && value !== 'false';if (element[name] !== next) {element[name] = next;metric('domWrites');} return;}
-      if (name === 'value') {
+      if (name === 'value' && ['INPUT','TEXTAREA','SELECT','OPTION','BUTTON','PROGRESS','METER','LI','PARAM'].includes(element.tagName)) {
       // An option without a value attribute derives its value from label text.
       // Materialize explicit empty values before children are inserted, too.
         if (element.tagName === 'OPTION' && value == null) {if (element.hasAttribute('value')) {Dom.setAttributes(element,{value: null});metric('domWrites');} return;}
@@ -462,5 +481,5 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     for (const record of existing) {if (elements.has(record)) {record.apply(record.cell.current);}}
     return true;
   };
-  return {setSchema,update() {for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}},refresh() {for (const effect of [...effects]) {if (effects.has(effect)) {effect(true);}}},destroy(remove = true,bulkRemovalRoot) {if (dead) {return;}removeDom = remove;removedSubtree = bulkRemovalRoot;dead = true;unsubscribe();root.destroy();effects.clear();removedSubtree = undefined;}};
+  return {setSchema,update() {for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}},refresh() {for (const effect of [...effects]) {if (effects.has(effect)) {effect(true);}}},destroy(remove = true,bulkRemovalRoot) {if (dead) {return;}removeDom = remove;removedSubtree = bulkRemovalRoot;dead = true;unsubscribe();registry.destroy();root.destroy();effects.clear();removedSubtree = undefined;}};
 }

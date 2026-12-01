@@ -552,9 +552,12 @@ const initializeBindings = createInitializer({
         }
         pendingDOMInputValue = void 0;
         markEmptyDirty(payload);
-        queueMicrotask(() => {
-          if (node) {node.emit('modelUpdated');}
-        });
+        // Construction commits precede consumer field registration.
+        if (node.isCreated) {
+          queueMicrotask(() => {
+            if (node) {node.emit('modelUpdated');}
+          });
+        }
         flush();
       });
       node.on('commit', ({ payload }) => {

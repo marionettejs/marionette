@@ -44,7 +44,7 @@ export function createFieldCommitTracker(root, metrics, owner) {
   }
   function finish(waiter, failed = false, error) {
     if (!waiters.delete(waiter)) { return; }
-    try { waiter.signal?.removeEventListener('abort', waiter.abort); } catch (cleanupError) { if (!failed) { failed = true; error = cleanupError; } }
+    waiter.signal?.removeEventListener('abort', waiter.abort);
     if (metrics.enabled) { metrics.pendingEditFences = waiters.size; }
     if (failed) { waiter.reject(error); } else { waiter.resolve(); }
   }
@@ -197,7 +197,7 @@ export function createFieldCommitTracker(root, metrics, owner) {
       const waiter = { resolve, reject, signal, abort: null };
       waiter.abort = () => { finish(waiter, true, signal.reason === undefined ? aborted() : signal.reason); stopIfUnused(); };
       waiters.add(waiter); if (metrics.enabled) { metrics.pendingEditFences = waiters.size; }
-      try { signal?.addEventListener('abort', waiter.abort, { once: true }); if (signal?.aborted) { waiter.abort(); } } catch (error) { finish(waiter, true, error); stopIfUnused(); return; }
+      signal?.addEventListener('abort', waiter.abort, { once: true }); if (signal?.aborted) { waiter.abort(); }
       if (dead) { finish(waiter, true, aborted()); } else { scheduleCheck(); }
     });
   }

@@ -1,4 +1,4 @@
---- published-react-2.9.0-binding-slice.mjs
+--- published-react-2.10.0-binding-slice.mjs
 +++ adapted-upstream-bindings.mjs
 @@ -1,18 +1,35 @@
 +// Adapted from @formkit/react 2.5.0 published reactiveStore.ts/bindings.ts.
@@ -538,17 +538,25 @@
            markAggregateCommitted(payload);
          } else {
            context.value = payload;
-@@ -533,76 +553,85 @@
+@@ -532,77 +552,89 @@
+         }
          pendingDOMInputValue = void 0;
          markEmptyDirty(payload);
-         queueMicrotask(() => {
+-        queueMicrotask(() => {
 -          if (node) node.emit("modelUpdated");
-+          if (node) {node.emit('modelUpdated');}
-         });
-         flush();
-       });
+-        });
+-        flush();
+-      });
 -      node.on("commit", ({ payload }) => {
 -        if ((!context.state.dirty || context.dirtyBehavior === "compare") && node.isCreated && hasTicked) {
++        // Construction commits precede consumer field registration.
++        if (node.isCreated) {
++          queueMicrotask(() => {
++            if (node) {node.emit('modelUpdated');}
++          });
++        }
++        flush();
++      });
 +      node.on('commit', ({ payload }) => {
 +        if ((!context.state.dirty || context.dirtyBehavior === 'compare') && node.isCreated && hasTicked) {
            if (!node.store.validating?.value) {

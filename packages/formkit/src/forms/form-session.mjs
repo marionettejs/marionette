@@ -3,7 +3,7 @@ import { createI18nPlugin, en } from '@formkit/i18n';
 import { createLibraryPlugin, inputs as nativeInputs } from '@formkit/inputs';
 import * as nativeRules from '@formkit/rules';
 import { createThemePlugin } from '@formkit/themes';
-import { extend, kebab } from '@formkit/utils';
+import { cloneAny, extend, kebab } from '@formkit/utils';
 import { createValidationPlugin } from '@formkit/validation';
 import { createFormComponents } from './field-renderer.mjs';
 import { withPreparedDefaults } from '../runtime/config-scope.mjs';
@@ -96,7 +96,7 @@ export function createFormSession({ el, Dom, cid, claimFieldName, hasListeners, 
   };
   return {
     context, values, observeFieldCommits, whenPendingEditsSettled,
-    reset() {values.batch('resetForm', () => resetNode(context.node));},
+    reset() {values.batch('resetForm', () => {values.setErrors();resetNode(context.node);});},
     signal: lifetime.signal, rootAttached, hostAttached, close, dispose,
     createValueProjection: projectionOptions => createValueProjection({
       signal: lifetime.signal, whenPendingEditsSettled, setValues: values.setValues,
@@ -143,7 +143,7 @@ function configureCore(context, options, slots, metrics) {
   };
   context._countCore = countCore;
   context.definitions = {...(withDefaults ? nativeInputs : {}),...options.inputs};
-  context.initialValues = structuredClone(options.values ?? {});
+  context.initialValues = cloneAny(options.values ?? {});
   context._inputCompletionScope = createInputCompletionScope();
   const completion = createInputCompletion(context._inputCompletionScope);
   context.plugins = [

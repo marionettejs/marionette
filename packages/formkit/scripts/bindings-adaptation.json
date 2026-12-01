@@ -13,8 +13,8 @@
   },
   "target": {
     "path": "src/runtime/upstream-bindings.mjs",
-    "sha256": "75827d5a1573b1c6ca4d7cd7d4e15822120b3bf714885f1858c84a80b8832268",
-    "lineCount": 637
+    "sha256": "3599c3933659927c62aef81fcd553b4308531d2f1a08b7038a3b25d0132a7e75",
+    "lineCount": 640
   },
   "adaptation": "Exact line edits over the locked published 2.10.0 (unchanged from 2.9.0) reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and2.9parity changes. Original2.5source attribution remains historical; not an unmodified2.9copy.",
   "hunks": [
@@ -796,12 +796,19 @@
       ]
     },
     {
-      "at": 535,
+      "at": 534,
       "remove": [
-        "          if (node) node.emit(\"modelUpdated\");\n"
+        "        queueMicrotask(() => {\n",
+        "          if (node) node.emit(\"modelUpdated\");\n",
+        "        });\n"
       ],
       "insert": [
-        "          if (node) {node.emit('modelUpdated');}\n"
+        "        // Construction commits precede consumer field registration.\n",
+        "        if (node.isCreated) {\n",
+        "          queueMicrotask(() => {\n",
+        "            if (node) {node.emit('modelUpdated');}\n",
+        "          });\n",
+        "        }\n"
       ]
     },
     {

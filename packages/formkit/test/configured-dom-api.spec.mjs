@@ -92,8 +92,8 @@ it('captures the configured default View Dom once for a standalone helper instan
   const saved = View.prototype.Dom, a = configured('A'), b = configured('B'); const host = document.createElement('aside'); document.body.append(host); let icon;
   try {
     const capture = { provider: undefined }; const defaults = {}; for (const [name, method] of Object.entries(a.runtime.View.prototype.Dom)) { defaults[name] = typeof method === 'function' ? function(...args) { expect(this).toBe(capture.provider); return method.apply(this, args); } : method; }
-    View.setDomApi(defaults); capture.provider = View.prototype.Dom; const createIcon = FormKitIcon; icon = createIcon({ host, props: { icon: svg } }); const first = host.querySelector('.formkit-icon'); expect(a.created.has(first)).toBe(true);
-    View.setDomApi(b.runtime.View.prototype.Dom); icon.update({ icon: svg, title: 'Still A' }); expect(a.created.has(host.querySelector('.formkit-icon'))).toBe(true); expect(b.calls).toHaveLength(0);
+    View.setDomApi(defaults); capture.provider = View.prototype.Dom; const createIcon = FormKitIcon; const iconLoader = () => svg; icon = createIcon({ host, props: { icon: svg, iconLoader } }); const first = host.querySelector('.formkit-icon'); expect(a.created.has(first)).toBe(true);
+    View.setDomApi(b.runtime.View.prototype.Dom); icon.update({ icon: svg, iconLoader, title: 'Still A' }); expect(a.created.has(host.querySelector('.formkit-icon'))).toBe(true); expect(b.calls).toHaveLength(0);
   } finally { icon?.destroy(); View.setDomApi(saved); }
 });
 it('updates a bound standalone named icon and ignores out-of-order and post-destroy results', async() => {

@@ -2,18 +2,19 @@ import { expect, it, vi } from 'vitest';
 import { createMarionette } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
-it('follows source ordering while retaining the surviving Views, nodes and pending edits', async() => {
+it.each([true, false])('follows source ordering with sortWithCollection:%s while retaining Views, nodes and pending edits', async(sortWithCollection) => {
   const runtime = createMarionette();
   const { CollectionView, Region, View } = runtime;
   const records = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
   const [first, second, third] = records;
-  let notify;
+  const listeners = new Set();
+  const notify = change => {for (const listener of [...listeners]) {listener(change);}};
   runtime.setDataApi({
     key: model => model.id,
     observeCollection(collection, callback, context) {
       expect(collection).toBe(records);
-      notify = change => callback.call(context, change);
-      return () => {notify = undefined;};
+      const listener = change => callback.call(context, change);listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   });
   const submitted = vi.fn();
@@ -39,7 +40,7 @@ it('follows source ordering while retaining the surviving Views, nodes and pendi
     },
   });
   const List = CollectionView.extend({ tagName: 'ul', childView: Row });
-  const collection = new List({ collection: records });
+  const collection = new List({ collection: records, sortWithCollection });
   list.follow(collection);
   try {
     root.show(owner);
@@ -55,13 +56,13 @@ it('follows source ordering while retaining the surviving Views, nodes and pendi
     expect(instances.get('a').isDestroyed()).toBe(true);
     records.splice(0, 2, third, second);
     notify({ kind: 'reorder' });
-    expect(owner.el.querySelector('li input')).toBe(control);
+    if (sortWithCollection) {expect(owner.el.querySelector('li input')).toBe(control);}
     expect(list.node.children[0]).toBe(node);
     expect(node.value.name).not.toBe('Pending edit');
     await form.submit(new Event('submit', { cancelable: true }));
     expect(submitted.mock.calls[0][0]).toEqual({ items: [{ name: 'Pending edit' }, { name: 'b' }] });
     root.empty();
-    expect(notify).toBeUndefined();
+    expect(listeners.size).toBe(0);
     expect(form.node.children).toHaveLength(0);
   } finally {
     root.destroy();

@@ -41,7 +41,8 @@ export function installValueFacade({node, el, metrics, signal, hasListeners, pub
     emitState();
   };
   const topology = ()=>{dirty = true;if (!operation) {committed({origin: node});}};
-  const receipts = [node.on('child.deep',topology),node.on('childRemoved.deep',topology),node.on('input.deep',event=>{
+  const receipts = [node.on('childRemoved.deep',topology),node.on('input.deep',event=>{
+    if (!event.origin.isCreated) {return;}
     const origin = operation?.source ?? (nativeEvent?.eventPhase ? 'user' : 'programmatic');
     if (event.origin.type === 'input') {pendingInputs.set(event.origin,{value: event.origin.value,source: origin});} else if (event.origin === node && !eq(node.value,event.payload)) {dirty = true;source = origin;}
   }),node.on('commitRaw.deep',event=>{
@@ -69,7 +70,10 @@ export function installValueFacade({node, el, metrics, signal, hasListeners, pub
     if (changed && options.notify !== false) {emitChange(options.source ?? 'programmatic');}
     source = 'programmatic';emitState();
   };
-  const setErrors = (errors = [],fieldErrors = {})=>{if (signal.aborted) {return;}node.clearErrors();node.setErrors(errors,fieldErrors);};
+  // Core.clearErrors visits mounted nodes. Queue empty replacements at former
+  // addresses as well, so its missed-message buffer cannot restore stale errors.
+  let errorAddresses = new Set();
+  const setErrors = (errors = [],fieldErrors = {})=>{if (signal.aborted) {return;}node.clearErrors(true,`${node.name}-set`);const next = {...Object.fromEntries([...errorAddresses].map(address=>[address,[]])),...fieldErrors};errorAddresses = new Set(Object.keys(fieldErrors));node.setErrors(errors,next);};
   const destroy = ()=>{for (const receipt of receipts) {node.off(receipt);}el.removeEventListener('input',capture,true);el.removeEventListener('change',capture,true);metrics.facadeListeners = 0;};
   return {getValues: snapshot,getFormState: state,setValues,setErrors,batch,destroy};
 }

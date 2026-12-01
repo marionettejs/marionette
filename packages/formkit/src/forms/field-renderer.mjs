@@ -101,7 +101,7 @@ function initializeField(node,spec,view,initial,renderDefault,present,ownerEl) {
           return source?.[key];
         });
         try {
-          nextRenderer = renderSections({Dom,host: nextHost,schema,context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,currentLibrary),data});
+          nextRenderer = renderSections({allowRawHtml: false,Dom,host: nextHost,schema,context,metrics: view[diagnostics],configScope: view._configScopes.get(node),domRoot: node.props.__root,parentNode: view._schemaParent ? node : undefined,components: resolveComponentLibrary(node,view.components,currentLibrary),data});
           nextObserver.watch(()=>nextRenderer.update());
           if (host) {
             const previousObserver = observer, previousRenderer = active;
@@ -271,7 +271,7 @@ function nativeProps(spec, suppliedDefinition) {
   for (const [key,value] of Object.entries(direct)) {if (!isNodeProp(key)) {domAttrs[key] = value;delete props[key];}}
   for (const [key,value] of Object.entries(attrs)) {
     const name = camel(key);
-    if (isNodeProp(name)) {if (!Object.hasOwn(props,name)) {props[name] = value;}} else {const attr = keys.includes(name) ? name : key;if (!Object.hasOwn(domAttrs,attr)) {domAttrs[attr] = value;}}
+    if (isNodeProp(name) && name !== 'onChange') {if (!Object.hasOwn(props,name)) {props[name] = value;}} else {const attr = keys.includes(name) ? name : key;if (!Object.hasOwn(domAttrs,attr)) {domAttrs[attr] = value;}}
   }
   // Definition props enter via attrs so the installed official feature hooks
   // normalize them during addProps, exactly once on initial construction.

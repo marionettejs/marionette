@@ -77,7 +77,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     });
     try {
       projection = createSchemaController({node: field.node,schema: childSchema.fields,data,dataOnly: true,valuesRoot,onFields: fields=>field.setChildren(fields)});
-      nested = renderSections({Dom,host,schema: childSchema.dom,context: {node: field.node},data,slots: scopedSlots,components,configScope: form._configScopes.get(field.node),domRoot: field.node.props.__root,parentNode: form._schemaParent ? field.node : undefined,metrics: form[diagnostics]});
+      nested = renderSections({allowRawHtml: false,Dom,host,schema: childSchema.dom,context: {node: field.node},data,slots: scopedSlots,components,configScope: form._configScopes.get(field.node),domRoot: field.node.props.__root,parentNode: form._schemaParent ? field.node : undefined,metrics: form[diagnostics]});
     } catch (error) {unsubscribe();projection?.destroy();removeNode(Dom,host);throw error;}
     // Native section-schema redraws replace the child anchor, retaining owners.
     const receipt = field.node.on('schema',event=>{if (event.origin === field.node) {queueMicrotask(()=>{if (!closed && !dead) {place();nested.refresh();form._placeSchemaFields?.();}});}});
@@ -183,6 +183,10 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       const fields = children.fields.length && Object.hasOwn(entry,'if') ? [{if: entry.if,then: children.fields}] : children.fields;
       return {fields,dom: {...entry,children: children.dom}};
     }
+    if ('if' in entry && !('then' in entry)) {
+      const children = parse(entry.children ?? [],loopAliases);
+      return {fields: children.fields.length ? [{if: entry.if,then: children.fields}] : [],dom: {if: entry.if,then: children.dom}};
+    }
     if ('if' in entry && 'then' in entry) {
       for (const key of Object.keys(entry)) {if (!['if','then','else','for'].includes(key)) {throw new TypeError(`Unsupported layout condition key: ${key}`);}}
       const yes = parse(entry.then,loopAliases),no = parse(entry.else ?? [],loopAliases);
@@ -210,7 +214,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     form._placeSchemaFields = ()=>{for (const {fields,ownerNode,name,identity,anchor} of outlets.values()) {const field = ownedField(fields,ownerNode,name,identity);if (field && field.el.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,field.el,anchor);}}};
     controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,valuesRoot,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
     insertNode(Dom,form._fieldAnchor.parentNode,host,form._fieldAnchor);
-    renderer = renderSections({Dom,host,schema: parsed.dom,context: form._schemaDataOnly ? {} : {node: form.node},data: layoutData,slots,components,configScope: form._providerScope,domRoot: form._domRoot,parentNode: form._schemaParent,metrics: form[diagnostics]});
+    renderer = renderSections({allowRawHtml: false,Dom,host,schema: parsed.dom,context: form._schemaDataOnly ? {} : {node: form.node},data: layoutData,slots,components,configScope: form._providerScope,domRoot: form._domRoot,parentNode: form._schemaParent,metrics: form[diagnostics]});
     const refreshValues = ()=>{
       if (pending || dead) {return;}pending = true;queueMicrotask(()=>{pending = false;if (!dead) {renderer.update();}});
     };
