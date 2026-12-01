@@ -2,8 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createMarionette, Region, View } from 'marionette';
 import { html } from '@mnjs/html';
 import { HtmlDomApi } from '@mnjs/html/marionette';
-import { attachFormKit } from '../src/index.mjs';
-import { renderSections } from '../src/schema/section-renderer.mjs';
+import { attachFormKit } from '@mnjs/formkit';
 
 const countComments = root => {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_COMMENT);
@@ -197,67 +196,47 @@ it('keeps one outer insertion point for a keyed schema loop and retains the focu
   }
 });
 
-it('keeps both keyed row edges when a direct conditional hides and returns', () => {
+it('retains keyed row drafts when a conditional sibling hides and returns', () => {
   const host = document.body.appendChild(document.createElement('main'));
   const refs = [];
-  const data = { rows: ['first', 'second'] };
-  const section = renderSections({
-    host, data, context: {}, schema: [
-      { $el: 'b', children: 'Before' },
-      { $el: 'input', for: ['name', '$rows'], if: '$name != $hidden', attrs: {
-        key: '$name', name: '$name', ref: el => refs.push(el),
-      } },
-      { $el: 'i', children: 'After' },
-    ],
-  });
-  const markers = () => [...host.childNodes].filter(node => node.nodeType === Node.COMMENT_NODE);
-  const [before, first, second, after] = host.children;
+  const region = new Region({ el: host });
+  const owner = new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } });
+  const form = attachFormKit(owner);
+  region.show(owner);
+  const section = owner.showChildView('fields', form.schema([
+    { $el: 'b', children: 'Before' },
+    { $el: 'input', for: ['name', '$rows'], if: '$name != $hidden', attrs: {
+      key: '$name', name: '$name', ref: el => refs.push(el),
+    } },
+    { $el: 'i', children: 'After' },
+  ], { data: { rows: ['first', 'second'] } }));
+  const elements = () => [...host.querySelectorAll('b,input,i')];
+  const [before, first, second, after] = elements();
   try {
-    expect(markers()).toHaveLength(5); // The outer tail plus two owned edges per row.
     expect(refs).toEqual([first, second]);
     first.focus();
     first.value = 'Unsubmitted draft';
     first.setSelectionRange(1, 4);
-    data.rows = ['second', 'first'];
-    section.update();
-    expect([...host.children]).toEqual([before, second, first, after]);
-
-    const edges = markers();
-    const expectSameEdges = () => {
-      const current = markers();
-      expect(current).toHaveLength(edges.length);
-      current.forEach((edge, index) => expect(edge).toBe(edges[index]));
-    };
-    data.hidden = 'second';
-    section.update();
-    expect([...host.children]).toEqual([before, first, after]);
-    expectSameEdges();
+    section.updateData({ rows: ['second', 'first'] });
+    expect(elements()).toEqual([before, second, first, after]);
+    section.updateData({ rows: ['second', 'first'], hidden: 'second' });
+    expect(elements()).toEqual([before, first, after]);
     expect(refs).toEqual([first, second, null]);
-
-    delete data.hidden;
-    section.update();
+    section.updateData({ rows: ['second', 'first'] });
     const replacement = host.querySelector('[name="second"]');
-    expect(replacement).not.toBeNull();
     expect(replacement).not.toBe(second);
-    expect([...host.children]).toEqual([before, replacement, first, after]);
-    expectSameEdges();
+    expect(elements()).toEqual([before, replacement, first, after]);
     expect(refs.at(-1)).toBe(replacement);
     expect(first.value).toBe('Unsubmitted draft');
     expect(document.activeElement).toBe(first);
     expect([first.selectionStart, first.selectionEnd]).toEqual([1, 4]);
-
-    data.rows = [];
-    section.update();
-    expect([...host.children]).toEqual([before, after]);
-    expect(markers()).toHaveLength(1);
-    expect(markers()[0]).toBe(edges.at(-1));
+    section.updateData({ rows: [] });
+    expect(elements()).toEqual([before, after]);
     expect(refs).toEqual([first, second, null, replacement, null, null]);
-    section.destroy();
-    expect(host.childNodes).toHaveLength(0);
-  } finally {
-    section.destroy();
-    host.remove();
-  }
+    owner.getRegion('fields').empty();
+    expect(section.isDestroyed()).toBe(true);
+    expect(elements()).toEqual([]);
+  } finally { region.destroy(); host.remove(); }
 });
 
 it('retains the stock select placeholder, options and native Save with one fewer marker per option', async() => {

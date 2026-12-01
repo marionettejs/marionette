@@ -67,8 +67,8 @@ it('passes a prepared scope by identity and leaves failed onStart cleanup to pla
       }), {$formkit: 'text',name: 'title'});
       view = prepared.view;
       this.showView(view);
-      expect(prepared.form.node.props.__root).toBe(shadow);
-      expect(prepared.form.node.at('title').props.__root).toBe(shadow);
+      expect(view.el.getRootNode()).toBe(shadow);
+      expect(host.querySelector('input').getRootNode()).toBe(shadow);
       throw error;
     },
   });

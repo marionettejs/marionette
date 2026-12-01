@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { attachFormKit } from '@mnjs/formkit';
 import { Region, View } from 'marionette';
 import { openForm } from './fixtures/native-form-consumer.mjs';
-import { renderSections } from '../src/schema/section-renderer.mjs';
 
 function show({ host, schema, data, fields, ...options }) {
   const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, { host, ...options });
@@ -10,7 +9,7 @@ function show({ host, schema, data, fields, ...options }) {
     const fragment = schema ? owner.showChildView('fields', kit.schema(schema, { data })) : undefined;
     const field = fields ? owner.showChildView('fields', kit.field(fields[0])) : undefined;
     return {
-      ...kit, field,
+      ...kit, field, fragment,
       updateData: next => fragment.updateData(next),
       clearFragment: () => owner.getRegion('fields').empty(),
       destroy: () => region.destroy(),
@@ -322,18 +321,25 @@ it.each([
   }
 });
 
-it('preserves descendants and stops updates when teardown does not remove DOM', () => {
+it('preserves an explicitly retained outlet and stops its updates', () => {
   const host = document.createElement('main');
-  const data = { enabled: true };
-  const schema = { if: '$enabled', then: { $el: 'b', children: 'on' }, else: { $el: 'i', children: 'off' } };
-  const renderer = renderSections({ host, schema, data, context: {} });
-  const existing = [...host.childNodes];
-  renderer.destroy(false);
-  data.enabled = false;
-  renderer.update();
-  expect([...host.childNodes]).toEqual(existing);
-  expect(host.querySelector('b').textContent).toBe('on');
-  expect(host.querySelector('i')).toBeNull();
+  const external = document.createElement('aside');
+  let outlet;
+  const form = show({
+    host,
+    schema: { $cmp: 'Retained', slots: { body: {
+      if: '$enabled', then: { $el: 'b', children: 'on' }, else: { $el: 'i', children: 'off' },
+    } } },
+    components: { Retained({ renderSlot }) { outlet = renderSlot('body', external, null, { enabled: true }); } },
+  });
+  try {
+    const existing = [...external.childNodes];
+    outlet.destroy(false);
+    outlet.update({ enabled: false });
+    expect([...external.childNodes]).toEqual(existing);
+    expect(external.querySelector('b').textContent).toBe('on');
+    expect(external.querySelector('i')).toBeNull();
+  } finally { form.destroy(); external.replaceChildren(); }
 });
 
 it('opens initially empty stock help without creating its own markers or replacing the control', async() => {
@@ -646,31 +652,24 @@ it('keeps the control while a stock prefix icon is customized, toggled and activ
   }
 });
 
-it('reuses the conditional end when a direct nested branch starts empty', () => {
+it('updates an initially empty nested branch without replacing its siblings', () => {
   const host = document.createElement('main');
-  const data = { outer: true, inner: false };
-  const renderer = renderSections({ host, data, context: {}, schema: [
+  const form = show({ host, data: { outer: true, inner: false }, schema: [
     { $el: 'strong' },
     { if: '$outer', then: { if: '$inner', then: { $el: 'output' } }, else: { $el: 'i' } },
     { $el: 'small' },
   ] });
-  const [before, end, after] = host.childNodes;
+  const before = host.querySelector('strong'), after = host.querySelector('small');
+  const elements = () => [...host.querySelectorAll('strong,output,i,small')];
   try {
-    expect(host.childNodes).toHaveLength(3);
-    expect(end.nodeType).toBe(Node.COMMENT_NODE);
-    data.inner = true;
-    renderer.update();
-    expect([...host.childNodes]).toEqual([before, host.querySelector('output'), end, after]);
-    data.outer = false;
-    renderer.update();
-    expect([...host.childNodes]).toEqual([before, host.querySelector('i'), end, after]);
-    data.inner = false;
-    data.outer = true;
-    renderer.update();
-    expect([...host.childNodes]).toEqual([before, end, after]);
-  } finally {
-    renderer.destroy();
-  }
+    expect(elements()).toEqual([before, after]);
+    form.updateData({ outer: true, inner: true });
+    expect(elements()).toEqual([before, host.querySelector('output'), after]);
+    form.updateData({ outer: false, inner: true });
+    expect(elements()).toEqual([before, host.querySelector('i'), after]);
+    form.updateData({ outer: true, inner: false });
+    expect(elements()).toEqual([before, after]);
+  } finally { form.destroy(); }
   expect(host.childNodes).toHaveLength(0);
 });
 

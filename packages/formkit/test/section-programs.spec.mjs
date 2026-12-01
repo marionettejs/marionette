@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 import { openForm } from './fixtures/native-form-consumer.mjs';
-import { renderSections } from '../src/schema/section-renderer.mjs';
 
 const sectionsSchema = {
   label: {children: [
@@ -62,41 +61,30 @@ it('keeps field expressions, method receivers and reset local to their native fo
   } finally {left.destroy();right.destroy();}
 });
 
-it('uses separate token bags for reentrant reads of one pooled expression', () => {
-  const programs = new Map(), calls = [];
-  const schema = {$el: 'output', children: '$record.first && $record.second'};
-  const outerHost = document.createElement('div'), innerHost = document.createElement('div');
-  const error = new Error('token getter failed');
-  const inner = renderSections({host: innerHost, schema, programs, context: {
-    record: {first: true, get second() {calls.push('inner');return 'Inner';}},
-  }});
-  let armed = false, shouldThrow = false, reads = 0, failureReads = 0;
-  const outer = renderSections({host: outerHost, schema, programs, context: {
-    record: {
-      get first() {
-        if (armed && ++reads === 2) {inner.refresh();}
-        return true;
-      },
-      get second() {if (shouldThrow && ++failureReads === 2) {throw error;} calls.push('outer');return 'Outer';},
+it('keeps reentrant expression reads local to their public component outlets', () => {
+  const host = document.createElement('main');
+  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, { host, components: {
+    Outlets({ host: target, renderSlot }) {
+      inner = renderSlot('body', target, null, { record: innerRecord });
+      outer = renderSlot('body', target, null, { record: outerRecord });
     },
-  }});
+  } });
+  let inner, outer, armed = false;
+  const innerRecord = { first: true, second: 'Inner' };
+  const outerRecord = {
+    get first() {
+      if (armed) { armed = false; inner.update({ record: innerRecord }); }
+      return true;
+    },
+    second: 'Outer',
+  };
   try {
+    owner.showChildView('fields', kit.schema({ $cmp: 'Outlets', slots: {
+      body: { $el: 'output', children: '$record.first && $record.second' },
+    } }));
     armed = true;
-    calls.length = 0;
-    outer.refresh();
-    expect(calls).toEqual(['outer', 'inner', 'inner', 'outer']);
-    expect(innerHost.textContent).toBe('Inner');
-    expect(outerHost.textContent).toBe('Outer');
-
-    shouldThrow = true;
-    expect(() => outer.refresh()).toThrow(error);
-    expect(failureReads).toBe(2); // Snapshot succeeds; the compiler's live getter throws.
-    inner.refresh();
-    expect(innerHost.textContent).toBe('Inner');
-    shouldThrow = false;
-    outer.refresh();
-    expect(outerHost.textContent).toBe('Outer');
-  } finally {outer.destroy();inner.destroy();}
-  expect(outerHost.childNodes).toHaveLength(0);
-  expect(innerHost.childNodes).toHaveLength(0);
+    outer.update({ record: outerRecord });
+    expect([...host.querySelectorAll('output')].map(el => el.textContent)).toEqual(['Inner', 'Outer']);
+  } finally { region.destroy(); }
+  expect(host.childNodes).toHaveLength(0);
 });

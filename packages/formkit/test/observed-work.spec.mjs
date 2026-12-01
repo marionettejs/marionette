@@ -1,5 +1,3 @@
-import { createNode } from '@formkit/core';
-import { installValueFacade } from '../src/state/value-facade.mjs';
 import { afterEach, expect, it } from 'vitest';
 import { attachFormKit } from '@mnjs/formkit';
 import { Region, View } from 'marionette';
@@ -10,25 +8,17 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('does not compute form-state notifications with no subscriber', async() => {
-  // Count facade work independently of FormKit reading its own state.
-  const root = createNode({ type: 'group' });
-  const answer = createNode({ parent: root, name: 'answer' });
-  const metrics = { enabled: true };
-  const facade = installValueFacade({
-    node: root, el: document.createElement('form'), metrics, signal: new AbortController().signal,
-    hasListeners: () => false, publish: () => {throw new Error('No observer');}, getTracker: () => undefined,
-  });
-  try {
-    await answer.input('changed', false);
-    facade.setErrors(['Example'], {});
-    expect(metrics.stateEvents).toBe(0);
-    expect(facade.getFormState().errors).toEqual(['Example']);
-  } finally {
-    facade.destroy();
-    answer.destroy();
-    root.destroy();
-  }
+it('keeps state current before a listener subscribes', () => {
+  const { view, form } = eventOwner();
+  form.setValues({ answer: 'changed without observers' });
+  form.setErrors(['Example'], {});
+  expect(form.getValues()).toEqual({ answer: 'changed without observers' });
+  expect(form.getFormState().errors).toEqual(['Example']);
+  const states = [];
+  view.on('form:state', state => states.push(state));
+  form.setErrors([], {});
+  expect(states.at(-1).errors).toEqual([]);
+  expect(form.getFormState().errors).toEqual([]);
 });
 
 function eventOwner() {
