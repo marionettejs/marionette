@@ -448,12 +448,14 @@ The packed check extracts a new tarball and reuses installed dependencies; the
 separate clean-consumer CI checks install from npm with scripts disabled. Neither
 establishes registry publication.
 
-`coverage` inventories the complete package-owned runtime graph and requires 100%
-statements, branches, functions and lines for each module, matching the repository
-policy. It retains coverage reports when tests fail. Inventory completeness
-alone does not prove full behavior coverage. See `coverage/coverage-summary.json`
-and `coverage/graph-result.json` for the measured gaps and enforced policy. Browser
-checks separately exercise packed consumers against released peers.
+`coverage` reports execution across the complete package-owned runtime graph.
+The current package check verifies that every active module is represented;
+it does not enforce a percentage threshold. Inventory completeness alone does
+not prove meaningful behavior coverage. Review `coverage/coverage-summary.json`
+and `coverage/lcov.info` for gaps, with `coverage/graph-result.json` recording the
+inventory check. The root library's separate coverage gate does not include this
+private package. Browser checks separately exercise packed consumers against
+released peers.
 
 ## Scope
 

@@ -38,7 +38,9 @@ const installed = join(consumer, 'node_modules/@mnjs/formkit');
 await mkdir(installed, { recursive: true });
 execFileSync('tar', ['-xzf', join(temporary, packed.filename), '--directory', installed, '--strip-components=1']);
 for (const name of ['readme.md', 'guide.md']) {
-  assert.doesNotMatch(await readFile(join(installed, name), 'utf8'), /\b\d+ tokens truncated\b/, `Incomplete shipped documentation: ${name}`);
+  const contents = await readFile(join(installed, name), 'utf8');
+  assert.equal(contents, await readFile(join(root, name), 'utf8'), `Packed documentation differs from its source: ${name}`);
+  assert.doesNotMatch(contents, /\b\d+ tokens truncated\b/, `Incomplete shipped documentation: ${name}`);
 }
 
 const declared = new Set([...Object.keys(manifest.dependencies), ...Object.keys(manifest.peerDependencies)]);
