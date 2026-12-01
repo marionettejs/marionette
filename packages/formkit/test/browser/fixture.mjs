@@ -103,6 +103,24 @@ if (params.get('scenario') === 'stock-kitchen') {
       options: [{ value: 'keep', label: 'Keep' }, { value: 'new', label: 'New' }],
     }),
   };
+} else if (params.get('scenario') === 'stock-reset') {
+  toggle.hidden = true;
+  const mounted = await showNativeSchemaForm(host, {
+    schema: [
+      { $formkit: 'text', name: 'note', id: 'reset-note', label: 'Note', value: 'Initial', delay: 10000 },
+      { $formkit: 'checkbox', name: 'consent', id: 'reset-consent', label: 'Consent', value: false },
+      { $formkit: 'file', name: 'file', id: 'reset-file', label: 'File', multiple: true },
+      { $formkit: 'button', label: 'Reset', attrs: { onClick: () => mounted.form.reset() } },
+      { $formkit: 'submit', label: 'Save' },
+    ],
+    onSubmit,
+  });
+  window.receipt = {
+    submissions,
+    readValues: () => mounted.form.getValues(),
+    settled: () => mounted.form.whenPendingEditsSettled(),
+    destroy: mounted.destroy,
+  };
 } else if (params.get('scenario') === 'validation-summary') {
   toggle.hidden = true;
   window.receipt = await openValidationSummary(host, params.get('arm'));

@@ -38,6 +38,58 @@ export async function selectOptionsRefresh(browser, origin) {
   }
 }
 
+export async function stockReset(browser, origin) {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  try {
+    await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
+    await page.goto(`${origin}/?scenario=stock-reset&arm=marionette`);
+    const note = page.getByRole('textbox', { name: 'Note', exact: true });
+    const upload = page.getByLabel('File', { exact: true });
+    await note.waitFor({ state: 'visible' });
+    await upload.setInputFiles({ name: 'reset.txt', mimeType: 'text/plain', buffer: Buffer.from('synthetic reset fixture') });
+    assert.equal(await upload.evaluate(input => input.files.length), 1);
+    await page.getByRole('checkbox', { name: 'Consent', exact: true }).check();
+    await page.waitForFunction(() => {
+      const values = window.receipt.readValues();
+      return values.consent === true && values.file.length === 1 && values.file[0].name === 'reset.txt';
+    });
+    await page.evaluate(() => { window.resetControls = [...document.querySelectorAll('#host input')]; });
+    await note.fill('Pending edit');
+    assert.equal(await note.inputValue(), 'Pending edit');
+    assert.equal(await page.evaluate(() => window.receipt.readValues().note), 'Initial', 'The text edit must still be pending');
+
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    const restored = () => {
+      const controls = [...document.querySelectorAll('#host input')];
+      return {
+        sameControls: controls.length === window.resetControls.length && controls.every((input, index) => input === window.resetControls[index]),
+        note: document.querySelector('#reset-note').value,
+        consent: document.querySelector('#reset-consent').checked,
+        files: document.querySelector('#reset-file').files.length,
+        values: window.receipt.readValues(),
+      };
+    };
+    const initial = { note: 'Initial', consent: false, file: [] };
+    const expected = { sameControls: true, note: 'Initial', consent: false, files: 0, values: initial };
+    assert.deepEqual(await page.evaluate(restored), expected);
+    await page.evaluate(() => window.receipt.settled());
+    assert.deepEqual(await page.evaluate(restored), expected, 'Retired edits must not overwrite reset values');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.waitForFunction(() => window.receipt.submissions.length === 1);
+    const submissions = await page.evaluate(() => window.receipt.submissions);
+    assert.deepEqual(submissions, [initial]);
+    await page.evaluate(() => window.receipt.destroy());
+    assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
+    assert.equal(await page.evaluate(() => window.resetControls.some(input => input.isConnected)), false);
+    assert.deepEqual(errors, []);
+    return { pendingEditWasUncommitted: true, ...expected, submissions, cleanTeardown: true };
+  } finally {
+    await page.close();
+  }
+}
+
 const file = { name: 'fixture.txt', bytes: 'synthetic fixture' };
 const multipleFiles = [
   { name: 'fixture-alpha.txt', bytes: 'first synthetic file' },

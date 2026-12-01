@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, firefox, webkit } from 'playwright';
 import { build } from 'vite';
-import { stockKitchen, selectOptionsRefresh } from './kitchen-browser.mjs';
+import { stockKitchen, selectOptionsRefresh, stockReset } from './kitchen-browser.mjs';
 import { dynamicList } from './dynamic-list-browser.mjs';
 import { validationSummary, validSubmissionSummary } from './summary-browser.mjs';
 import { standaloneIcon } from './icon-browser.mjs';
@@ -206,6 +206,7 @@ try {
           cases.stockDescriptions = stockDescriptions;
           cases.pendingSaveReplacement = () => pendingSaveReplacement(browser, origin);
           cases.selectOptionsRefresh = () => selectOptionsRefresh(browser, origin);
+          cases.stockReset = () => stockReset(browser, origin);
         }
         cases.stockKitchen = () => stockKitchen(browser, arm, origin);
         cases.dynamicList = () => dynamicList(browser, arm, origin);
