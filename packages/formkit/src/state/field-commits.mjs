@@ -78,17 +78,22 @@ export function createFieldCommitTracker(root, metrics, owner) {
     queueMicrotask(() => {
       if (!active || dead || lifetime !== cycle) { return; }
       flushScheduled = false; flushing = true; const jobs = queue; queue = [];
-      for (const job of jobs) {
-        for (const observer of job.targets) {
-          if (!observer.live || !job.record.live || !contributes(job.record.node) || dead) { continue; }
-          if (job.failed) { for (const target of job.targets) { close(target); } rejectWaiters(job.error); throw job.error; }
-          const fact = Object.freeze({ node: job.record.node, generation: job.generation, path: job.path, source: job.source,
-            changed: job.changed, value: copy(job.value), previous: copy(job.previous) });
-          if (!active || dead || lifetime !== cycle || !observer.live || !job.record.live) { continue; }
-          Reflect.apply(observer.callback, undefined, [fact]);
+      try {
+        for (const job of jobs) {
+          for (const observer of job.targets) {
+            if (!observer.live || !job.record.live || !contributes(job.record.node) || dead) { continue; }
+            if (job.failed) { for (const target of job.targets) { close(target); } rejectWaiters(job.error); throw job.error; }
+            const fact = Object.freeze({ node: job.record.node, generation: job.generation, path: job.path, source: job.source,
+              changed: job.changed, value: copy(job.value), previous: copy(job.previous) });
+            if (!active || dead || lifetime !== cycle || !observer.live || !job.record.live) { continue; }
+            Reflect.apply(observer.callback, undefined, [fact]);
+          }
         }
+      } finally {
+        // An error ends this drain; it must not keep later fences waiting on it.
+        flushing = false;
       }
-      flushing = false; scheduleFlush(); scheduleCheck(); stopIfUnused();
+      scheduleFlush(); scheduleCheck(); stopIfUnused();
     });
   }
   function captureFailure(error, record, targets = [...observers]) {

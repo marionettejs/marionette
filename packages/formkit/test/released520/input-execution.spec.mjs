@@ -7,6 +7,21 @@ function create() {
   return api;
 }
 afterEach(() => { owners.reverse().forEach(api => api.destroy()); owners.length = 0; document.body.replaceChildren(); vi.useRealTimers(); });
+
+it('retires a stopped timer generation when commit middleware throws before a later synchronous edit', async() => {
+  vi.useFakeTimers();
+  const api = create(), node = api.node.at('answer'), failure = new Error('Rejected delayed commit');
+  const middleware = (value, next) => {if (value === 'Rejected') {throw failure;} return next(value);};
+  node.hook.commit.unshift(middleware);node.input('Rejected');
+  await expect(vi.advanceTimersByTimeAsync(20)).rejects.toBe(failure);
+  node.hook.commit.remove(middleware);node.input('Healthy', false);
+  let settled = false;
+  const fence = api.whenPendingEditsSettled().then(() => {settled = true;}, () => {});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(settled).toBe(true);await fence;
+  expect(api.getValues()).toEqual({answer: 'Healthy'});
+});
+
 it.each([{ prepend: true, before: true }, { prepend: true, before: false }, { prepend: false, before: true }, { prepend: false, before: false }])('retains work scheduled around normal middleware next %j', async({ prepend, before }) => {
   vi.useFakeTimers(); const api = create(); const node = api.node.at('answer'); const facts = []; api.observeFieldCommits(fact => facts.push(fact.value)); let once = false;
   const schedule = () => { node.props.delay = 80; node.input('second'); };

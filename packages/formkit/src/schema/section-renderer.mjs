@@ -435,7 +435,11 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       draw(entry.children,element,null,locals,descendants);
     } else {draw(entry.children,element,null,locals,owner);}
   }
-  draw(schema,host,null,{},root);
+  try {draw(schema,host,null,{},root);} catch (error) {
+    // The caller cannot own this renderer until the initial draw returns.
+    dead = true;registry.destroy();root.destroy();effects.clear();
+    throw error;
+  }
   const unsubscribe = subscribeReactiveStore(context,()=>{if (dead) {return;}metric('contextNotifications');for (const effect of [...effects]) {if (effects.has(effect)) {effect();}}});
   // Attribute-only schema changes retain DOM and mount-owned plugin resources.
   // The stock help outlet can also change its fallback tag without redrawing its siblings.

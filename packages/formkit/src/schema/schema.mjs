@@ -126,7 +126,10 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
   const receive = fields => { latest = fields; if (pending || dead) {return;} pending = true; queueMicrotask(() => { pending = false; if (!dead) {apply(latest);} }); };
   const destroy = () => { if (dead) {return;} dead = true; dependencies.destroy(); registry.destroy(); observer.kill(); if (observedRoot && observedRoot !== observer) {observedRoot.kill();} node.off(destroyReceipt); };
   const destroyReceipt = node.on('destroyed', destroy);
-  observer.watch(evaluate, receive); apply(latest);
+  try {observer.watch(evaluate, receive);apply(latest);} catch (error) {
+    destroy();
+    throw error;
+  }
   return {
     destroy,
     // Plain data objects are deliberately not proxied. Call updateData after

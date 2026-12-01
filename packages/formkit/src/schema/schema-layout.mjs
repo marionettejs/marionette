@@ -207,8 +207,11 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     if (!form._ending) {for (const field of form.fields.values()) {insertNode(Dom,form._fieldAnchor.parentNode,field.el,form._fieldAnchor);}}
     const outside = bulkRemovalRoot && !containsOutletTarget(bulkRemovalRoot,host);
     renderer?.destroy(!form._ending,outside ? host : bulkRemovalRoot);
-    if (!form._ending || outside) {removeNode(Dom,host);}
+    if (!form._ending || outside || !renderer) {removeNode(Dom,host);}
   };
+  const api = {destroy,[destroyWithRemovalRoot]: teardown,get fieldAnchor() {return host.parentNode ? host : form._fieldAnchor;},detach() {removeNode(Dom,host);},place() {if (dead) {return;} const anchor = form._fieldAnchor;if (host.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,host,anchor);}form._placeSchemaFields();},updateData(nextScope = {}) {if (dead) {return;} for (const key of Object.keys(layoutData)) {if (!reserved.has(key)) {delete layoutData[key];}} for (const [key,value] of Object.entries(nextScope)) {if (!reserved.has(key)) {layoutData[key] = value;}}controller.updateData(layoutData);renderer.update();form._placeSchemaFields();},get destroyed() {return dead;}};
+  // Transfer initial ownership before projection or DOM mounting can reject schema.
+  form._layoutController = api;
   form._placeSchemaFields = ()=>{for (const {fields,ownerNode,name,identity,anchor} of outlets.values()) {const field = ownedField(fields,ownerNode,name,identity);if (field && field.el.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,field.el,anchor);}}};
   controller = createSchemaController({node: form.node,schema: parsed.fields,data: layoutData,dataOnly: form._schemaDataOnly,valuesRoot,onFields: fields=>form._setSchemaFields ? form._setSchemaFields(fields) : form.setFields(fields)});
   insertNode(Dom,form._fieldAnchor.parentNode,host,form._fieldAnchor);
@@ -220,6 +223,5 @@ export function createLayoutController({form,schema,data: externalData = {},comp
   const valueNodes = valuesRoot && valuesRoot !== form.node ? [form.node,valuesRoot] : [form.node];
   for (const node of valueNodes) {valueReceipts.push([node,node.on('commit',refreshValues)]);}
   refreshValues();
-  const api = {destroy,[destroyWithRemovalRoot]: teardown,get fieldAnchor() {return host.parentNode ? host : form._fieldAnchor;},detach() {removeNode(Dom,host);},place() {if (dead) {return;} const anchor = form._fieldAnchor;if (host.nextSibling !== anchor) {insertNode(Dom,anchor.parentNode,host,anchor);}form._placeSchemaFields();},updateData(nextScope = {}) {if (dead) {return;} for (const key of Object.keys(layoutData)) {if (!reserved.has(key)) {delete layoutData[key];}} for (const [key,value] of Object.entries(nextScope)) {if (!reserved.has(key)) {layoutData[key] = value;}}controller.updateData(layoutData);renderer.update();form._placeSchemaFields();},get destroyed() {return dead;}};
-  form._layoutController = api;return api;
+  return api;
 }

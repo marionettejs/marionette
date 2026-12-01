@@ -92,19 +92,60 @@ it('limits the error summary to validation and error messages', async() => {
   expect(summary.textContent).toContain('Server error');expect(summary.textContent).not.toContain('Informational notice');
 });
 
-it('opens the summary only when a submit encounters visible errors', async() => {
+it('keeps delayed rejection in Messages until an invalid attempt and retains the summary latch across reset', async() => {
   const onShow = vi.fn(), onSubmit = vi.fn();
   const {host, form, show} = open({values: {answer: 'Ready'}, onSubmit});
-  show(form.schema([{$formkit: 'text', name: 'answer'}, {$cmp: 'FormKitSummary', props: {onShow}}]));
-  const summary = host.querySelector('[aria-live="polite"]');
+  show(form.schema([
+    {$formkit: 'text', name: 'answer', validation: 'required', validationVisibility: 'submit'},
+    {$el: 'div', attrs: {'data-errors': true}, children: {$cmp: 'FormKitMessages'}},
+    {$el: 'div', attrs: {'data-summary': true}, children: {$cmp: 'FormKitSummary', props: {onShow}}},
+    {$el: 'div', attrs: {'data-forced': true}, children: {$cmp: 'FormKitSummary', props: {forceShow: true}}},
+  ]));
+  const summary = host.querySelector('[data-summary]'), messages = host.querySelector('[data-errors]'), forced = host.querySelector('[data-forced]');
   await form.submit(new Event('submit', {cancelable: true}));await tick();
   expect(onSubmit).toHaveBeenCalledTimes(1);
-  form.setErrors([], {answer: ['Later server error']});await tick();
+  await Promise.resolve();form.setErrors(['Save rejected'], {answer: ['Later server error']});await tick();
+  expect(messages.textContent).toContain('Save rejected');expect(forced.textContent).toContain('Later server error');
   expect(summary.textContent).toBe('');expect(onShow).not.toHaveBeenCalled();
+  form.setValues({answer: ''});await tick();
   await form.submit(new Event('submit', {cancelable: true}));await tick();
-  expect(summary.textContent).toContain('Later server error');expect(onShow).toHaveBeenCalledTimes(1);
+  expect(onSubmit).toHaveBeenCalledTimes(1);expect(summary.textContent).toContain('Answer is required.');expect(onShow).toHaveBeenCalledTimes(1);
+  form.reset();await tick();
+  expect(summary.textContent).toBe('');expect(messages.textContent).toBe('');expect(forced.textContent).toBe('');
   form.setErrors([], {answer: ['Updated server error']});await tick();
   expect(summary.textContent).toContain('Updated server error');
+});
+
+it('releases already mounted siblings when a late unknown component prevents schema ownership transfer', async() => {
+  const disposed = vi.fn(), destroyed = vi.fn(), clicked = vi.fn();let button;
+  const {form, show} = open({components: {Action({host}) {
+    button = host.ownerDocument.createElement('button');button.addEventListener('click', clicked);host.append(button);
+    return {destroy() {button.removeEventListener('click', clicked);button.remove();disposed();}};
+  }}});
+  const panel = form.schema([
+    {$formkit: 'text', name: 'answer', onNode(node) {node.on('destroyed', destroyed);}},
+    {$cmp: 'Action'},
+    {$cmp: 'Missing'},
+  ]);
+  expect(() => show(panel)).toThrow('Unknown component factory: Missing');
+  expect(button).toBeDefined();expect(panel.el.childNodes).toHaveLength(0);
+  expect(form.node.at('answer')).toBeUndefined();expect(destroyed).toHaveBeenCalledTimes(1);expect(disposed).toHaveBeenCalledTimes(1);
+  button.click();expect(clicked).not.toHaveBeenCalled();
+  await tick();
+  expect(form.node.at('answer')).toBeUndefined();expect(panel.el.childNodes).toHaveLength(0);
+});
+
+it.each(['direct', 'projected'])('releases an unreturned %s field after a late section-schema authoring error', async mode => {
+  const destroyed = vi.fn();let earlier;
+  const {form, show} = open();
+  const spec = {name: 'answer', help: 'Help', onNode(node) {node.on('destroyed', destroyed);},
+    sectionsSchema: {help: {$el: 'div', children: [{$el: 'span', attrs: {ref: element => {if (element) {earlier = element;}}}}, {$cmp: 'Missing'}]}},
+  };
+  const field = mode === 'direct' ? form.field(spec) : form.schema({$formkit: 'text', ...spec});
+  expect(() => show(field)).toThrow('Unknown component factory: Missing');
+  expect(earlier).toBeDefined();expect(field.el.childNodes).toHaveLength(0);
+  expect(form.node.at('answer')).toBeUndefined();expect(destroyed).toHaveBeenCalledTimes(1);
+  await tick();expect(form.node.at('answer')).toBeUndefined();
 });
 
 it.each(['constructor', 'toString', 'valueOf'])('does not resolve the inherited root token $%s', name => {

@@ -9,7 +9,8 @@ import {build} from 'vite';
 const root = fileURLToPath(new URL('../tmp/runtime-browser/', import.meta.url));
 await mkdir(root, {recursive: true});
 await writeFile(join(root, 'index.html'), '<!doctype html><html><body><main id="host"></main><script type="module" src="../../browser/runtime-regressions-fixture.mjs"></script></body></html>');
-await build({root, configFile: false, resolve: {alias: {'@mnjs/formkit': fileURLToPath(new URL('../../dist/index.js', import.meta.url))}}, build: {outDir: join(root, 'dist'), emptyOutDir: true}});
+const entry = process.env.FORMKIT_BROWSER_PACKAGE_ENTRY ?? fileURLToPath(new URL('../../dist/index.js', import.meta.url));
+await build({root, configFile: false, resolve: {alias: {'@mnjs/formkit': entry}}, build: {outDir: join(root, 'dist'), emptyOutDir: true}});
 const server = createServer(async(request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   if (!/^(?:\/|\/assets\/[\w.-]+\.js)$/.test(path)) {response.writeHead(404).end();return;}
@@ -27,6 +28,10 @@ try {
   assert.deepEqual(await page.evaluate(() => [window.receipt.changes.length, window.receipt.fieldChanges.length]), [0, 0]);
   assert.equal(await page.locator('#implicit-token').textContent(), '');
   assert.equal(await page.locator('#explicit-method').textContent(), 'Explicit/Prototype method/STRING METHOD');
+  for (const mode of ['schema', 'field', 'projected-field']) {
+    const acquired = await page.evaluate(value => window.receipt.verifyAcquisitionCleanup(value), mode);
+    assert.deepEqual(acquired, {error: 'Unknown component factory: Missing', buttonCreated: true, childNodes: 0, coreChildren: 0, clicked: 0, disposed: 1, destroyed: 1});
+  }
   for (const method of ['reset', 'revert']) {
     await page.evaluate(action => window.receipt.restore(action), method);
     await page.waitForFunction(() => document.querySelector('#answer').value === 'Original');
@@ -49,6 +54,6 @@ try {
   await page.evaluate(() => window.receipt.destroy());
   assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
   assert.deepEqual(errors, []);
-  const report = {passed: true, browser: await browser.version(), executable: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ?? 'Playwright Chromium', entry: 'built dist/index.js with published Marionette 5.2.0', checks: ['initial callbacks', 'declared root tokens and explicit methods', 'synchronous reset and revert', 'successive nested-call updates', 'native attrs.onChange', 'hosted View rerender', 'duplicate ordinary async submit', 'unmounted error clearing', 'teardown'], releaseCertification: false};
+  const report = {passed: true, browser: await browser.version(), executable: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ?? 'Playwright Chromium', entry: process.env.FORMKIT_BROWSER_PACKAGE_ENTRY ? 'packed package dist/index.js with published Marionette 5.2.0' : 'built dist/index.js with published Marionette 5.2.0', checks: ['initial callbacks', 'declared root tokens and explicit methods', 'failed initial schema and field acquisition cleanup', 'synchronous reset and revert', 'successive nested-call updates', 'native attrs.onChange', 'hosted View rerender', 'duplicate ordinary async submit', 'unmounted error clearing', 'teardown'], releaseCertification: false};
   await writeFile(join(root, 'result.json'), JSON.stringify(report, null, 2) + '\n');console.log(JSON.stringify(report));
 } finally {await browser?.close();await new Promise(resolve => server.close(resolve));}

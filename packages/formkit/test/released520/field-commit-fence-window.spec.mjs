@@ -9,6 +9,20 @@ function create() {
 }
 afterEach(() => { owners.splice(0).reverse().forEach(api => api.destroy()); document.body.replaceChildren(); vi.useRealTimers(); });
 
+it('releases the draining flag after a queued invalid snapshot so later mounted edits can settle', async() => {
+  vi.useFakeTimers({toFake: ['queueMicrotask']});
+  const api = create(), node = api.node.at('answer');
+  api.observeFieldCommits(() => {});
+  node.input({unsupported: () => {}}, false);
+  expect(() => vi.runAllTicks()).toThrow('Field commit values cannot capture callable objects.');
+  node.input('Healthy', false);
+  let settled = false;
+  const fence = api.whenPendingEditsSettled().then(() => {settled = true;}, () => {});
+  vi.runAllTicks();await Promise.resolve();
+  expect(settled).toBe(true);await fence;
+  expect(api.getValues()).toEqual({answer: 'Healthy'});
+});
+
 describe('declared pending edit windows', () => {
   it('accounts for a timer scheduled before observation and before its delay changes', async() => {
     vi.useFakeTimers(); const api = create(); const node = api.node.at('answer');

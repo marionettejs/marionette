@@ -229,7 +229,13 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
   const inputReceipt = node.on('modelUpdated',()=>{field.spec.onInputRaw?.(node.context?.value,node);field.spec.onInput?.(node.context?.value,node);if (isModeled(field.spec)) {const value = shallowClone(node.value);field.spec.onUpdateModelValue?.(value);field.spec['onUpdate:modelValue']?.(value);field.spec.onChange?.(value,node);}});
   const schemaReceipt = node.on('schema',event=>{if (event.origin !== node || dead || schemaQueued) {return;}schemaQueued = true;queueMicrotask(()=>{schemaQueued = false;if (!dead) {redraw(field.spec);}});});
   queueMicrotask(notifyMounted);
-  spec.onNode?.(node);renderer = renderFieldSections(schemaFor(node,spec.sectionsSchema),spec.library);field.update(spec);present?.(el);return field;
+  try {
+    spec.onNode?.(node);renderer = renderFieldSections(schemaFor(node,spec.sectionsSchema),spec.library);field.update(spec);present?.(el);return field;
+  } catch (error) {
+    // The caller cannot yet release this field's receipts, mount callback or Core node.
+    field.destroy();
+    throw error;
+  }
 }
 
 const generalProps = new Set([...runtimeProps,'label','help','disabled','validationVisibility','slots','definition','defaultValue','onUpdateModelValue','onChange','sync','dynamic','ignore','preserve']);
@@ -388,7 +394,11 @@ export function createSchemaOwner(view,{host,props,context,parentNode,valuesRoot
       createLayoutController({form: scope,schema: next.schema ?? [],data: scope._schemaData,components: scope.components,slots});
     } else {refresh();}
   };
-  update(props);attached();queueMicrotask(attached);
+  try {update(props);attached();queueMicrotask(attached);} catch (error) {
+    // No fragment owner has reached the caller yet.
+    dispose();
+    throw error;
+  }
   return {update,refresh,destroy(remove = true,root) {if (dead) {return;}removeDom = remove;bulkRemovalRoot = root ?? (remove ? host : undefined);dispose();}};
 }
 

@@ -17,13 +17,24 @@ export async function validSubmissionSummary(browser, arm, origin) {
     await page.locator('[data-server-errors]').getByText(sampleServerErrors.form, {exact: true}).waitFor({state: 'visible'});
     const summary = page.locator('[aria-live="polite"] a[href="#summary-email"]');
     assert.equal(await summary.count(), 0, 'A valid Save must not expose later errors in the summary');
+    await page.locator('#summary-name').fill('');
     await send.click();
     await summary.waitFor({state: 'visible'});
     assert.equal(await summary.textContent(), sampleServerErrors.email);
+    assert.equal(await page.evaluate(() => window.receipt.submissions.length), 1, 'The incomplete attempt must not submit again');
+    let resetClearedMessagesAndRetainedLatch;
+    if (arm === 'marionette') {
+      await page.evaluate(() => window.receipt.reset());
+      await summary.waitFor({state: 'detached'});
+      assert.equal(await page.locator('[data-server-errors]').textContent(), '');
+      await page.evaluate(() => window.receipt.rejectSave());
+      await summary.waitFor({state: 'visible'});
+      resetClearedMessagesAndRetainedLatch = true;
+    }
     await page.evaluate(() => window.receipt.destroy());
     assert.equal(await page.locator('#host').evaluate(host => host.childNodes.length), 0);
     assert.deepEqual(errors, []);
-    return {validSaveKeptSummaryHidden: true, laterErrorsStayedQuiet: true, nextSubmitOpenedSummary: true, cleanTeardown: true};
+    return {validSaveKeptSummaryHidden: true, laterErrorsStayedQuiet: true, invalidAttemptOpenedSummary: true, resetClearedMessagesAndRetainedLatch, cleanTeardown: true};
   } finally {await page.close();}
 }
 

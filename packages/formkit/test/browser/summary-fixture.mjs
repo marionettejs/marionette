@@ -34,7 +34,7 @@ export async function openValidationSummary(host, arm) {
       ],
       onSubmit,
     });
-    return receipt(destroy, form.setErrors);
+    return {...receipt(destroy, form.setErrors), reset: form.reset};
   }
 
   let node;

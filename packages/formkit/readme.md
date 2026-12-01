@@ -89,9 +89,12 @@ its identity, type, default value, or setup hooks.
 
 Configured DOM operations, component factories, and synchronous lifecycle and
 observer callbacks must return normally. An exception aborts the operation;
-rollback, remaining cleanup after a throw, and continued use of partial instances
-are unsupported. Ordinary View destruction releases owned resources when its
-cleanup callbacks return normally.
+remaining cleanup after a throwing disposer and continued use of partial instances
+are unsupported. Initial schema acquisition releases already acquired resources
+when an authoring error prevents the renderer or field owner from being returned.
+This requires normally returning cleanup callbacks and does not make dynamic
+updates transactional. Ordinary View destruction releases owned resources when
+its cleanup callbacks return normally.
 
 ## Form layout and actions
 
@@ -217,7 +220,8 @@ copy between recipients. File/Blob values retain immutable
 file-data handles; custom expando properties are outside that data contract.
 Callable or opaque objects cannot be captured. Initial unsupported captures throw
 from registration; later capture failures end the affected subscriptions and reject
-current fences. Observer callbacks must return normally. A synchronous callback
+current fences. A new fence can settle after valid values replace a rejected
+snapshot. Observer callbacks must return normally. A synchronous callback
 exception aborts delivery; continuing that observation session is unsupported.
 Errors from a retired observation session do not reject a new session's fence.
 Core constructor initialization (before its public `isCreated` flag becomes true)
@@ -392,9 +396,14 @@ configured loaders with a conservative SVG vocabulary. Summaries include visible
 validation and error messages, excluding informational UI messages. A submit with
 visible errors opens the summary. A submit without errors leaves an unopened
 summary hidden; once opened, it continues reflecting visible errors. Use `forceShow`
-to show errors before submitting. These
-factories do not
-provide Vue/React injection or framework slots.
+to show errors without first opening the summary through an invalid attempt.
+For a caller-owned async rejection after a valid Save, `FormKitMessages` displays
+form-level `setErrors` messages and ordinary fields display their own errors;
+`forceShow` also makes those field errors eligible for the summary immediately.
+`form.reset()` clears Core messages but does not reset an already-open summary
+latch, so later visible errors may appear there without another submit. Replacing
+the helper or binding it to a different node resets that latch. These factories do
+not provide Vue/React injection or framework slots.
 
 ## Load configuration with an Application
 

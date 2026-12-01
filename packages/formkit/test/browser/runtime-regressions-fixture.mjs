@@ -27,6 +27,29 @@ const panel = owner.showChildView('fields', form.schema([
 ], {data: {wrap: label => ({label}), toString: () => 'Explicit', record: Object.assign(new Record(), {label: 'string method'})}, views: {Editor}}));
 Object.assign(receipt, {
   form, panel,
+  async verifyAcquisitionCleanup(mode) {
+    let clicked = 0, disposed = 0, destroyed = 0, button;
+    const target = document.body.appendChild(document.createElement('main'));
+    const region = new Region({el: target});
+    const view = new View({tagName: 'form', template: () => '<div data-target></div>', regions: {target: '[data-target]'}});
+    const kit = attachFormKit(view, {components: {Action({host}) {
+      const click = () => {clicked++;};
+      button = document.createElement('button');button.addEventListener('click', click);host.append(button);
+      return {destroy() {button.removeEventListener('click', click);button.remove();disposed++;}};
+    }}});
+    region.show(view);
+    const spec = {name: 'probe', help: 'Help', onNode(node) {node.on('destroyed', () => {destroyed++;});}};
+    const contents = [{$cmp: 'Action'}, {$cmp: 'Missing'}];
+    const sectioned = {...spec, sectionsSchema: {help: {$el: 'div', children: contents}}};
+    const child = mode === 'field' ? kit.field(sectioned) : mode === 'projected-field' ? kit.schema({$formkit: 'text', ...sectioned}) :
+      kit.schema([{$formkit: 'text', ...spec}, ...contents]);
+    try {
+      let error;
+      try {view.showChildView('target', child);} catch (failure) {error = failure.message;}
+      button?.click();await kit.whenPendingEditsSettled();
+      return {error, buttonCreated: !!button, childNodes: child.el.childNodes.length, coreChildren: kit.node.children.length, clicked, disposed, destroyed};
+    } finally {region.destroy();target.remove();}
+  },
   restore(method) {
     const input = document.querySelector('#answer');input.value = 'Pending';input.dispatchEvent(new Event('input', {bubbles: true}));
     if (method === 'reset') {form.reset();} else {form.node.at('answer').input('Original', false);}
