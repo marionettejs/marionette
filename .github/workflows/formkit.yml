@@ -58,7 +58,7 @@ jobs:
         run: npm --prefix packages/formkit run check
       - name: Measure active runtime coverage
         run: npm --prefix packages/formkit run coverage
-      - name: Read consumer Node floors from the release profile
+      - name: Read consumer Node versions from the release profile
         id: consumer-floors
         run: |
           node --input-type=module <<'NODE' >> "$GITHUB_OUTPUT"
@@ -72,6 +72,7 @@ jobs:
           const node26 = source.releaseConsumerNodeVersions.find(version => /^26\.\d+\.\d+$/.test(version));
           for (const major of ['22', '24', '26']) {
             assert.ok(source.consumerNodeVersions.includes(major), `Missing latest-patch consumer: ${major}`);
+            console.log(`node${major}Latest=${major}`);
           }
           for (const [key, version] of Object.entries({ node22, node24, node26 })) {
             assert.ok(version && source.consumerNodeVersions.includes(version), `Unapproved consumer floor: ${key}`);
@@ -93,13 +94,13 @@ jobs:
       - name: Set up the latest Node 22 patch
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '22'
+          node-version: ${{ steps.consumer-floors.outputs.node22Latest }}
       - name: Verify clean npm consumer at the latest Node 22 patch
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the latest Node 24 patch
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '24'
+          node-version: ${{ steps.consumer-floors.outputs.node24Latest }}
       - name: Verify clean npm consumer at the latest Node 24 patch
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the Node 26 floor
@@ -111,7 +112,7 @@ jobs:
       - name: Set up the latest Node 26 patch
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: '26'
+          node-version: ${{ steps.consumer-floors.outputs.node26Latest }}
       - name: Verify clean npm consumer at the latest Node 26 patch
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Retain package verification reports
