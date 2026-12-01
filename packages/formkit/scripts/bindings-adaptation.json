@@ -16,7 +16,7 @@
     "sha256": "3599c3933659927c62aef81fcd553b4308531d2f1a08b7038a3b25d0132a7e75",
     "lineCount": 640
   },
-  "adaptation": "Exact line edits over the locked published 2.10.0 (unchanged from 2.9.0) reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and2.9parity changes. Original2.5source attribution remains historical; not an unmodified2.9copy.",
+  "adaptation": "Exact line edits over the locked published 2.10.0 (unchanged from 2.9.0) reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and 2.9 parity changes. Original 2.5 source attribution remains historical; not an unmodified 2.9 copy.",
   "hunks": [
     {
       "at": 0,

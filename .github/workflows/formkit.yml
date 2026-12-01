@@ -56,8 +56,6 @@ jobs:
         run: npm --prefix packages/formkit ci --ignore-scripts --no-audit --no-fund --workspaces=false
       - name: Verify bindings, lint, build, tests, types and packed consumers
         run: npm --prefix packages/formkit run check
-      - name: Measure active runtime coverage
-        run: npm --prefix packages/formkit run coverage
       - name: Read consumer Node floors from the release profile
         id: consumer-floors
         run: |
@@ -69,7 +67,11 @@ jobs:
           const { engines } = JSON.parse(readFileSync('packages/formkit/package.json', 'utf8'));
           assert.equal(engines.node, source.consumerNodeRange);
           const [, node22, node24] = engines.node.match(/^\^(22\.\d+\.\d+) \|\| >=(24\.\d+\.\d+)$/) ?? [];
-          for (const [key, version] of Object.entries({ node22, node24 })) {
+          const node26 = source.releaseConsumerNodeVersions.find(version => /^26\.\d+\.\d+$/.test(version));
+          for (const major of ['22', '24', '26']) {
+            assert.ok(source.consumerNodeVersions.includes(major), `Missing latest-patch consumer: ${major}`);
+          }
+          for (const [key, version] of Object.entries({ node22, node24, node26 })) {
             assert.ok(version && source.consumerNodeVersions.includes(version), `Unapproved consumer floor: ${key}`);
             console.log(`${key}=${version}`);
           }
@@ -86,6 +88,32 @@ jobs:
           node-version: ${{ steps.consumer-floors.outputs.node24 }}
       - name: Verify clean npm consumer at the Node 24 floor
         run: node packages/formkit/scripts/check-clean-consumer.mjs
+      - name: Set up the latest Node 22 patch
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+      - name: Verify clean npm consumer at the latest Node 22 patch
+        run: node packages/formkit/scripts/check-clean-consumer.mjs
+      - name: Set up the latest Node 24 patch
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - name: Verify clean npm consumer at the latest Node 24 patch
+        run: node packages/formkit/scripts/check-clean-consumer.mjs
+      - name: Set up the Node 26 floor
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ steps.consumer-floors.outputs.node26 }}
+      - name: Verify clean npm consumer at the Node 26 floor
+        run: node packages/formkit/scripts/check-clean-consumer.mjs
+      - name: Set up the latest Node 26 patch
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+      - name: Verify clean npm consumer at the latest Node 26 patch
+        run: node packages/formkit/scripts/check-clean-consumer.mjs
+      - name: Measure active runtime coverage
+        run: npm --prefix packages/formkit run coverage
       - name: Retain package verification reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -106,6 +134,7 @@ jobs:
     # Use a supported VM rather than the job container: the Chromium sandbox
     # needs user namespaces, unavailable in the browser container.
     runs-on: ubuntu-22.04
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -123,14 +152,15 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           npm --prefix packages/formkit ci --ignore-scripts --no-audit --no-fund --workspaces=false
-      - name: Install browsers pinned by the root lockfile
-        run: node node_modules/playwright/cli.js install --with-deps
+      - name: Install browsers pinned by the package lockfile
+        run: node packages/formkit/node_modules/playwright/cli.js install --with-deps
       - name: Build and pack the exact FormKit candidate
         run: |
           mkdir -p packages/formkit/test/tmp/browser
           npm --prefix packages/formkit run build
           (cd packages/formkit && npm pack --ignore-scripts --pack-destination test/tmp/browser --json > test/tmp/browser/pack.json)
       - name: Verify keyboard and composition contracts
+        timeout-minutes: 10
         run: node packages/formkit/test/browser/browser.mjs
       - name: Verify validation and full Core disposal in Chromium
         timeout-minutes: 4

@@ -20,6 +20,6 @@ for (const [name, file] of [['compile-count', 'compile-count.mjs'], ['dynamic-sc
   assert.equal(report.passed, true, `${name} must report passed`);
   results.push({ name, exitCode: result.status, report });
 }
-const report = { passed: true, scope: 'Deterministic compiler/outlet counts; actual built or extracted package scope and lifetime guards; no elapsed-time thresholds', results };
+const report = { passed: true, scope: 'Source-instrumented compiler/outlet diagnostic counts; public scope/lifetime behavior against the built or extracted package; no elapsed-time thresholds', results };
 await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 console.log(JSON.stringify(report));

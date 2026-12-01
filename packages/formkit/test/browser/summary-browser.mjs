@@ -40,7 +40,7 @@ export async function validationSummary(browser, arm, origin) {
 
     await page.locator('#summary-name').fill(values.name);
     await page.waitForFunction(corrected, { id: 'summary-name', value: values.name });
-    // FormKit React 2.9 can retain the old summary until the next submission.
+    // FormKit React 2.10.0 can retain the old summary until the next submission.
     if (arm !== 'react') { await summary.waitFor({ state: 'detached' }); }
     correctedLinksRetire.push(await summary.count() === 0);
 

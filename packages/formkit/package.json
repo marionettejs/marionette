@@ -101,7 +101,8 @@
     "@typescript-eslint/parser": "8.73.0",
     "@typescript-eslint/eslint-plugin": "8.73.0",
     "eslint-plugin-jsdoc": "65.4.10",
-    "globals": "17.14.0"
+    "globals": "17.14.0",
+    "playwright": "1.65.1"
   },
   "publishConfig": {
     "access": "public",

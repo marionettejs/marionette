@@ -30,7 +30,7 @@ export async function standaloneIcon(browser, arm, origin) {
     ]);
 
     await complete('standalone-initial');
-    // Vue 2.9 resolves the visible SVG from the old request too; observe this peer difference.
+    // Vue 2.10.0 resolves the visible SVG from the old request too; observe this peer difference.
     const retainedCurrent = (await title()) === 'standalone-current';
     if (arm !== 'vue') { assert.ok(retainedCurrent, 'A retired request must not overwrite the current icon'); }
 
