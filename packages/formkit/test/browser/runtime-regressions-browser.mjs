@@ -22,7 +22,7 @@ let browser;
 try {
   browser = await chromium.launch({headless: true, chromiumSandbox: true, ...(process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ? {executablePath: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH} : {})});
   const profile = JSON.parse(await readFile(new URL('../../../../config/release-profile.json', import.meta.url), 'utf8'));
-  assert.equal(browser.version(), profile.browsers.playwright.browserBuilds.find(entry => entry.name === 'chromium').version);
+  assert.equal(browser.version(), profile.browsers.playwright.browserBuilds.find(browserBuild => browserBuild.name === 'chromium').version);
   const page = await browser.newPage();const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const origin = `http://127.0.0.1:${server.address().port}`;
