@@ -333,6 +333,9 @@ It does not create row Views or reconcile business identity. One live
 CollectionView can be followed per list. The CollectionView owns its child Views;
 normal destruction removes rows. Remove manually declared rows before projecting
 an empty list. Reordering Core indices is separate from changing row keys.
+The configured Data adapter must provide a working `observeCollection` subscription
+and cleanup callback. A synchronous setup failure aborts `follow()`; retrying that
+partially initialized list is not a supported recovery path.
 
 ## Type values and extension points
 
@@ -365,6 +368,10 @@ Root tokens resolve declared data, context, and enclosing loop or slot aliases.
 Inherited `Object.prototype` names such as `$constructor` and `$toString` are not
 implicit tokens. Explicitly supplied names and object methods, including
 `$record.describe()` and `$label.toUpperCase()`, retain their receivers.
+
+Native `$formkit` schema declarations retain a numeric `0` name as the key `'0'`.
+An explicit `$cmp: 'FormKit'` follows Vue FormKit 2.10.0's component defaults:
+numeric `0` is anonymous. Use the string `'0'` to name that component consistently.
 
 Using `ProfileView` and the Region from the first example, register the component
 factory when creating the form:
@@ -546,6 +553,9 @@ Consumers can supply separately installed licensed plugins under their own
 configuration. The packed stock suite covers Chromium, Firefox and WebKit.
 The package does not claim exhaustive Vue/React compatibility, all Pro modes,
 assistive-technology coverage, or identical layout and performance.
+The session syntax-plan cache currently covers stock field sections. Wider reuse
+in root slots, named slots and layouts remains experimental pending latency and
+heap measurements.
 
 The declarations remain hand-maintained. Strict ESM/CJS consumer and anti-any
 checks sample public contracts; they do not prove every runtime signature matches
