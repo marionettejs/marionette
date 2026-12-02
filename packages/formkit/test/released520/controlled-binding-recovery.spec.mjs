@@ -103,8 +103,14 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
   it('honors disposal from a callback-only alias and removes the old DOM listener', async() => {
     let api;
     const callback = vi.fn(value => { if (value === 'Edited') { api.destroy(); } });
+    const addListener = vi.spyOn(HTMLFormElement.prototype, 'addEventListener');
     const result = create([{ name: 'answer', 'onUpdate:modelValue': callback }], { answer: 'Start' });
     api = result.api; await settle(api); callback.mockClear();
+    const form = api.owner.el;
+    const captureListeners = addListener.mock.calls.filter(([name, , capture], index) =>
+      addListener.mock.contexts[index] === form && ['input', 'change'].includes(name) && capture === true);
+    expect(captureListeners.map(([name]) => name)).toEqual(['input', 'change']);
+    const removeCaptureListener = vi.spyOn(form, 'removeEventListener');
     const input = result.host.querySelector('input');
     const removeListener = vi.spyOn(input, 'removeEventListener');
     const destroyed = destroyReceipts();
@@ -113,6 +119,7 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
     await edit(api, input, 'Edited');
     expect(callback.mock.calls).toEqual([['Edited']]);
     expect(api.owner.isDestroyed()).toBe(true);
+    for (const args of captureListeners) {expect(removeCaptureListener).toHaveBeenCalledWith(...args);}
     expect(removeListener).toHaveBeenCalledWith('input', expect.any(Function), undefined);
     destroyed.assertComplete(2);
     input.value = 'Late'; input.dispatchEvent(new Event('input', { bubbles: true }));

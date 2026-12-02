@@ -124,7 +124,7 @@ it('does not expose session cancellation or write overrides to native callers', 
     expect(reads).toBe(1); expect(projection.disposed).toBe(false);
     expect(form.getValues()).toEqual({ notes: 'projected' });
     expect(host.querySelector('input').value).toBe('projected');
-  } finally {region.destroy();host.remove();}
+  } finally {region.destroy();owner.destroy();host.remove();}
 });
 
 it('publishes native form hooks and listeners on their owning View only', async() => {
