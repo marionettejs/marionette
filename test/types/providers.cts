@@ -65,6 +65,17 @@ declare const nativeModel: Model<{ name: string }>;
 declare const nativeCollection: Collection<typeof nativeModel>;
 const models: typeof nativeModel[] = nativeData.models(nativeCollection);
 const name: string | undefined = nativeModel.get('name');
+
+// Plain interfaces do not need an index signature for own-property reads.
+interface PlainProfile { name: string; enabled: boolean; }
+const profile: PlainProfile = { name: 'Ada', enabled: false };
+const profileName: unknown = nativeData.get(profile, 'name');
+const profileEnabled: boolean = nativeData.has(profile, 'enabled');
+declare const nativeRecord: Record<PropertyKey, unknown>;
+for (const nativeSource of [nativeModel, nativeRecord, null, undefined]) {
+  const nativeValue: unknown = nativeData.get(nativeSource, 'name');
+  const nativePresence: boolean = nativeData.has(nativeSource, 'name');
+}
 // @ts-expect-error The direct adapter keeps its concrete collection contract.
 nativeData.models({ unrelated: true });
 declare const dataSlot: Partial<DataApi>;
