@@ -1,49 +1,73 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
-
-function fixture(options) {
-  const host = document.createElement('main');
-  document.body.append(host);
-  const region = new Region({ el: host });
-  const owner = new View({
-    tagName: 'form',
-    template: () => '<div class="field"></div>',
-    regions: { field: '.field' },
-  });
-  const form = attachFormKit(owner, options);
-  region.show(owner);
-  owner.showChildView('field', form.field({ name: 'answer', config: { delay: 1000 } }));
-  const destroy = () => {region.destroy();host.remove();};
-  return { form, region, destroy };
+const owners = [];
+afterEach(() => { for (const owner of owners.splice(0)) {owner.destroy();} document.body.replaceChildren(); vi.useRealTimers(); });
+function open(options = {}, field = { name: 'answer' }) {
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });owners.push(region);
+  let form, pending;
+  const owner = new View({ tagName: 'form', template: () => '<div data-field></div>', regions: { field: '[data-field]' },
+    events: { submit(event) {pending = form.submit(event);} } });
+  form = attachFormKit(owner, options);region.show(owner);
+  owner.showChildView('field', form.field(field));
+  return { form, region, submit() {
+    const event = new Event('submit', { bubbles: true, cancelable: true });
+    owner.el.dispatchEvent(event);expect(event.defaultPrevented).toBe(true);return pending;
+  } };
 }
-
-it('prevents native navigation with no submit callback', async() => {
-  const nativeSubmit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
-  const { form, destroy } = fixture();
-  try {
-    const event = new Event('submit', { cancelable: true });
-    await form.submit(event);
-    expect(event.defaultPrevented).toBe(true);
-    expect(nativeSubmit).not.toHaveBeenCalled();
-  } finally {destroy();}
+it.each([false, true])('honors formProps submit hooks and top-level overrides=%s', async override => {
+  const inherited = { onSubmit: vi.fn(), onSubmitRaw: vi.fn(), onSubmitInvalid: vi.fn() };
+  const local = { onSubmit: vi.fn(), onSubmitRaw: vi.fn(), onSubmitInvalid: vi.fn() };
+  const { form, submit } = open({ formProps: inherited, ...(override ? local : {}) }, { name: 'answer', validation: 'required' });
+  const active = override ? local : inherited;
+  await submit();
+  expect(active.onSubmitRaw).toHaveBeenCalledTimes(1);
+  expect(active.onSubmitInvalid).toHaveBeenCalledTimes(1);
+  expect(active.onSubmit).not.toHaveBeenCalled();
+  form.setValues({ answer: 'Ready' });await form.whenPendingEditsSettled();
+  await submit();
+  expect(active.onSubmitRaw).toHaveBeenCalledTimes(2);
+  expect(active.onSubmit).toHaveBeenCalledWith({ answer: 'Ready' }, form.node);
+  if (override) {for (const hook of Object.values(inherited)) {expect(hook).not.toHaveBeenCalled();}}
 });
-
-it('cancels a submit that is waiting on an edit when the form is replaced', async() => {
+it('keeps submitting true until both live saves finish', async() => {
+  const releases = [];
+  const { form, submit } = open({ formProps: { submitBehavior: 'live' }, onSubmit: () => new Promise(resolve => releases.push(resolve)) });
+  const first = submit();await vi.waitFor(() => expect(releases).toHaveLength(1));
+  const second = submit();await vi.waitFor(() => expect(releases).toHaveLength(2));
+  releases[1]();await second;
+  expect(form.getFormState().submitting).toBe(true);
+  releases[0]();await first;
+  expect(form.getFormState().submitting).toBe(false);
+});
+it('keeps an active live save loading after a validating retry becomes invalid', async() => {
+  let saveDone;
+  const checks = [];
+  const { form, submit } = open({ values: { answer: 'good' }, formProps: { submitBehavior: 'live' },
+    onSubmit: () => new Promise(resolve => {saveDone = resolve;}),
+    rules: { slow: node => node.value === 'bad' ? new Promise(resolve => checks.push(resolve)) : true },
+  }, { name: 'answer', validation: 'slow', config: { delay: 0 } });
+  const first = submit();await vi.waitFor(() => expect(saveDone).toBeTypeOf('function'));
+  await form.node.at('answer').input('bad', false);
+  await vi.waitFor(() => expect(checks.length).toBeGreaterThan(0));
+  const second = submit();
+  await Promise.resolve();await Promise.resolve();
+  checks.splice(0).forEach(resolve => resolve(false));await second;
+  expect(form.getFormState().valid).toBe(false);
+  expect(form.getFormState().submitting).toBe(true);
+  saveDone();await first;
+  expect(form.getFormState().submitting).toBe(false);
+});
+it.each([false, true])('waits for a real pending edit before submit; replace=%s', async replace => {
+  vi.useFakeTimers();
   const onSubmit = vi.fn();
-  const { form, region, destroy } = fixture({ onSubmit });
-  try {
-    const event = new Event('submit', { cancelable: true });
-    const field = form.node.at('answer');
-    expect(field).toBeDefined();
-    const edit = field.input('Still pending');
-    expect(field.value).not.toBe('Still pending');
-    const submission = form.submit(event);
-    region.empty();
-    await submission;
-    expect(event.defaultPrevented).toBe(true);
-    expect(onSubmit).not.toHaveBeenCalled();
-    expect(form.node.children).toHaveLength(0);
-    await edit;
-  } finally {destroy();}
+  const { form, region, submit } = open({ onSubmit }, { name: 'answer', config: { delay: 1000 } });
+  const edit = form.node.at('answer').input('Pending answer');
+  const waiting = submit();
+  await vi.advanceTimersByTimeAsync(999);
+  expect(onSubmit).not.toHaveBeenCalled();
+  if (replace) {region.empty();await waiting;}
+  await vi.advanceTimersByTimeAsync(1);await edit;await waiting;
+  if (replace) {expect(onSubmit).not.toHaveBeenCalled();} else {expect(onSubmit).toHaveBeenCalledWith({ answer: 'Pending answer' }, form.node);}
 });

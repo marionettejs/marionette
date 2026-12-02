@@ -177,9 +177,9 @@ function configureCore(context, options, slots, metrics) {
       attrs: options.formProps?.attrs ?? {},
       id: options.formProps?.id ?? `mnjs-formkit-form-${context.cid}`,
       __slots: {default: true, fields: true, ...Object.fromEntries(Object.keys(slots).map(name => [name, true]))},
-      onSubmit: options.onSubmit ?? (() => {}),
-      onSubmitInvalid: options.onSubmitInvalid,
-      onSubmitRaw: options.onSubmitRaw,
+      onSubmit: options.onSubmit ?? options.formProps?.onSubmit ?? (() => {}),
+      onSubmitInvalid: options.onSubmitInvalid ?? options.formProps?.onSubmitInvalid,
+      onSubmitRaw: options.onSubmitRaw ?? options.formProps?.onSubmitRaw,
     },
   });
   if (context._providerScope) {context._configScopes.set(context.node,context._providerScope);}

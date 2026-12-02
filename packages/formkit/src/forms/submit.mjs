@@ -24,7 +24,12 @@ function untilDestroyed(promise, signal) {
 // This entry is owned by a Marionette View that may be destroyed at any wait.
 // It never invokes native navigation: the form submit belongs to its owner.
 export function createNativeSubmit(node, signal) {
-  let attempt = 0, active = 0;
+  let attempt = 0, active = 0, loadingOwners = 0;
+  const holdLoading = () => {
+    loadingOwners++;
+    if (loadingOwners === 1) {node.store.set(loading);}
+    return () => {loadingOwners--;if (!loadingOwners && !signal.aborted) {node.store.remove('loading');}};
+  };
   return async function submit(event) {
     event.preventDefault();
     if (signal.aborted || (active && node.props.submitBehavior !== 'live')) {return;}
@@ -34,11 +39,8 @@ export function createNativeSubmit(node, signal) {
       await untilDestroyed(node.settled,signal);
       if (signal.aborted) {return;}
       if (node.ledger.value('validating')) {
-        node.store.set(loading);
-        if (signal.aborted) {return;}
-        await untilDestroyed(node.ledger.settled('validating'),signal);
-        if (signal.aborted) {return;}
-        node.store.remove('loading');
+        const releaseLoading = holdLoading();
+        try {await untilDestroyed(node.ledger.settled('validating'),signal);} finally {releaseLoading();}
         if (signal.aborted || current !== attempt) {return;}
       }
       const mark = field => {
@@ -70,15 +72,15 @@ export function createNativeSubmit(node, signal) {
       if (!result || typeof result.then !== 'function') {return;}
       const waiting = untilDestroyed(result,signal);
       const autoDisable = node.props.disabled === undefined && node.props.submitBehavior !== 'live';
+      const releaseLoading = signal.aborted ? () => {} : holdLoading();
       try {
         if (!signal.aborted && autoDisable) {node.props.disabled = true;}
-        if (!signal.aborted) {node.store.set(loading);}
         await waiting;
       } catch (error) {
         if (!signal.aborted) {throw error;}
       } finally {
         if (!signal.aborted && autoDisable) {node.props.disabled = false;}
-        if (!signal.aborted) {node.store.remove('loading');}
+        releaseLoading();
       }
     } finally {active--;}
   };
