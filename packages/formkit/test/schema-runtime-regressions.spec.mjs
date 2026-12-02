@@ -213,7 +213,7 @@ it('keeps explicitly supplied token names and object prototype methods bound to 
   expect(host.querySelector('output').textContent).toBe('Changed/SECOND/SECOND/second');
 });
 
-it('releases normally constructed slot fields and component resources once with their Region', () => {
+it('releases normally constructed slot fields and component resources with their Region', () => {
   const destroyed = vi.fn(), disposed = vi.fn();
   const {host, owner, form, show} = open({components: {Frame({renderSlot}) {
     const slot = renderSlot('default');

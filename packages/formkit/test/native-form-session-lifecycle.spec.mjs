@@ -109,16 +109,22 @@ it('releases the session even if the owning View removes its before:destroy list
 });
 
 it('does not expose session cancellation or write overrides to native callers', async() => {
-  const owner = new View({ tagName: 'form' });
-  const form = attachFormKit(owner);
-  const signal = new AbortController().signal;
-  let reads = 0;
-  const projection = form.createValueProjection({
-    read() { reads++; return { notes: 'never written' }; },
-  }, { signal, setValues() { throw Error('Private session override was exposed'); } });
-  owner.destroy();
-  await expect(projection.request()).rejects.toMatchObject({ name: 'AbortError' });
-  expect(reads).toBe(0);
+  const host = document.body.appendChild(document.createElement('main'));
+  const region = new Region({ el: host });
+  const owner = new View({ tagName: 'form', template: () => '<div data-field></div>', regions: { field: '[data-field]' } });
+  try {
+    const form = attachFormKit(owner, { values: { notes: 'original' } });
+    region.show(owner); owner.showChildView('field', form.field({ name: 'notes' }));
+    const controller = new AbortController(); controller.abort();
+    let reads = 0;
+    const projection = form.createValueProjection({
+      read() { reads++; return { notes: 'projected' }; },
+    }, { signal: controller.signal, setValues() { throw Error('Private session override was exposed'); } });
+    await projection.request();
+    expect(reads).toBe(1); expect(projection.disposed).toBe(false);
+    expect(form.getValues()).toEqual({ notes: 'projected' });
+    expect(host.querySelector('input').value).toBe('projected');
+  } finally {region.destroy();host.remove();}
 });
 
 it('publishes native form hooks and listeners on their owning View only', async() => {

@@ -111,7 +111,7 @@ it('preserves replacement guards for an ignored producer', async() => {
   node.extend('input', { get: () => original, set: () => false });
   await expect(api.whenPendingEditsSettled()).rejects.toThrow('replaced Core');
 });
-it('aborts pending ignored work on owner destruction with once-only child teardown', async() => {
+it('aborts pending ignored work on owner destruction and reports child teardown', async() => {
   vi.useFakeTimers(); const { api, node } = create(); let destroyed = 0;
   node.on('destroyed', () => destroyed++); node.input('pending');
   const fence = api.whenPendingEditsSettled().catch(error => error);

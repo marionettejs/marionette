@@ -39,7 +39,8 @@ describe('declared pending edit windows', () => {
     await vi.advanceTimersByTimeAsync(10); node.input('two'); node.input('immediate', false);
     await vi.advanceTimersByTimeAsync(10); expect(done).toBe(false);
     await vi.advanceTimersByTimeAsync(10); await waiting; expect(api.getValues()).toEqual({ answer: 'immediate' });
-    const timers = vi.getTimerCount(); await api.whenPendingEditsSettled(); expect(vi.getTimerCount()).toBe(timers);
+    done = false; const idle = api.whenPendingEditsSettled().then(() => { done = true; });
+    await vi.advanceTimersByTimeAsync(0); expect(done).toBe(true); await idle;
   });
 
   it('does not acknowledge unfinished work when its first fence is aborted', async() => {
@@ -52,7 +53,9 @@ describe('declared pending edit windows', () => {
   });
 });
 
-describe('Core-only two-leaf settlement controls', () => {
+// Upstream characterization: these controls document the Core settlement behavior
+// against which the adapter's pending-edit tests above are compared.
+describe('upstream Core-only two-leaf settlement controls', () => {
   it.each([{ remove: false, stagger: false }, { remove: false, stagger: true }, { remove: true, stagger: false }, { remove: true, stagger: true }])('records exact promises and first-removal state %j', async({ remove, stagger }) => {
     vi.useFakeTimers();
     const group = createNode({ type: 'group', value: { a: '0', b: '0' } });

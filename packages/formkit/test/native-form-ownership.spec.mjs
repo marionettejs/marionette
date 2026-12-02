@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { createMarionette, Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
-it('destroys every structural and parked Core node once without walking live children', () => {
+it('reports destruction of every structural and parked Core node', () => {
   const view = new View({tagName: 'form', template: ()=>' <div class="host"></div>'});
   const form = attachFormKit(view);
   const parent = form.group('parent');

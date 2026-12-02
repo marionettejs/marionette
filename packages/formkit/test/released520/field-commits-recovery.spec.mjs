@@ -195,7 +195,7 @@ describe('field commit ownership, data and conservative provenance', () => {
     expect(facts).toHaveLength(2); expect(facts.every(fact => !fact.changed && fact.value === 'Start')).toBe(true);
   });
 
-  it('cancels queued facts and rejects pending fences on form destruction', async() => {
+  it('delivers no queued facts and rejects pending fences on form destruction', async() => {
     const { api } = create([{ name: 'answer' }], { answer: 'Start' }); const facts = [];
     api.observeFieldCommits(fact => facts.push(fact)); api.node.at('answer').input('Queued', false);
     const waiting = api.whenPendingEditsSettled(); const outcome = waiting.then(() => ({ resolved: true }), error => ({ resolved: false, error })); api.destroy();

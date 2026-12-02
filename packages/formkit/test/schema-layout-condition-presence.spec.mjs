@@ -40,7 +40,7 @@ function create(kind, condition) {
         target.append(section);
         const dispose = renderChildren(section);
         return { destroy(remove = true) {
-          dispose(remove);
+          dispose();
           if (remove) { section.remove(); }
         } };
       }

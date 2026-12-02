@@ -106,12 +106,14 @@ describe('controlled binding recovery: callback alias and facade boundaries', ()
     const result = create([{ name: 'answer', 'onUpdate:modelValue': callback }], { answer: 'Start' });
     api = result.api; await settle(api); callback.mockClear();
     const input = result.host.querySelector('input');
+    const removeListener = vi.spyOn(input, 'removeEventListener');
     const destroyed = destroyReceipts();
     destroyed.watch(api.node);
     destroyed.watch(api.node.at('answer'));
     await edit(api, input, 'Edited');
     expect(callback.mock.calls).toEqual([['Edited']]);
     expect(api.owner.isDestroyed()).toBe(true);
+    expect(removeListener).toHaveBeenCalledWith('input', expect.any(Function), undefined);
     destroyed.assertComplete(2);
     input.value = 'Late'; input.dispatchEvent(new Event('input', { bubbles: true }));
     await Promise.resolve();

@@ -8,8 +8,8 @@ function create() {
 }
 afterEach(() => { owners.splice(0).reverse().forEach(api => api.destroy()); document.body.replaceChildren(); vi.useRealTimers(); });
 
-describe('independent priority probes retained unchanged', () => {
-  it('does not publish an observer after initial capture destroys its owner', async() => {
+describe('independent priority probes', () => {
+  it('delivers no observer callback when initial capture destroys its owner', async() => {
     const api = create(); const node = api.node.at('answer'); const value = {};
     Object.defineProperty(value, 'data', { enumerable: true, get() { api.destroy(); return 1; } });
     node.input(value, false);
@@ -20,7 +20,7 @@ describe('independent priority probes retained unchanged', () => {
     expect(callback).not.toHaveBeenCalled(); stop();
   });
 
-  it('does not enqueue a fact after commit-time capture destroys its owner', async() => {
+  it('delivers no fact when commit-time capture destroys its owner', async() => {
     const api = create(); const node = api.node.at('answer'); const callback = vi.fn(); api.observeFieldCommits(callback);
     const value = {}; Object.defineProperty(value, 'data', { enumerable: true, get() { api.destroy(); return 1; } });
     expect(() => node.input(value, false)).not.toThrow(); await Promise.resolve();

@@ -57,6 +57,7 @@ it.each([true, false])('follows source ordering with sortWithCollection:%s while
     records.splice(0, 2, third, second);
     notify({ kind: 'reorder' });
     if (sortWithCollection) {expect(owner.el.querySelector('li input')).toBe(control);}
+    expect(view.el.querySelector('input')).toBe(control);
     expect(list.node.children[0]).toBe(node);
     expect(node.value.name).not.toBe('Pending edit');
     await form.submit(new Event('submit', { cancelable: true }));

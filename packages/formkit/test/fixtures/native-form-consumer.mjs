@@ -15,6 +15,8 @@ export function openForm(api, { Region, View }, { host, template = '<div data-fi
   }
 }
 
+// Core flushes its event listeners after destruction. These receipts verify that
+// each watched node reports destruction; they cannot count later destroy calls.
 export function destroyReceipts() {
   const counts = new Map();
   return {
@@ -29,7 +31,7 @@ export function destroyReceipts() {
     assertComplete(expected) {
       if (expected !== undefined) { assert.equal(counts.size, expected); }
       for (const [node, count] of counts) {
-        assert.equal(count, 1, `Expected one Core destroy for ${node.name}`);
+        assert.equal(count, 1, `Expected a Core destroyed event for ${node.name}`);
       }
     },
   };

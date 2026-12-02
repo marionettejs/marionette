@@ -82,7 +82,8 @@ it('isolates completion state between forms and ignores retired or synchronous h
   await vi.advanceTimersByTimeAsync(0); expect(two).toBe(true); expect(one).toBe(false); await b;
   first.owner.getRegion('0').empty(); await vi.advanceTimersByTimeAsync(0); await a; expect(one).toBe(true);
   node.props.delay = 10000; const next = second.node.at('answer'); next.props.delay = 10000; next.input('synchronous', false);
-  const timers = vi.getTimerCount(); await second.whenPendingEditsSettled(); expect(vi.getTimerCount()).toBe(timers);
+  two = false; const idle = second.whenPendingEditsSettled().then(() => { two = true; });
+  await vi.advanceTimersByTimeAsync(0); expect(two).toBe(true); await idle;
   await vi.advanceTimersByTimeAsync(80); expect(first.getValues()).toEqual({});
 });
 
