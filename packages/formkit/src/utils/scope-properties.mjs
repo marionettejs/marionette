@@ -8,7 +8,7 @@ export function hasScopeProperty(source, key) {
 
 export function enumerableKeys(source) {
   const keys = [], seen = new Set();
-  for (let current = source; current != null; current = Object.getPrototypeOf(current)) {
+  for (let current = source; current != null && current !== Object.prototype && current !== Function.prototype; current = Object.getPrototypeOf(current)) {
     for (const key of Object.getOwnPropertyNames(current)) {
       if (seen.has(key)) {
         continue;
@@ -27,4 +27,14 @@ export function defineScopeProperties(target, keys, readValue, descriptor = {}) 
   for (const key of keys) {
     Object.defineProperty(target, key, {...descriptor, get: () => readValue(key)});
   }
+}
+
+// Assign lexical aliases as own data properties, even over inherited getters.
+export function assignScopeProperties(target, source) {
+  for (const key of Reflect.ownKeys(source)) {
+    if (Object.prototype.propertyIsEnumerable.call(source,key)) {
+      Object.defineProperty(target,key,{value: source[key],enumerable: true,writable: true,configurable: true});
+    }
+  }
+  return target;
 }

@@ -1,6 +1,6 @@
 import { diagnostics } from '../runtime/diagnostics.mjs';
 import { containsOutletTarget, insertNode, removeNode, displayContents } from '../utils/dom-operations.mjs';
-import {enumerableKeys, defineScopeProperties, hasScopeProperty} from '../utils/scope-properties.mjs';
+import {enumerableKeys, defineScopeProperties, hasScopeProperty, assignScopeProperties} from '../utils/scope-properties.mjs';
 import { providerBoundary, nativeFormKitFactory } from '../runtime/provider-scope.mjs';
 // Bounded DOM-layout composition over the existing sole FormKit node owner.
 import { compile } from '@formkit/core';
@@ -66,7 +66,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     // Keep it non-enumerable so a descendant's named slots use their own context.
     for (const key of Object.keys(field.node.context)) {Object.defineProperty(data,key,{get: ()=>field.node.context?.[key],configurable: true});}
     const scopedSlots = Object.fromEntries(Object.entries(slots).map(([name,slot])=>[name,args=>{
-      const scoped = ()=>({...args,fields: field.children,ownerNode: field.node,locals: Object.assign(Object.create(data),args.locals)});
+      const scoped = ()=>({...args,fields: field.children,ownerNode: field.node,locals: assignScopeProperties(Object.create(data),args.locals)});
       const instance = slot(scoped());
       return instance && typeof instance === 'object' ? {...instance,update: ()=>instance.update?.(scoped())} : instance;
     }]));

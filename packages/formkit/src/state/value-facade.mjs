@@ -44,7 +44,7 @@ export function installValueFacade({node, el, metrics, signal, hasListeners, pub
   const receipts = [node.on('childRemoved.deep',topology),node.on('input.deep',event=>{
     if (!event.origin.isCreated) {return;}
     const origin = operation?.source ?? (nativeEvent?.eventPhase ? 'user' : 'programmatic');
-    if (event.origin.type === 'input') {pendingInputs.set(event.origin,{value: event.origin.value,source: origin});} else if (event.origin === node && !eq(node.value,event.payload)) {dirty = true;source = origin;}
+    pendingInputs.set(event.origin,{value: event.origin.value,source: origin});
   }),node.on('commitRaw.deep',event=>{
     const pending = pendingInputs.get(event.origin);if (!pending) {return;}pendingInputs.delete(event.origin);
     if (!eq(pending.value,event.payload)) {dirty = true;source = pending.source;}

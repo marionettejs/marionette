@@ -13,8 +13,8 @@
   },
   "target": {
     "path": "src/runtime/upstream-bindings.mjs",
-    "sha256": "3599c3933659927c62aef81fcd553b4308531d2f1a08b7038a3b25d0132a7e75",
-    "lineCount": 640
+    "sha256": "38a1db846d46cc579c6d364d8773bf7ee581b65d6efed7bc953fe809e575f4f6",
+    "lineCount": 641
   },
   "adaptation": "Exact line edits over the locked published 2.10.0 (unchanged from 2.9.0) reactive-store/binding slice. Removes React hook, retains candidate ownership/lifecycle/cache/list-key and 2.9 parity changes. Original 2.5 source attribution remains historical; not an unmodified 2.9 copy.",
   "hunks": [
@@ -392,6 +392,7 @@
         "                const rootClasses = typeof observed.config.rootClasses === \"function\" ? observed.config.rootClasses(property, observed) : {};\n"
       ],
       "insert": [
+        "                if (!contextAlive || !classObservers.has(observedNode)) {return;}\n",
         "                const rootClasses = typeof observed.config.rootClasses === 'function' ? observed.config.rootClasses(property, observed) : {};\n"
       ]
     },
@@ -505,12 +506,9 @@
     },
     {
       "at": 279,
-      "remove": [
-        "      const context = {\n"
-      ],
+      "remove": [],
       "insert": [
-        "      let defaultMessagePlacement = true;\n",
-        "      const context = {\n"
+        "      let defaultMessagePlacement = true;\n"
       ]
     },
     {
@@ -666,13 +664,7 @@
         "          delete cachedClasses[key];\n",
         "        }\n",
         "        flush();\n",
-        "      });\n"
-      ],
-      "insert": []
-    },
-    {
-      "at": 452,
-      "remove": [
+        "      });\n",
         "      node.on(\"created\", () => {\n"
       ],
       "insert": [
@@ -931,7 +923,7 @@
       "at": 597,
       "remove": [],
       "insert": [
-        "      context.refreshClasses = () => { if (!contextAlive) {return;} for (const observed of classObservers) {observed.kill();} classObservers.clear(); for (const key of Object.keys(cachedClasses)) {delete cachedClasses[key];} notifyReactiveStore(context); };\n",
+        "      context.refreshClasses = () => { if (!contextAlive) {return;} const retired = [...classObservers];classObservers.clear();if (retired.length) {queueMicrotask(() => {for (const observed of retired) {observed.kill();}});} for (const key of Object.keys(cachedClasses)) {delete cachedClasses[key];} notifyReactiveStore(context); };\n",
         "      for (const event of ['config:classes','config:rootClasses','prop:rootClasses']) {node.on(event,context.refreshClasses);}\n"
       ]
     },

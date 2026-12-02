@@ -7,7 +7,7 @@ import { compile, isConditional } from '@formkit/core';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaIteration,schemaValueKeys } from './schema-value.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
-import { hasScopeProperty } from '../utils/scope-properties.mjs';
+import { hasScopeProperty, assignScopeProperties } from '../utils/scope-properties.mjs';
 
 // Schema producers (including Pro) can expose non-enumerable getters.
 // Only project the schema node when removing control keys; spreading it loses
@@ -278,7 +278,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
         const destroy = remove=>finish(remove);
         destroy[destroyWithRemovalRoot] = boundary=>finish(undefined,boundary);
         const setProps = next=>{
-          Object.assign(childLocals,next);
+          assignScopeProperties(childLocals,next);
           if (Object.hasOwn(next,'node')) {childLocals[formKitParent] = next.node;}
         };
         const childLocals = Object.create(locals);

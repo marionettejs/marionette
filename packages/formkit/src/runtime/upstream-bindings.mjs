@@ -207,6 +207,7 @@ const initializeBindings = createInitializer({
               classObservers.add(observedNode);
               let initialized = false;
               observedNode.watch((observed) => {
+                if (!contextAlive || !classObservers.has(observedNode)) {return;}
                 const rootClasses = typeof observed.config.rootClasses === 'function' ? observed.config.rootClasses(property, observed) : {};
                 const globalConfigClasses = observed.config.classes ? createClasses(
                   property,
@@ -618,7 +619,7 @@ const initializeBindings = createInitializer({
         context.state.errors = true;
         flush();
       });
-      context.refreshClasses = () => { if (!contextAlive) {return;} for (const observed of classObservers) {observed.kill();} classObservers.clear(); for (const key of Object.keys(cachedClasses)) {delete cachedClasses[key];} notifyReactiveStore(context); };
+      context.refreshClasses = () => { if (!contextAlive) {return;} const retired = [...classObservers];classObservers.clear();if (retired.length) {queueMicrotask(() => {for (const observed of retired) {observed.kill();}});} for (const key of Object.keys(cachedClasses)) {delete cachedClasses[key];} notifyReactiveStore(context); };
       for (const event of ['config:classes','config:rootClasses','prop:rootClasses']) {node.on(event,context.refreshClasses);}
       node.context = context;
       flush();

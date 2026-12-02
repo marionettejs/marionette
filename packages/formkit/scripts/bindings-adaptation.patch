@@ -1,5 +1,5 @@
 --- published-react-2.10.0-binding-slice.mjs
-+++ adapted-upstream-bindings.mjs
++++ src/runtime/upstream-bindings.mjs
 @@ -1,18 +1,35 @@
 +// Adapted from @formkit/react 2.5.0 published reactiveStore.ts/bindings.ts.
 +// Copyright (c) 2021-2026 FormKit, Inc. MIT: LICENSE.formkit.
@@ -196,7 +196,7 @@
        let hasTicked = false;
        queueMicrotask(() => {
          hasTicked = true;
-@@ -163,31 +180,34 @@
+@@ -163,31 +180,35 @@
          },
          {}
        );
@@ -234,11 +234,12 @@
                let initialized = false;
                observedNode.watch((observed) => {
 -                const rootClasses = typeof observed.config.rootClasses === "function" ? observed.config.rootClasses(property, observed) : {};
++                if (!contextAlive || !classObservers.has(observedNode)) {return;}
 +                const rootClasses = typeof observed.config.rootClasses === 'function' ? observed.config.rootClasses(property, observed) : {};
                  const globalConfigClasses = observed.config.classes ? createClasses(
                    property,
                    observed,
-@@ -210,7 +230,7 @@
+@@ -210,7 +231,7 @@
                    globalConfigClasses,
                    classesPropClasses,
                    sectionPropClasses
@@ -247,7 +248,7 @@
                  className = generatedClassName;
                  target[property] = generatedClassName;
                  if (initialized) {
-@@ -221,21 +241,21 @@
+@@ -221,21 +242,21 @@
                });
              }
            }
@@ -272,7 +273,7 @@
        };
        const fns = createReactiveContextBag(
          {
-@@ -250,33 +270,35 @@
+@@ -250,33 +271,35 @@
        const handlers = createReactiveContextBag(
          {
            blur: (e) => {
@@ -316,7 +317,7 @@
        const context = {
          _value: inputValue,
          attrs: node.props.attrs,
-@@ -292,7 +314,12 @@
+@@ -292,7 +315,12 @@
          didMount: false,
          node,
          options: node.props.options,
@@ -330,7 +331,7 @@
          slots: node.props.__slots,
          state: {
            blurred: false,
-@@ -301,9 +328,9 @@
+@@ -301,9 +329,9 @@
            empty: empty(committedValue),
            submitted: false,
            settled: node.isSettled,
@@ -342,7 +343,7 @@
            rules: hasValidation,
            validationVisible: false,
            required: isRequired,
-@@ -319,14 +346,14 @@
+@@ -319,14 +347,14 @@
          // notifies the reactive store, so it can't cause re-renders.
          refs: sectionRefs
        };
@@ -360,7 +361,7 @@
            enumerable: true,
            configurable: true,
            get() {
-@@ -343,8 +370,7 @@
+@@ -343,8 +371,7 @@
          });
        }
        const markEmptyDirty = (payload) => {
@@ -370,7 +371,7 @@
        };
        let valuePayload;
        let valueDirty = false;
-@@ -353,8 +379,8 @@
+@@ -353,8 +380,8 @@
        let _valueDirty = false;
        let _valueCache = context._value;
        let _valueLinked = false;
@@ -381,7 +382,7 @@
            enumerable: true,
            configurable: true,
            get() {
-@@ -369,11 +395,11 @@
+@@ -369,11 +396,11 @@
              valueDirty = false;
            }
          });
@@ -395,7 +396,7 @@
              if (_valueDirty) {
                _valueCache = shallowClone(_valuePayload);
                _valueDirty = false;
-@@ -413,9 +439,9 @@
+@@ -413,9 +440,9 @@
            hasShownErrors = true;
          }
          const visibleMessages = {};
@@ -407,7 +408,7 @@
              visibleMessages[key] = message3;
            }
          }
-@@ -426,48 +452,42 @@
+@@ -426,48 +453,42 @@
          if (context.help) {
            describers.push(`help-${node.props.id}`);
          }
@@ -465,7 +466,7 @@
          context.state.settled = isSettled;
          flush();
        });
-@@ -476,14 +496,14 @@
+@@ -476,14 +497,14 @@
          const propNames = Array.isArray(observe) ? observe : Object.keys(observe);
          propNames.forEach((prop) => {
            prop = camel(prop);
@@ -482,7 +483,7 @@
              context[key] = payload;
              flush();
            });
-@@ -491,17 +511,17 @@
+@@ -491,17 +512,17 @@
        }
        const rootProps = () => {
          const props = [
@@ -511,7 +512,7 @@
          ];
          const iconPattern = /^[a-zA-Z-]+(?:-icon|Icon)$/;
          const matchingProps = Object.keys(node.props).filter((prop) => {
-@@ -511,20 +531,20 @@
+@@ -511,20 +532,20 @@
        };
        observeProps(rootProps());
        function definedAs(definition3) {
@@ -538,7 +539,7 @@
            markAggregateCommitted(payload);
          } else {
            context.value = payload;
-@@ -532,77 +552,89 @@
+@@ -532,77 +553,89 @@
          }
          pendingDOMInputValue = void 0;
          markEmptyDirty(payload);
@@ -629,7 +630,7 @@
          context.state.errors = true;
          flush();
        });
-+      context.refreshClasses = () => { if (!contextAlive) {return;} for (const observed of classObservers) {observed.kill();} classObservers.clear(); for (const key of Object.keys(cachedClasses)) {delete cachedClasses[key];} notifyReactiveStore(context); };
++      context.refreshClasses = () => { if (!contextAlive) {return;} const retired = [...classObservers];classObservers.clear();if (retired.length) {queueMicrotask(() => {for (const observed of retired) {observed.kill();}});} for (const key of Object.keys(cachedClasses)) {delete cachedClasses[key];} notifyReactiveStore(context); };
 +      for (const event of ['config:classes','config:rootClasses','prop:rootClasses']) {node.on(event,context.refreshClasses);}
        node.context = context;
        flush();
