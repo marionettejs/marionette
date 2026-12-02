@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 const owners = [];
@@ -40,6 +40,25 @@ it('keeps submitting true until both live saves finish', async() => {
   expect(form.getFormState().submitting).toBe(true);
   releases[0]();await first;
   expect(form.getFormState().submitting).toBe(false);
+});
+it('disables the mounted input during each ordinary async save and restores it afterwards', async() => {
+  let finish;
+  const saved = vi.fn(() => new Promise(resolve => {finish = resolve;}));
+  onTestFinished(() => finish?.());
+  const { form, region, submit } = open({ values: { answer: 'Ready' }, onSubmit: saved });
+  const input = region.currentView.el.querySelector('input');
+  expect(input.disabled).toBe(false);
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const pending = submit();
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(attempt));
+    await vi.waitFor(() => expect(input.disabled).toBe(true));
+    expect(form.getFormState().submitting).toBe(true);
+    expect(saved).toHaveBeenLastCalledWith({ answer: 'Ready' }, form.node);
+    finish();await pending;
+    await vi.waitFor(() => expect(input.disabled).toBe(false));
+    expect(region.currentView.el.querySelector('input')).toBe(input);
+    expect(form.getFormState().submitting).toBe(false);
+  }
 });
 it('keeps an active live save loading after a validating retry becomes invalid', async() => {
   vi.useFakeTimers();

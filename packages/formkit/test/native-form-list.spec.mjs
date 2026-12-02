@@ -3,6 +3,37 @@ import { expect, it, vi } from 'vitest';
 import { createMarionette } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
+it('reuses a row key after destroying its View and submits only the replacement row', async() => {
+  const runtime = createMarionette();
+  const { Region, View } = runtime;
+  const host = testHost();
+  const root = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div data-row></div>', regions: { row: '[data-row]' } }));
+  const saved = vi.fn();
+  const form = attachFormKit(owner, { runtime, onSubmit: saved });
+  const list = form.list('items');
+  root.show(owner);
+  function row(value) {
+    const view = testResource(new View({ template: () => '<div data-field></div>', regions: { field: '[data-field]' } }));
+    const scope = list.row(view, 'reusable', { defaultValue: { answer: value } });
+    view.on('render', () => view.showChildView('field', scope.field({ name: 'answer' })));
+    owner.showChildView('row', view);
+    return { view, scope };
+  }
+  const first = row('First');
+  const previous = first.scope.node;
+  expect(host.querySelector('input').value).toBe('First');
+  owner.getRegion('row').empty();
+  expect(first.view.isDestroyed()).toBe(true);
+  expect(list.node.children).toHaveLength(0);
+  const replacement = row('Replacement');
+  expect(replacement.scope.node).not.toBe(previous);
+  expect(list.node.children).toEqual([replacement.scope.node]);
+  expect(host.querySelector('input').value).toBe('Replacement');
+  await form.submit(new Event('submit', { cancelable: true }));
+  expect(saved).toHaveBeenCalledWith({ items: [{ answer: 'Replacement' }] }, form.node);
+});
+
 it.each([true, false])('follows source ordering with sortWithCollection:%s while retaining Views, nodes and pending edits', async(sortWithCollection) => {
   const runtime = createMarionette();
   const { CollectionView, Region, View } = runtime;
