@@ -496,11 +496,12 @@ separate clean-consumer CI checks install from npm with scripts disabled. Neithe
 establishes registry publication.
 
 `coverage` reports execution across the complete package-owned runtime graph.
-The current package check verifies that every active module is represented;
-it does not enforce a percentage threshold. Inventory completeness alone does
+The current package check verifies that every active module is represented and
+every module with executable lines has executed lines;
+it does not enforce a percentage threshold. Module execution alone does
 not prove meaningful behavior coverage. Review `coverage/coverage-summary.json`
 and `coverage/lcov.info` for gaps, with `coverage/graph-result.json` recording the
-inventory check. The root library's separate coverage gate does not include this
+module-execution check. The root library's separate coverage gate does not include this
 private package. Browser checks separately exercise packed consumers against
 released peers.
 

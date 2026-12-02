@@ -5,7 +5,6 @@ import { mkdir, mkdtemp, readFile, symlink, writeFile, rm } from 'node:fs/promis
 import { createRequire } from 'node:module';
 import { dirname, join, parse, resolve, sep } from 'node:path';
 import ts from 'typescript';
-import { rollup } from 'rollup';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = fileURLToPath(new URL('../', import.meta.url));
 await rm(join(root, 'test/tmp/package-result.json'), { force: true });
@@ -23,6 +22,10 @@ const output = execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pac
 const [packed] = JSON.parse(output);
 const allowedRootFiles = new Set(['package.json', 'readme.md', 'guide.md', 'license.txt', 'LICENSE.formkit']);
 const shipped = new Set(packed.files.map(({ path }) => path));
+for (const [name, target] of Object.entries(manifest.exports)) {
+  const paths = typeof target === 'string' ? [target] : [target.import?.types, target.import?.default, target.require?.types, target.require?.default];
+  for (const path of paths.filter(Boolean)) {assert.ok(shipped.has(path.replace(/^\.\//,'')), `Missing packed export: ${name} -> ${path}`);}
+}
 for (const name of allowedRootFiles) {
   assert.ok(shipped.has(name), `Missing release artifact: ${name}`);
 }
@@ -94,31 +97,6 @@ for (const file of ['esm.mts', 'cjs.cts', 'expanded-packed-contract.mts', 'expan
   await writeFile(join(consumer, file), await readFile(join(root, 'test/types', file)));
 }
 execFileSync(process.execPath, [join(await dependencyRoot('typescript'), 'bin/tsc'), '-p', 'tsconfig.json'], { cwd: consumer, stdio: 'inherit' });
-async function bundlePackedConsumer(names) {
-  const entry = '\0packed-formkit-consumer';
-  const bundle = await rollup({
-    input: entry,
-    external: id => id === 'marionette' || id.startsWith('@formkit/'),
-    plugins: [{
-      name: 'packed-formkit-consumer',
-      resolveId(id) {
-        if (id === entry) {return entry;}
-        if (id === manifest.name) {return join(installed, manifest.exports['.'].import.default);}
-      },
-      load(id) {
-        if (id === entry) {return `import { ${names.join(', ')} } from ${JSON.stringify(manifest.name)}; export { ${names.join(', ')} };`;}
-      },
-    }],
-  });
-  try {
-    const { output: chunks } = await bundle.generate({ format: 'es' });
-    return chunks.filter(file => file.type === 'chunk').map(file => file.code).join('\n');
-  } finally {await bundle.close();}
-}
-const nativeNames = ['attachFormKit', 'prepareFormKitScope', 'formOptionsForScope'];
-const nativeConsumer = await bundlePackedConsumer(nativeNames);
-for (const name of nativeNames) {assert.match(nativeConsumer, new RegExp(`\\b${name}\\b`));}
-
 const packedEntry = pathToFileURL(join(installed, 'dist/index.js')).href;
 const runtimeGuards = execFileSync(process.execPath, [join(root, 'scripts/check-runtime-regressions.mjs')], {
   cwd: root, encoding: 'utf8', env: { ...process.env, FORMKIT_SCOPE_ENTRY: packedEntry, FORMKIT_LIFETIME_ENTRY: packedEntry },

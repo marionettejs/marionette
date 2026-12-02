@@ -213,7 +213,7 @@ window.bench = {
     const start = performance.now();
     dispose();
     report.teardownMs = performance.now() - start;
-    requireOutcome(host.childElementCount === 0, 'Host not empty after destroy');
+    requireOutcome(host.childNodes.length === 0, 'Host not empty after destroy');
     node = undefined;
     dispose = undefined;
   },
