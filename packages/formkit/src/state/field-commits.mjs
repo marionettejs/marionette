@@ -77,23 +77,27 @@ export function createFieldCommitTracker(root, metrics, owner) {
     flushScheduled = true; const lifetime = cycle;
     queueMicrotask(() => {
       if (!active || dead || lifetime !== cycle) { return; }
-      flushScheduled = false; flushing = true; const jobs = queue; queue = [];
+      flushScheduled = false; flushing = true; const jobs = queue; queue = []; let index = 0;
       try {
-        for (const job of jobs) {
+        for (; index < jobs.length; index++) {
+          const job = jobs[index];
+          const previous = job.previousCapture ? job.previousCapture.value : job.previous;
+          const changed = !job.failed && !sameValue(previous,job.value);
           for (const observer of job.targets) {
             if (!observer.live || !job.record.live || !contributes(job.record.node) || dead) { continue; }
             if (job.failed) { for (const target of job.targets) { close(target); } rejectWaiters(job.error); throw job.error; }
-            const fact = Object.freeze({ node: job.record.node, generation: job.generation, path: job.path, source: job.source,
-              changed: job.changed, value: copy(job.value), previous: copy(job.previous) });
-            if (!active || dead || lifetime !== cycle || !observer.live || !job.record.live) { continue; }
-            Reflect.apply(observer.callback, undefined, [fact]);
+            try {
+              const fact = Object.freeze({ node: job.record.node, generation: job.generation, path: job.path, source: job.source,
+                changed, value: copy(job.value), previous: copy(previous) });
+              if (!active || dead || lifetime !== cycle || !observer.live || !job.record.live) { continue; }
+              Reflect.apply(observer.callback, undefined, [fact]);
+            } catch (error) { close(observer); if (lifetime === cycle) {rejectWaiters(error);} throw error; }
           }
         }
       } finally {
-        // An error ends this drain; it must not keep later fences waiting on it.
-        flushing = false;
+        if (active && !dead && lifetime === cycle) {queue = [...jobs.slice(index + 1), ...queue];}
+        flushing = false; scheduleFlush(); scheduleCheck(); stopIfUnused();
       }
-      scheduleFlush(); scheduleCheck(); stopIfUnused();
     });
   }
   function captureFailure(error, record, targets = [...observers]) {
@@ -152,18 +156,23 @@ export function createFieldCommitTracker(root, metrics, owner) {
       revision++;
       if (event.origin.type === 'input' && event.origin !== root && observers.size) {
         const input = record.input; record.input = null;
+        const ready = record.ready, previousCapture = record.capture;
+        const job = {record, generation: record.generation, targets: [...observers], path: pathOf(event.origin),
+          source: input?.source ?? originOf(event.origin), previous: record.snapshot, previousCapture};
+        record.capture = job; record.ready = true;
+        // Reserve order before a getter in supported snapshot data can reenter Core.
+        if (ready && job.path) {queue.push(job);}
         try {
-          const value = copy(event.payload), previous = record.snapshot, ready = record.ready;
+          job.value = copy(event.payload);
           if (!active || dead || !record.live) { return; }
-          record.snapshot = value; record.ready = true;
-          if (ready) {
-            const path = pathOf(event.origin);
-            if (path) {
-              queue.push({ record, generation: record.generation, targets: [...observers], path, source: input?.source ?? originOf(event.origin),
-                value, previous, changed: !sameValue(previous, value) }); count('fieldCommitEvents'); scheduleFlush();
-            }
+          if (record.capture === job) {record.snapshot = job.value;record.capture = undefined;}
+          if (ready && job.path) {count('fieldCommitEvents');scheduleFlush();}
+        } catch (error) {
+          if (active && !dead && record.live) {
+            if (record.capture === job) {record.capture = undefined;record.ready = false;}
+            if (ready && job.path) {job.failed = true;job.error = error;scheduleFlush();} else {captureFailure(error,record);}
           }
-        } catch (error) { if (active && !dead && record.live) { record.ready = false; captureFailure(error, record); } }
+        }
       }
       scheduleCheck();
     })); receiptsChanged();
