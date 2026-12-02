@@ -79,12 +79,17 @@ const arms = ['marionette', 'vue', 'react'];
 
 async function open(browser, arm, scenario) {
   const page = await browser.newPage();
-  await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
-  const params = new URLSearchParams({ arm });
-  if (scenario) { params.set('scenario', scenario); }
-  await page.goto(`${origin}/?${params}`);
-  await page.waitForFunction(() => window.receipt && document.querySelector('#notes'));
-  return page;
+  try {
+    await page.route('**/*', route => route.request().url().startsWith(`${origin}/`) ? route.continue() : route.abort());
+    const params = new URLSearchParams({ arm });
+    if (scenario) { params.set('scenario', scenario); }
+    await page.goto(`${origin}/?${params}`);
+    await page.waitForFunction(() => window.receipt && document.querySelector('#notes'));
+    return page;
+  } catch (error) {
+    await page.close().catch(closeError => console.error('Failed to close browser page:', closeError));
+    throw error;
+  }
 }
 
 async function keyboard(browser, arm) {
