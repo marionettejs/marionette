@@ -1,13 +1,11 @@
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { openAnswer } from './fixtures/open-answer.mjs';
-const forms = [];
 async function editor() {
   const api = openAnswer({}, { name: 'answer', label: 'Label' });
-  forms.push(api); await api.node.settled; await new Promise(resolve => setTimeout(resolve, 0));
+  await api.node.settled; await new Promise(resolve => setTimeout(resolve, 0));
   return { api, host: api.host, core: api.node.at('answer') };
 }
 const flush = async api => { await api.node.settled; await new Promise(resolve => setTimeout(resolve, 0)); };
-afterEach(() => { forms.splice(0).reverse().forEach(form => form.destroy()); document.body.replaceChildren(); });
 it('reconciles earlier text when a later public ref changes the same Core context during draw', async() => {
   const { api, host, core } = await editor(); let armed = true;
   api.field.updateField({ name: 'answer', label: 'Label', attrs: { tag: 'Before ref' }, sectionsSchema: { label: { children: [

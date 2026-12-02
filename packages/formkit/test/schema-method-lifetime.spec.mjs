@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
@@ -16,9 +17,9 @@ it('keeps each schema method bound to its receiver while keyed rows refresh and 
       onDblclick: '$row.functionOwner.click', onMouseup: '$row.label.toUpperCase',
     } },
   ] };
-  const host = document.body.appendChild(document.createElement('main'));
-  const root = new Region({ el: host });
-  const owner = new View({ tagName: 'form', template: () => '<div class="panel"></div>', regions: { panel: '.panel' } });
+  const host = testHost();
+  const root = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div class="panel"></div>', regions: { panel: '.panel' } }));
   const form = attachFormKit(owner);
   try {
     root.show(owner);
@@ -64,9 +65,9 @@ it('keeps plain paths local to nested keyed rows and still evaluates compound ex
     },
   };
   const data = panels => ({ panels, panel: { title: 'outside' }, row: { label: 'outside' } });
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
-  const view = new View({ tagName: 'form', template: () => '<div class="layout"></div>', regions: { layout: '.layout' } });
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
+  const view = testResource(new View({ tagName: 'form', template: () => '<div class="layout"></div>', regions: { layout: '.layout' } }));
   const form = attachFormKit(view);
   try {
     region.show(view);

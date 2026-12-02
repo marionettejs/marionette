@@ -1,9 +1,10 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it, vi } from 'vitest';
 import { Application, Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
 it('reads live form and group values from a Marionette Region without mirroring data', async() => {
-  const host = document.body.appendChild(document.createElement('main'));
+  const host = testHost();
   const submitted = vi.fn();
   const schema = [
     { $el: 'p', attrs: { class: 'channel' }, children: '$values.channel' },
@@ -41,9 +42,9 @@ it('reads live form and group values from a Marionette Region without mirroring 
     save(event) { this.pending = this.form.submit(event); },
   });
   const App = Application.extend({
-    onStart() { this.showView(new Form()); },
+    onStart() { this.showView(testResource(new Form())); },
   });
-  const app = new App({ region: { el: host } });
+  const app = testResource(new App({ region: { el: host } }));
   try {
     await app.start();
     const formView = app.getView();
@@ -125,9 +126,9 @@ it('reads live form and group values from a Marionette Region without mirroring 
 });
 
 it('leaves explicit data aliases in an ordinary FormKitSchema component alone', () => {
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
-  const owner = new View({ tagName: 'form', template: () => '<div class="layout"></div>', regions: { layout: '.layout' } });
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div class="layout"></div>', regions: { layout: '.layout' } }));
   const form = attachFormKit(owner);
   region.show(owner);
   owner.showChildView('layout', form.schema({
@@ -147,13 +148,13 @@ it('leaves explicit data aliases in an ordinary FormKitSchema component alone', 
 });
 
 it('keeps the attached form values distinct from an ignored Core group', async() => {
-  const host = document.body.appendChild(document.createElement('main'));
+  const host = testHost();
   const app = new Application({ region: { el: host } });
-  const owner = new View({
+  const owner = testResource(new View({
     tagName: 'form',
     template: () => '<div class="root"></div><div class="extras"></div><div class="layout"></div>',
     regions: { root: '.root', extras: '.extras', layout: '.layout' },
-  });
+  }));
   const form = attachFormKit(owner, { values: { channel: 'phone' } });
   const extras = form.group('extras', { ignore: true, defaultValue: { status: 'triage' } });
   try {

@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it, vi } from 'vitest';
 import { createMarionette, Region, View } from 'marionette';
 import { html } from '@mnjs/html';
@@ -19,13 +20,13 @@ it('renders stock inputs as owned Views and destroys their nodes', () => {
     {name: 'options',type: 'radio',label: 'Options',options: ['One','Two']},
     {name: 'checks',type: 'checkbox',label: 'Checks',options: ['One','Two']},
   ];
-  const host = document.createElement('main');
+  const host = testHost(document.createElement('main'));
   document.body.append(host);
-  const region = new Region({el: host});
-  const form = new View({
+  const region = testResource(new Region({el: host}));
+  const form = testResource(new View({
     tagName: 'form',template: ()=>fields.map(({name})=>`<div data-field="${name}"></div>`).join(''),
     regions: Object.fromEntries(fields.map(({name})=>[name,`[data-field="${name}"]`])),
-  });
+  }));
   const kit = attachFormKit(form);
   try {
     region.show(form);
@@ -41,10 +42,10 @@ it('renders stock inputs as owned Views and destroys their nodes', () => {
 });
 
 it('switches conditional and dynamic branches without touching siblings or leaking markers', () => {
-  const host = document.createElement('main');
+  const host = testHost(document.createElement('main'));
   document.body.append(host);
-  const region = new Region({el: host});
-  const form = new View({tagName: 'form',template: ()=>'<div class="slot"></div>',regions: {slot: '.slot'}});
+  const region = testResource(new Region({el: host}));
+  const form = testResource(new View({tagName: 'form',template: ()=>'<div class="slot"></div>',regions: {slot: '.slot'}}));
   const kit = attachFormKit(form);
   try {
     region.show(form);
@@ -73,14 +74,14 @@ it('switches conditional and dynamic branches without touching siblings or leaki
 it.each(['default', 'html'])('uses one conditional boundary through dynamic tag changes (%s DomApi)', provider => {
   const runtime = createMarionette();
   if (provider === 'html') {runtime.setDomApi(HtmlDomApi);}
-  const host = document.createElement('main');
+  const host = testHost(document.createElement('main'));
   document.body.append(host);
-  const region = new runtime.Region({ el: host });
-  const form = new runtime.View({
+  const region = testResource(new runtime.Region({ el: host }));
+  const form = testResource(new runtime.View({
     tagName: 'form',
     template: provider === 'html' ? () => html`<div class="slot"></div>` : () => '<div class="slot"></div>',
     regions: { slot: '.slot' },
-  });
+  }));
   const kit = attachFormKit(form, { runtime });
   const calls = [];
   let sibling;
@@ -149,10 +150,10 @@ it.each(['default', 'html'])('uses one conditional boundary through dynamic tag 
 });
 
 it('keeps one outer insertion point for a keyed schema loop and retains the focused row', () => {
-  const host = document.createElement('main');
+  const host = testHost(document.createElement('main'));
   document.body.append(host);
-  const region = new Region({ el: host });
-  const form = new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } });
+  const region = testResource(new Region({ el: host }));
+  const form = testResource(new View({ tagName: 'form', template: () => '<div class="slot"></div>', regions: { slot: '.slot' } }));
   const kit = attachFormKit(form, { values: { first: 'First' } });
   const schema = {
     $el: 'section', children: [
@@ -197,10 +198,10 @@ it('keeps one outer insertion point for a keyed schema loop and retains the focu
 });
 
 it('retains keyed row drafts when a conditional sibling hides and returns', () => {
-  const host = document.body.appendChild(document.createElement('main'));
+  const host = testHost();
   const refs = [];
-  const region = new Region({ el: host });
-  const owner = new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } });
+  const region = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } }));
   const form = attachFormKit(owner);
   region.show(owner);
   const section = owner.showChildView('fields', form.schema([
@@ -240,14 +241,14 @@ it('retains keyed row drafts when a conditional sibling hides and returns', () =
 });
 
 it('retains the stock select placeholder, options and native Save with one fewer marker per option', async() => {
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
-  const form = new View({
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
+  const form = testResource(new View({
     tagName: 'form',
     template: () => '<div class="slot"></div><div class="secondary"></div><button type="submit">Save</button>',
     regions: { slot: '.slot', secondary: '.secondary' },
     events: { submit(event) { return kit.submit(event); } },
-  });
+  }));
   const submitted = vi.fn();
   const kit = attachFormKit(form, { onSubmit: submitted, values: { secondary: 'keep' } });
   try {

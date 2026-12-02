@@ -1,10 +1,10 @@
 import { expect, it } from 'vitest';
 import { attachFormKit } from '@mnjs/formkit';
 import { Region, View } from 'marionette';
-import { openForm } from './fixtures/native-form-consumer.mjs';
+import { openTestForm } from './fixtures/test-resources.mjs';
 
 function show({ host, schema, data, fields, ...options }) {
-  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, { host, ...options });
+  const { kit, owner, region } = openTestForm({ attachFormKit }, { Region, View }, { host, ...options });
   try {
     const fragment = schema ? owner.showChildView('fields', kit.schema(schema, { data })) : undefined;
     const field = fields ? owner.showChildView('fields', kit.field(fields[0])) : undefined;

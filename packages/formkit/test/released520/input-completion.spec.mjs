@@ -1,19 +1,18 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { testHost, testResource } from '../fixtures/test-resources.mjs';
+import { beforeEach, onTestFinished, expect, it, vi } from 'vitest';
 import { Region } from 'marionette';
 import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
 import { createNode } from '@formkit/core';
 import { inputs } from '@formkit/inputs';
-const owners = [];
 function create(fields = [{ name: 'answer', config: { delay: 20 } }]) {
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
   const owner = createAttachedFormView({ values: { answer: 'Start' } }, fields);
   region.show(owner);
   const api = { ...owner.form, owner, region, destroy: () => region.destroy() };
-  owners.push(api);
   return api;
 }
-afterEach(() => { owners.reverse().forEach(api => api.destroy()); owners.length = 0; document.body.replaceChildren(); vi.useRealTimers(); });
+beforeEach(() => onTestFinished(() => vi.useRealTimers()));
 it('waits for the actual delay selected by a later public input listener', async() => {
   vi.useFakeTimers(); const api = create(); const node = api.node.at('answer'); const commits = []; api.observeFieldCommits(f => commits.push(f.value));
   const receipt = api.node.on('input.deep', event => { if (event.origin === node && event.payload === 'Delayed') { node.props.delay = 80; } });

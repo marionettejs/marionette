@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -5,7 +6,7 @@ import { Application, Region, View } from 'marionette';
 import { attachFormKit, formOptionsForScope, prepareFormKitScope } from '@mnjs/formkit';
 
 function assemble(settings, schema) {
-  const view = new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } });
+  const view = testResource(new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } }));
   const form = attachFormKit(view, settings);
   view.on('render', () => view.showChildView('fields',form.schema(schema)));
   return {view,form};
@@ -13,7 +14,7 @@ function assemble(settings, schema) {
 
 it('uses the exact FormKit scope logic without subclassing FormKitApplication', async() => {
   const seen = [];
-  const host = document.body.appendChild(document.createElement('main'));
+  const host = testHost();
   const App = Application.extend({
     async prepareStart({label, delayed, shouldFail}, {signal}) {
       if (delayed) {await delayed;}
@@ -30,7 +31,7 @@ it('uses the exact FormKit scope logic without subclassing FormKitApplication', 
     },
     onStop() { seen.push('stop'); },
   });
-  const app = new App({region: {el: host}});
+  const app = testResource(new App({region: {el: host}}));
   try {
     expect(await app.start({label: 'First'})).toBe(true);
     expect(host.querySelector('input').value).toBe('First');
@@ -52,8 +53,8 @@ it('uses the exact FormKit scope logic without subclassing FormKitApplication', 
 });
 
 it('passes a prepared scope by identity and leaves failed onStart cleanup to plain Application', async() => {
-  const shadow = document.body.appendChild(document.createElement('aside')).attachShadow({mode: 'open'});
-  const host = shadow.appendChild(document.createElement('section'));
+  const shadow = testHost(document.body.appendChild(document.createElement('aside'))).attachShadow({mode: 'open'});
+  const host = testHost(shadow.appendChild(document.createElement('section')));
   const scope = await prepareFormKitScope({config: {locale: 'en'}});
   const error = new Error('onStart failed');
   let view;
@@ -72,7 +73,7 @@ it('passes a prepared scope by identity and leaves failed onStart cleanup to pla
       throw error;
     },
   });
-  const app = new App({region: {el: host}});
+  const app = testResource(new App({region: {el: host}}));
   try {
     await expect(app.start()).rejects.toBe(error);
     expect(app.isRunning()).toBe(true);
@@ -84,12 +85,12 @@ it('passes a prepared scope by identity and leaves failed onStart cleanup to pla
 
 it('uses the same imported config factory for Application helpers and LazyProvider', async() => {
   const configFile = pathToFileURL(resolve('test/fixtures/probe-formkit-config.mjs')).href;
-  const host = document.body.appendChild(document.createElement('main'));
+  const host = testHost();
   const scope = await prepareFormKitScope({configFile});
   const plain = assemble(formOptionsForScope(scope), {$formkit: 'text',name: 'plain'});
   plain.view.render();
   expect(plain.form.node.at('plain').props.fromProbeConfig).toBe('loaded');
-  const root = new Region({el: host});
+  const root = testResource(new Region({el: host}));
   const lazy = assemble({}, {
     $cmp: 'FormKitLazyProvider', props: {configFile}, children: [
       {$formkit: 'text',name: 'lazy'},

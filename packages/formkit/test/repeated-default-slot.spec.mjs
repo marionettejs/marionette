@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { createLibraryPlugin } from '@formkit/inputs';
@@ -23,7 +24,7 @@ const repeatRows = {
 };
 
 it.each(['schema shorthand', 'explicit component'])('uses the plugin-owned Core row for authored default children: %s', async mode => {
-  const host = document.body.appendChild(document.createElement('main'));
+  const host = testHost();
   const declaration = {
     name: 'checklist',
     dynamic: true,
@@ -47,8 +48,8 @@ it.each(['schema shorthand', 'explicit component'])('uses the plugin-owned Core 
   const schema = mode === 'schema shorthand' ?
     { $formkit: 'repeatRows', ...declaration, children } :
     { $cmp: 'FormKit', props: { type: 'repeatRows', ...declaration }, children };
-  const root = new Region({ el: host });
-  const owner = new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } });
+  const root = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div class="fields"></div>', regions: { fields: '.fields' } }));
   const form = attachFormKit(owner, { plugins: [createLibraryPlugin({ repeatRows })] });
   try {
     root.show(owner);

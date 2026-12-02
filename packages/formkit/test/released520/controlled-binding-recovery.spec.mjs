@@ -1,16 +1,15 @@
+import { testHost, testResource } from '../fixtures/test-resources.mjs';
 import { destroyReceipts } from '../fixtures/native-form-consumer.mjs';
 import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, onTestFinished, describe, expect, it, vi } from 'vitest';
 import { Region } from 'marionette';
 
-const owners = [];
 function create(fields, values) {
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
   const owner = createAttachedFormView({ values }, fields);
   region.show(owner);
   const api = { ...owner.form, owner, destroy: () => region.destroy() };
-  owners.push(api);
   return { api, host };
 }
 async function settle(api) {
@@ -23,10 +22,7 @@ async function edit(api, input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await settle(api);
 }
-afterEach(() => {
-  for (const api of owners.splice(0).reverse()) { api.destroy(); }
-  document.body.replaceChildren();
-});
+beforeEach(() => onTestFinished(() => vi.useRealTimers()));
 
 describe('controlled binding recovery: callback alias and facade boundaries', () => {
   it('forwards a callback-only colon alias like the existing camel control', async() => {

@@ -1,17 +1,15 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { testResource, testHost } from './fixtures/test-resources.mjs';
+import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { createMessage } from '@formkit/core';
 import { attachFormKit, defaultConfig } from '@mnjs/formkit';
 import { FormKitSummary as createSummary } from '@mnjs/formkit/components';
 
-const cleanup = [];
-afterEach(() => {for (const close of cleanup.splice(0).reverse()) {close();}});
 function open(options = {}) {
-  const host = document.body.appendChild(document.createElement('main'));
-  const root = new Region({el: host});
-  const owner = new View({tagName: 'form', template: () => '<div class="fields"></div>', regions: {fields: '.fields'}});
+  const host = testHost();
+  const root = testResource(new Region({el: host}));
+  const owner = testResource(new View({tagName: 'form', template: () => '<div class="fields"></div>', regions: {fields: '.fields'}}));
   const form = attachFormKit(owner, options);root.show(owner);
-  cleanup.push(() => {root.destroy();host.remove();});
   return {host, owner, form, show: child => owner.showChildView('fields', child)};
 }
 const tick = async() => {for (let i = 0; i < 20; i++) {await Promise.resolve();}};

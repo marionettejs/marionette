@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
@@ -31,38 +32,31 @@ it('associates labels with their own fields across fragments and forms', () => {
       this.showChildView('direct', this.form.field({ name: 'direct', label: 'Direct field' }));
     },
   });
-  const hostA = document.body.appendChild(document.createElement('main'));
-  const hostB = document.body.appendChild(document.createElement('main'));
-  const regionA = new Region({ el: hostA }), regionB = new Region({ el: hostB });
-  try {
-    const a = new Form({ explicitId: 'billing-reference' });
-    const b = new Form({ explicitId: 'shipping-reference' });
-    regionA.show(a);
-    regionB.show(b);
-    const ids = [];
-    for (const form of [a, b]) {
-      for (const [path, text] of fields) {
-        const name = path.split('.').at(-1);
-        const input = form.el.querySelector(`input[name="${name}"]`);
-        const label = [...form.el.querySelectorAll('label')].find((element) => element.textContent === text);
-        expect(input.id).not.toBe('');
-        expect(input.id).toBe(form.form.node.at(path).props.id);
-        if (path === 'explicit') { expect(input.id).toBe(form.getOption('explicitId')); }
-        expect(label).toBeDefined();
-        expect(label.htmlFor).toBe(input.id);
-        expect(label.control).toBe(input);
-        ids.push(input.id);
-      }
+  const hostA = testHost();
+  const hostB = testHost();
+  const regionA = testResource(new Region({ el: hostA })), regionB = testResource(new Region({ el: hostB }));
+  const a = testResource(new Form({ explicitId: 'billing-reference' }));
+  const b = testResource(new Form({ explicitId: 'shipping-reference' }));
+  regionA.show(a);
+  regionB.show(b);
+  const ids = [];
+  for (const form of [a, b]) {
+    for (const [path, text] of fields) {
+      const name = path.split('.').at(-1);
+      const input = form.el.querySelector(`input[name="${name}"]`);
+      const label = [...form.el.querySelectorAll('label')].find((element) => element.textContent === text);
+      expect(input.id).not.toBe('');
+      expect(input.id).toBe(form.form.node.at(path).props.id);
+      if (path === 'explicit') { expect(input.id).toBe(form.getOption('explicitId')); }
+      expect(label).toBeDefined();
+      expect(label.htmlFor).toBe(input.id);
+      expect(label.control).toBe(input);
+      ids.push(input.id);
     }
-    expect(new Set(ids).size).toBe(fields.length * 2);
-
-    regionA.empty();
-    expect(hostA.querySelector('input')).toBeNull();
-    expect(hostB.querySelector('label').control).toBe(hostB.querySelector('input'));
-  } finally {
-    regionA.destroy();
-    regionB.destroy();
-    hostA.remove();
-    hostB.remove();
   }
+  expect(new Set(ids).size).toBe(fields.length * 2);
+
+  regionA.empty();
+  expect(hostA.querySelector('input')).toBeNull();
+  expect(hostB.querySelector('label').control).toBe(hostB.querySelector('input'));
 });

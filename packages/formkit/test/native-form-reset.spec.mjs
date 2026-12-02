@@ -1,11 +1,12 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
 it('resets an ordinary schema form with legacy change and field-commit provenance', async() => {
-  const host = document.body.appendChild(document.createElement('main'));
-  const root = new Region({ el: host });
-  const owner = new View({ tagName: 'form', template: () => '<div class="notes"></div>', regions: { notes: '.notes' } });
+  const host = testHost();
+  const root = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div class="notes"></div>', regions: { notes: '.notes' } }));
   const form = attachFormKit(owner, { values: { note: 'Initial' } });
   try {
     root.show(owner);

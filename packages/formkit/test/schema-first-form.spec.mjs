@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it, vi } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
@@ -39,8 +40,8 @@ function edit(control, value) {
 }
 
 it('runs a complete schema-first form through validation, submit and Region teardown', async() => {
-  const host = document.body.appendChild(document.createElement('main'));
-  const root = new Region({ el: host });
+  const host = testHost();
+  const root = testResource(new Region({ el: host }));
   const submitted = vi.fn(), invalid = vi.fn();
   const mountedNotes = [], destroyedNotes = [];
   const PhoneNote = View.extend({
@@ -56,7 +57,7 @@ it('runs a complete schema-first form through validation, submit and Region tear
     { $cmp: 'FormKitMessages' },
   ];
   const settings = { values: { channel: 'email' }, onSubmit: submitted, onSubmitInvalid: invalid };
-  const view = new ContactForm({ settings, schema, views: { PhoneNote } });
+  const view = testResource(new ContactForm({ settings, schema, views: { PhoneNote } }));
   const form = view.form;
 
   try {

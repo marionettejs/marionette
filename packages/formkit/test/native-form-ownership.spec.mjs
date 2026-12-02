@@ -1,21 +1,22 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it, vi } from 'vitest';
 import { createMarionette, Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
 
 it('reports destruction of every structural and parked Core node', () => {
-  const view = new View({tagName: 'form', template: ()=>' <div class="host"></div>'});
+  const view = testResource(new View({tagName: 'form', template: ()=>' <div class="host"></div>'}));
   const form = attachFormKit(view);
   const parent = form.group('parent');
   const adjacent = ['a','b','c'].map(name=>parent.group(name));
   const list = adjacent[1].list('nested');
-  const rowView = new View({template: false});
+  const rowView = testResource(new View({template: false}));
   const row = list.row(rowView,'row');
   const editor = adjacent[2].field({name: 'parked'});
   const onIgnoredDestroy = vi.fn();
   const ignored = adjacent[0].field({name: 'ignored',ignore: true,onNode: node=>node.on('destroyed',onIgnoredDestroy)});
   expect(form.node.at('parent.c.parked')).toBeUndefined();
   view.render();
-  const slot = new Region({ el: view.el.querySelector('.host') });
+  const slot = testResource(new Region({ el: view.el.querySelector('.host') }));
   ignored.render();
   slot.show(editor);
   const snapshot = [
@@ -42,10 +43,10 @@ it('reports destruction of every structural and parked Core node', () => {
 });
 
 it('uses the connected form element id, emits Core mounted once and never schedules legacy redraw', async() => {
-  const el = document.createElement('form');
+  const el = testHost(document.createElement('form'));
   el.id = 'already-on-page';
   document.body.append(el);
-  const view = new View({el,template: false});
+  const view = testResource(new View({el,template: false}));
   const mounted = vi.fn();
   try {
     expect(view.isAttached()).toBe(true);
@@ -62,13 +63,13 @@ it('uses the connected form element id, emits Core mounted once and never schedu
 });
 
 it('synchronizes the generated form id when mounted into a known ShadowRoot', () => {
-  const outer = document.createElement('div');
+  const outer = testHost(document.createElement('div'));
   document.body.append(outer);
   const shadow = outer.attachShadow({mode: 'open'});
-  const host = document.createElement('div');
+  const host = testHost(document.createElement('div'));
   shadow.append(host);
-  const region = new Region({el: host});
-  const view = new View({tagName: 'form',template: false});
+  const region = testResource(new Region({el: host}));
+  const view = testResource(new View({tagName: 'form',template: false}));
   const form = attachFormKit(view,{domRoot: shadow});
   try {
     region.show(view);
@@ -81,14 +82,14 @@ it('synchronizes the generated form id when mounted into a known ShadowRoot', ()
 
 it('uses the isolated Marionette runtime for generated child Views', () => {
   const runtime = createMarionette();
-  const appHost = document.createElement('main');
+  const appHost = testHost(document.createElement('main'));
   document.body.append(appHost);
-  const owner = new runtime.View({
+  const owner = testResource(new runtime.View({
     tagName: 'form',
     template: () => '<div class="field"></div><div class="layout"></div>',
     regions: { field: '.field', layout: '.layout' },
-  });
-  const root = new runtime.Region({ el: appHost });
+  }));
+  const root = testResource(new runtime.Region({ el: appHost }));
   expect(() => attachFormKit(owner)).toThrow(/same Marionette runtime/);
   const form = attachFormKit(owner, { runtime });
   try {
@@ -118,13 +119,13 @@ it('composes a form View with its own DataApi and keeps the runtime and DOM boun
     regions: { field: '.field' },
   }).setDataApi({ serialize });
   const model = { displayName: 'Claim review' };
-  const owner = new Owner({ model });
+  const owner = testResource(new Owner({ model }));
   const wrongDom = new (Owner.extend({}).setDomApi({
     createElement(tag) { return DomApi.createElement.call(this, tag); },
   }))();
-  const host = document.createElement('main');
+  const host = testHost(document.createElement('main'));
   document.body.append(host);
-  const region = new runtime.Region({ el: host });
+  const region = testResource(new runtime.Region({ el: host }));
   const onSubmit = vi.fn();
   try {
     expect(owner.Data).not.toBe(runtime.View.prototype.Data);

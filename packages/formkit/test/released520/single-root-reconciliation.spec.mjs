@@ -26,39 +26,36 @@ it('keeps validation and keyed nested field identity in an attached form', async
     control.value = value;
     control.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  try {
-    expect(control.labels[0].textContent).toBe('First entry');
-    await vi.waitFor(() => expect(described()).toMatch(/required/i));
-    edit('ab');
-    await vi.waitFor(() => expect(described()).toMatch(/3/));
-    edit('valid');
-    await vi.waitFor(() => {
-      expect(node.value).toBe('valid');
-      expect(described()).toBe('');
-    });
-    expect(sibling.value).toBe('');
+  expect(control.labels[0].textContent).toBe('First entry');
+  await vi.waitFor(() => expect(described()).toMatch(/required/i));
+  edit('ab');
+  await vi.waitFor(() => expect(described()).toMatch(/3/));
+  edit('valid');
+  await vi.waitFor(() => {
+    expect(node.value).toBe('valid');
+    expect(described()).toBe('');
+  });
+  expect(sibling.value).toBe('');
 
-    // FormKit's Core list index is the owner of aggregate value order.
-    control.focus();
-    control.setSelectionRange(1, 3);
-    node.parent.index = 1;
-    field.updateField({ children: [b, a] });
-    await form.whenPendingEditsSettled();
-    await vi.waitFor(() => expect([...host.querySelectorAll('input')].map(x => x.id)).toEqual(['entry-b', 'entry-a']));
-    expect(host.querySelector('#entry-a')).toBe(control);
-    expect(document.activeElement).toBe(control);
-    expect([control.selectionStart, control.selectionEnd]).toEqual([1, 3]);
-    expect(getNode('entry-a')).toBe(node);
-    expect(getNode('entry-b')).toBe(sibling);
-    expect(form.getValues().rows).toEqual([{ entry: '' }, { entry: 'valid' }]);
+  // FormKit's Core list index is the owner of aggregate value order.
+  control.focus();
+  control.setSelectionRange(1, 3);
+  node.parent.index = 1;
+  field.updateField({ children: [b, a] });
+  await form.whenPendingEditsSettled();
+  await vi.waitFor(() => expect([...host.querySelectorAll('input')].map(x => x.id)).toEqual(['entry-b', 'entry-a']));
+  expect(host.querySelector('#entry-a')).toBe(control);
+  expect(document.activeElement).toBe(control);
+  expect([control.selectionStart, control.selectionEnd]).toEqual([1, 3]);
+  expect(getNode('entry-a')).toBe(node);
+  expect(getNode('entry-b')).toBe(sibling);
+  expect(form.getValues().rows).toEqual([{ entry: '' }, { entry: 'valid' }]);
 
-    edit('');
-    await vi.waitFor(() => expect(described()).toMatch(/required/i));
-  } finally {
-    form.destroy();
-    expect(host.children).toHaveLength(0);
-    expect(getNode('entry-a')).toBeUndefined();
-    expect(getNode('entry-b')).toBeUndefined();
-    host.remove();
-  }
+  edit('');
+  await vi.waitFor(() => expect(described()).toMatch(/required/i));
+  form.destroy();
+
+  expect(host.childNodes).toHaveLength(0);
+  expect(getNode('entry-a')).toBeUndefined();
+  expect(getNode('entry-b')).toBeUndefined();
 });

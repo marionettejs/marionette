@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
-import { openForm } from './fixtures/native-form-consumer.mjs';
+import { openTestForm } from './fixtures/test-resources.mjs';
 
 const sectionsSchema = {
   label: {children: [
@@ -14,7 +14,7 @@ const sectionsSchema = {
 
 function createAnswer(probe, mode) {
   const host = document.body.appendChild(document.createElement('main'));
-  const {kit, owner, region} = openForm({attachFormKit}, {Region, View}, {host, values: {answer: 'Initial'}});
+  const {kit, owner, region} = openTestForm({attachFormKit}, {Region, View}, {host, values: {answer: 'Initial'}});
   const spec = {name: 'answer', label: 'Answer', attrs: {probe}, sectionsSchema};
   const child = owner.showChildView('fields', mode === 'schema' ? kit.schema({$formkit: 'text', ...spec}) : kit.field(spec));
   return {
@@ -63,7 +63,7 @@ it('keeps field expressions, method receivers and reset local to their native fo
 
 it('keeps reentrant expression reads local to their public component outlets', () => {
   const host = document.createElement('main');
-  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, { host, components: {
+  const { kit, owner, region } = openTestForm({ attachFormKit }, { Region, View }, { host, components: {
     Outlets({ host: target, renderSlot }) {
       inner = renderSlot('body', target, null, { record: innerRecord });
       outer = renderSlot('body', target, null, { record: outerRecord });

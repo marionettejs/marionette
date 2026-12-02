@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { attachFormKit } from '@mnjs/formkit';
 import { Region, View } from 'marionette';
-import { openForm } from '../fixtures/native-form-consumer.mjs';
+import { openTestForm } from '../fixtures/test-resources.mjs';
 
 it('retains plugin-owned attributes while refreshing a native field declaration', async() => {
   const host = document.createElement('main');
@@ -13,7 +13,7 @@ it('retains plugin-owned attributes while refreshing a native field declaration'
       node.props.attrs = { ...node.props.attrs, 'data-plugin': 'owned' };
     });
   };
-  const { kit: api, owner, region } = openForm({ attachFormKit }, { Region, View }, {
+  const { kit: api, owner, region } = openTestForm({ attachFormKit }, { Region, View }, {
     host, plugins: [decorate], config: { delay: 0 }, onSubmit,
   });
   const fragment = owner.showChildView('fields', api.schema(
@@ -83,7 +83,7 @@ it('retains plugin-owned attributes while refreshing a native field declaration'
 it('does not treat a promoted definition prop or validation visibility as a DOM attr', async() => {
   const host = document.createElement('main');
   document.body.append(host);
-  const { kit: api, owner, region } = openForm({ attachFormKit }, { Region, View }, { host });
+  const { kit: api, owner, region } = openTestForm({ attachFormKit }, { Region, View }, { host });
   const fragment = owner.showChildView('fields', api.schema([{
     $formkit: 'select', name: 'choice', attrs: {
       options: '$options', validationVisibility: '$visibility',

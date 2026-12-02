@@ -1,21 +1,17 @@
+import { testHost, testResource } from '../fixtures/test-resources.mjs';
 import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, onTestFinished, describe, expect, it, vi } from 'vitest';
 import { Region } from 'marionette';
 
-const owners = [];
 function create(fields, values, options = {}) {
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
   const owner = createAttachedFormView({ values, ...options }, fields);
   region.show(owner);
   const api = { ...owner.form, owner, destroy: () => region.destroy() };
-  owners.push(api);
   return { api, host };
 }
-afterEach(() => {
-  owners.splice(0).reverse().forEach(api => api.destroy());
-  document.body.replaceChildren(); vi.useRealTimers();
-});
+beforeEach(() => onTestFinished(() => vi.useRealTimers()));
 
 describe('captured field commits and pending-edit fence', () => {
   it('captures same-leaf values before later writes and delivers in commit order', async() => {

@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
-import { openForm } from './fixtures/native-form-consumer.mjs';
+import { openTestForm } from './fixtures/test-resources.mjs';
 
 it('reads direct field named content from the form data option', async() => {
   const host = document.createElement('main');
-  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, {
+  const { kit, owner, region } = openTestForm({ attachFormKit }, { Region, View }, {
     host, data: { explanation: 'A shared explanation' },
   });
   try {
@@ -21,7 +21,7 @@ it('reads direct field named content from the form data option', async() => {
 
 it('updates literal slots on the Schema component and releases their owned fields', async() => {
   const host = document.createElement('main');
-  const { kit, owner, region } = openForm({ attachFormKit }, { Region, View }, { host });
+  const { kit, owner, region } = openTestForm({ attachFormKit }, { Region, View }, { host });
   const fragment = owner.showChildView('fields', kit.schema({
     $cmp: 'FormKitSchema',
     props: {

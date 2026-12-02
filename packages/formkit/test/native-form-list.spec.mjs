@@ -1,3 +1,4 @@
+import { testResource, testHost } from './fixtures/test-resources.mjs';
 import { expect, it, vi } from 'vitest';
 import { createMarionette } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
@@ -19,10 +20,10 @@ it.each([true, false])('follows source ordering with sortWithCollection:%s while
   });
   const submitted = vi.fn();
   const instances = new Map();
-  const host = document.createElement('main');
+  const host = testHost(document.createElement('main'));
   document.body.append(host);
-  const root = new Region({ el: host });
-  const owner = new View({ tagName: 'form', template: () => '<div class="items"></div>', regions: { items: '.items' } });
+  const root = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div class="items"></div>', regions: { items: '.items' } }));
   const form = attachFormKit(owner, { runtime, onSubmit: submitted });
   const list = form.list('items');
   const Row = View.extend({
@@ -40,7 +41,7 @@ it.each([true, false])('follows source ordering with sortWithCollection:%s while
     },
   });
   const List = CollectionView.extend({ tagName: 'ul', childView: Row });
-  const collection = new List({ collection: records, sortWithCollection });
+  const collection = testResource(new List({ collection: records, sortWithCollection }));
   list.follow(collection);
   try {
     root.show(owner);

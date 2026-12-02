@@ -26,8 +26,11 @@ try {
     const settings = mode === 'reprepare' ? api.defaultConfig(prepared) : mode === 'scope' ?
       api.formOptionsForScope(await api.prepareFormKitScope({config: prepared})) : prepared;
     const host = document.body.appendChild(document.createElement('main'));
-    const {kit, owner, region} = openForm(api, runtime, {...settings, host, values: {answer: 'Initial'}});
+    let region;
     try {
+      const form = openForm(api, runtime, {...settings, host, values: {answer: 'Initial'}});
+      region = form.region;
+      const {kit, owner} = form;
       owner.showChildView('fields', kit.field({name: 'answer', validation: 'checked', config: {delay: 0},
         onUpdateModelValue: value => updates.push(value), onChange: value => changes.push(value)}));
       const node = kit.node.at('answer');
@@ -38,7 +41,7 @@ try {
       await kit.whenPendingEditsSettled();await node.ledger.settled('validating');
       await new Promise(resolve => setTimeout(resolve, 0));
       results.push({source, target, mode, initial, validations, updates, changes, values: kit.getValues()});
-    } finally {region.destroy();host.remove();}
+    } finally {try {region?.destroy();} finally {host.remove();}}
   }
   const controls = results.filter(result => result.source === result.target);
   for (const control of controls) {assert.ok(control.initial.validations > 0);assert.equal(control.validations, control.initial.validations + 1);}

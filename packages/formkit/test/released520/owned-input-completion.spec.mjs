@@ -1,23 +1,21 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { testHost, testResource, openTestForm } from '../fixtures/test-resources.mjs';
+import { beforeEach, onTestFinished, describe, expect, it, vi } from 'vitest';
 import { attachFormKit, defaultConfig } from '@mnjs/formkit';
 import { Region, View } from 'marionette';
 import { createAttachedFormView } from '../fixtures/attached-form-application.mjs';
-import { openForm } from '../fixtures/native-form-consumer.mjs';
 import { createNode } from '@formkit/core';
-const owners = [], extra = [];
 function create(delay = 20) {
-  const host = document.body.appendChild(document.createElement('main'));
-  const region = new Region({ el: host });
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
   let node;
   const owner = createAttachedFormView({}, [{
     name: 'ignored', ignore: true, config: { delay }, onNode: next => { node = next; },
   }]);
   region.show(owner);
   const api = { ...owner.form, owner, destroy: () => region.destroy() };
-  owners.push(api);
   return { api, node };
 }
-afterEach(() => { extra.splice(0).reverse().forEach(dispose => dispose()); owners.splice(0).reverse().forEach(api => api.destroy()); document.body.replaceChildren(); vi.useRealTimers(); });
+beforeEach(() => onTestFinished(() => vi.useRealTimers()));
 describe('owner completion includes detached input producers without aggregate facts', () => {
   it('waits for an ignored adapter field even though its Core parent is null and root is settled', async() => {
     vi.useFakeTimers(); const { api, node } = create(); const facts = []; api.observeFieldCommits(fact => facts.push(fact));
@@ -39,7 +37,7 @@ describe('owner completion includes detached input producers without aggregate f
   it('includes a fresh library-created ignored input inheriting this owner plugin before features run', async() => {
     vi.useFakeTimers(); const { api } = create();
     const node = createNode({ name: 'library-child', value: 'start', props: { type: 'number', ignore: true }, plugins: [...api.node.plugins], config: { delay: 20 } });
-    extra.push(() => node.destroy()); expect(node.parent).toBeNull(); node.input('37');
+    testResource(node); expect(node.parent).toBeNull(); node.input('37');
     let done = false; const fence = api.whenPendingEditsSettled().then(() => { done = true; });
     await vi.advanceTimersByTimeAsync(0); const early = done;
     await vi.advanceTimersByTimeAsync(20); await fence; expect(early).toBe(false); expect(node.value).toBe('37');
@@ -64,7 +62,7 @@ it('observes a newly created inherited producer during an already requested fenc
   vi.useFakeTimers(); const { api } = create(); let done = false;
   const fence = api.whenPendingEditsSettled().then(() => { done = true; });
   const node = createNode({ name: 'late', value: '', props: { type: 'text', ignore: true }, plugins: [...api.node.plugins], config: { delay: 20 } });
-  extra.push(() => node.destroy()); node.input('late pending');
+  testResource(node); node.input('late pending');
   await vi.advanceTimersByTimeAsync(0); expect(done).toBe(false);
   await vi.advanceTimersByTimeAsync(20); await fence; expect(node.value).toBe('late pending');
 });
@@ -78,8 +76,7 @@ it('retires an old ignored generation and waits only for the current replacement
 });
 it('propagates completion ownership through a Schema owner and Provider scope', async() => {
   vi.useFakeTimers(); const host = document.createElement('main'); document.body.append(host); let node;
-  const { kit: api, owner, region } = openForm({ attachFormKit }, { Region, View }, { host });
-  owners.push(region);
+  const { kit: api, owner } = openTestForm({ attachFormKit }, { Region, View }, { host });
   owner.showChildView('fields', api.schema([{
     $cmp: 'FormKitProvider', props: { config: defaultConfig() }, children: [{
       $cmp: 'FormKitSchema', props: { schema: [
@@ -102,9 +99,10 @@ it('keeps ignored fields outside aggregate field facts while contributing siblin
 it('rejects a fresh inherited explicit definition installed too late for feature caching', async() => {
   const { api } = create(); let cached;
   const node = createNode({ name: 'unsupported', props: { definition: { type: 'input', schema: [], features: [value => { cached = value.input; }] } }, plugins: [...api.node.plugins] });
-  extra.push(() => node.destroy()); expect(typeof cached).toBe('function');
+  let release = () => node.destroy();
+  onTestFinished(() => release?.()); expect(typeof cached).toBe('function');
   await expect(api.whenPendingEditsSettled()).rejects.toThrow('before library features');
-  node.destroy(); extra.pop(); await api.whenPendingEditsSettled();
+  release(); release = undefined; await api.whenPendingEditsSettled();
 });
 it('preserves replacement guards for an ignored producer', async() => {
   const { api, node } = create(); const original = node.input;
@@ -125,7 +123,7 @@ it('captures inherited library input methods before definition features cache th
     if (node.props.type === 'cached') { node.define({ type: 'input', schema: [], features: [current => { write = current.input; }] }); }
   };
   const node = createNode({ name: 'cached', value: '', props: { type: 'cached', ignore: true }, plugins: [...api.node.plugins, library], config: { delay: 20 } });
-  extra.push(() => node.destroy()); expect(typeof write).toBe('function');
+  testResource(node); expect(typeof write).toBe('function');
   write('delayed'); write('immediate', false); let done = false;
   const fence = api.whenPendingEditsSettled().then(() => { done = true; });
   await vi.advanceTimersByTimeAsync(0); expect(done).toBe(false);

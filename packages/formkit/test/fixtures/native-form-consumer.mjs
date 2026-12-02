@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 
 export function openForm(api, { Region, View }, { host, template = '<div data-fields></div>',
-  regions = { fields: '[data-fields]' }, ...options }) {
-  const owner = new View({ tagName: 'form', template: () => template, regions });
-  const region = new Region({ el: host });
+  regions = { fields: '[data-fields]' }, ...options }, own = resource => resource) {
+  const owner = own(new View({ tagName: 'form', template: () => template, regions }));
+  const region = own(new Region({ el: host }));
   try {
     const kit = api.attachFormKit(owner, options);
     region.show(owner);

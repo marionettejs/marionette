@@ -1,15 +1,16 @@
 import { Application, View } from 'marionette';
 import { attachFormKit, formOptionsForScope, prepareFormKitScope } from '@mnjs/formkit';
+import { testResource } from './test-resources.mjs';
 
 export function createAttachedFormView(settings, fields = []) {
   const regions = Object.fromEntries(fields.map((_, index) => [index, `[data-field="${index}"]`]));
   const markup = fields.map((_, index) => `<div data-field="${index}"></div>`).join('');
-  const owner = new View({
+  const owner = testResource(new View({
     tagName: 'form',
     template: () => markup,
     regions,
     events: { submit: event => owner.form.submit(event) },
-  });
+  }));
   owner.form = attachFormKit(owner, settings);
   owner.on('render', () => {
     fields.forEach((spec, index) => owner.showChildView(String(index), owner.form.field(spec)));
