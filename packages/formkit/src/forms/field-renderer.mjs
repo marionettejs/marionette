@@ -302,7 +302,8 @@ export function createFieldNode(view,parent,spec,initial,configScope = view._con
   if (props.validationVisibility === undefined) {delete props.validationVisibility;}
   if (attrs.validationVisibility === undefined) {delete attrs.validationVisibility;}
   const releaseName = !props.ignore && spec.name != null && view.claimFieldName?.(parent,String(spec.name));
-  const node = createNode({parent: props.ignore ? null : parent,plugins: [completion.plugin,...(scopedOptions ? [...(view[diagnostics].enabled ? [view._countCore] : []),...(scopedOptions.plugins ?? [])] : view.plugins),...(spec.plugins ?? [])],index: spec.index,sync: !!(spec.sync ?? spec.dynamic),config: {...(scopedOptions ? scopedOptions.config : {...(view.config.rootConfig ? {rootConfig: view.config.rootConfig} : {}),...(props.ignore ? view.config : {})}),...spec.config},name: spec.name,value,props: {...props,type,attrs,__root: domRoot,id: props.id ?? view.nextFieldId(),__slots: Array.isArray(children) ? {default: ()=>[]} : Object.fromEntries(Object.keys(children ?? {}).map(name=>[name,name === 'default' ? ()=>[] : true]))}});
+  let node;
+  try {node = createNode({parent: props.ignore ? null : parent,plugins: [completion.plugin,...(scopedOptions ? [...(view[diagnostics].enabled ? [view._countCore] : []),...(scopedOptions.plugins ?? [])] : view.plugins),...(spec.plugins ?? [])],index: spec.index,sync: !!(spec.sync ?? spec.dynamic),config: {...(scopedOptions ? scopedOptions.config : {...(view.config.rootConfig ? {rootConfig: view.config.rootConfig} : {}),...(props.ignore ? view.config : {})}),...spec.config},name: spec.name,value,props: {...props,type,attrs,__root: domRoot,id: props.id ?? view.nextFieldId(),__slots: Array.isArray(children) ? {default: ()=>[]} : Object.fromEntries(Object.keys(children ?? {}).map(name=>[name,name === 'default' ? ()=>[] : true]))}});} catch (error) {releaseName?.();throw error;}
   if (releaseName) {node.on('destroyed',releaseName);}
   if (configScope) {view._configScopes.set(node,configScope);}
   return node;
@@ -322,7 +323,7 @@ function fieldEntries(view,parent,specs) {
 }
 export function reconcile(view,parent,map,specs,anchor,initial) {
   const entries = fieldEntries(view,parent,specs);
-  for (const [key,spec] of entries) {const existing = map.get(key);if (existing && (existing.node.props.type !== (spec.type ?? 'text') || !Object.is(existing.spec.key,spec.key))) {existing.destroy();map.delete(key);}}
+  for (const [key,spec] of entries) {const existing = map.get(key);if (existing && ((existing.spec.type ?? 'text') !== (spec.type ?? 'text') || !Object.is(existing.spec.key,spec.key))) {existing.destroy();map.delete(key);}}
   const names = new Set(entries.map(([key])=>key));
   for (const [name,field] of map) {if (!names.has(name)) {field.destroy();map.delete(name);}}
   for (const [key,spec] of entries) {

@@ -32,6 +32,7 @@ function createNativeFormAdapter() {
       el: view.el, Dom: view.Dom, cid: view.cid, claimFieldName,
       hasListeners: hasViewEventObserver.bind(null,view),
       publish: (event, ...args) => view.triggerMethod(event, ...args),
+      publishProvider: (event, ...args) => view.triggerMethod(event, ...args),
     }, {...settings, formProps});
     const context = session.context;
     const submit = createNativeSubmit(context.node, session.signal);

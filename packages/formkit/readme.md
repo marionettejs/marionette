@@ -405,6 +405,14 @@ latch, so later visible errors may appear there without another submit. Replacin
 the helper or binding it to a different node resets that latch. These factories do
 not provide Vue/React injection or framework slots.
 
+A schema's `FormKitLazyProvider` reports asynchronous configuration failures through
+`provider:error(error, application)` on the owning View. Successful application
+startup emits `provider:ready(application)`. Ordinary View event listeners and
+`onProviderError` / `onProviderReady` hooks can observe those events. Changing its
+`config` or `configFile` reloads configuration for subsequent descendants while
+retaining existing fields; a plain Provider's top-level
+`locale` applies unless its explicit `config.locale` overrides it.
+
 ## Load configuration with an Application
 
 Use ordinary Application preparation and a form View; the helpers do not replace

@@ -42,7 +42,8 @@ export function defaultConfig(options = {}) {
 }
 export function normalizeConfig(config) {
   const raw = (typeof config === 'function' ? config() : config) ?? {};
-  const options = {...raw,config: raw.config?.rootConfig ? raw.config : {rootConfig: createConfig(raw.config ?? {})}};
+  const inheritedConfig = {...(raw.locale !== undefined ? {locale: raw.locale} : {}),...raw.config};
+  const options = {...raw,config: inheritedConfig.rootConfig ? inheritedConfig : {...inheritedConfig,rootConfig: createConfig(inheritedConfig)}};
   return {options,definitions: raw.inputs ?? {}};
 }
 
