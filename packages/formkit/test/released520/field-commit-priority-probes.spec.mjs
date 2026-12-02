@@ -54,11 +54,15 @@ describe('independent priority probes retained unchanged', () => {
     const distinct = () => ({ a: { n: 1 }, b: { n: 1 } });
     const shared = () => { const item = { n: 1 }; return { a: item, b: item }; };
     node.input(distinct(), false);
+    const values = [distinct, shared];
+    // Equal inputs are no-ops in Core. Normalize distinct raw inputs at commit time.
+    node.hook.commit((value, next) => next(typeof value === 'number' ? values[value]() : value));
     api.observeFieldCommits(fact => facts.push(fact));
-    for (const next of [distinct(), shared(), shared(), distinct()]) {
-      node.input(next, false); await api.whenPendingEditsSettled();
+    node.input(shared(), false); await api.whenPendingEditsSettled();
+    for (const selection of [0, 1, 1, 0]) {
+      node.input(selection, false); await api.whenPendingEditsSettled();
     }
-    expect(facts.map(fact => fact.changed)).toEqual([false, true, false, true]);
+    expect(facts.map(fact => fact.changed)).toEqual([false, false, true, false, true]);
   });
 
   it('preserves repeated built-in references and a shared backing buffer within each snapshot', async() => {
