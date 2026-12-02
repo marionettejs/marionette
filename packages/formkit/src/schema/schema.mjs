@@ -5,6 +5,7 @@ import { eq } from '@formkit/utils';
 import { createObserver } from '@formkit/observer';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo, isClassReset, schemaIteration, schemaValueKeys } from './schema-value.mjs';
+import { projectSchema } from './section-renderer.mjs';
 import { hasScopeProperty } from '../utils/scope-properties.mjs';
 // Shared only by field projection and layout; never a user-requested key.
 export const schemaFieldKey = Symbol('schema field fallback key');
@@ -36,7 +37,7 @@ export function schemaIdentity(input, resolve) {
 export function createSchemaController({ node, schema, onFields, data = {}, dataOnly = false, valuesRoot }) {
   if (!schema || typeof schema !== 'object') {throw new TypeError('Schema must be an array or schema object');}
   const expressions = new Map(), anonymousKeys = new WeakMap(), dependencies = createSchemaDependencies();
-  let activeNode, activeScope = {}, currentData = data, dead = false, pending = false, latest, previousFields;
+  let activeNode, activeScope = {}, currentData = data, dead = false, pending = false, latest, previousFields, revision = 0, consumed = 0;
   const registry = createSchemaRegistry(()=>{if (!dead) {observer.watch(evaluate,receive);apply(latest);}});
   function read(token) {
     if (token === 'get') {return registry.get;}
@@ -85,7 +86,7 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
       const [name] = input.for, keyName = input.for.length === 3 ? input.for[1] : null;
       const items = schemaIteration(value(input.for.at(-1), locals));
       if (!items || typeof items !== 'object') {return [];}
-      return Object.keys(items).flatMap(key => project({ ...input, for: undefined }, { ...locals, [name]: items[key], ...(keyName !== null ? { [keyName]: Array.isArray(items) ? Number(key) : key } : {}) }, [...loopKeys,key], origin));
+      return Object.keys(items).flatMap(key => project(projectSchema(input,['for']), { ...locals, [name]: items[key], ...(keyName !== null ? { [keyName]: Array.isArray(items) ? Number(key) : key } : {}) }, [...loopKeys,key], origin));
     }
     if (Object.hasOwn(input, 'if') && !condition(input.if, locals)) {return project(input.else, locals,loopKeys);}
     if (Object.hasOwn(input, 'then') && !Object.hasOwn(input, '$formkit')) {return project(input.then, locals,loopKeys);}
@@ -121,9 +122,11 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
   }
   const observer = createObserver(node);
   const observedRoot = valuesRoot && (valuesRoot === node ? observer : createObserver(valuesRoot,observer.deps));
-  const apply = fields => { if (dead) {return;} validateNames(fields); if (eq(previousFields, fields)) {return;} onFields(fields); previousFields = fields; };
-  const evaluate = observed => dependencies.run(() => { activeNode = observed; const fields = project(schema); validateNames(fields); return fields; });
-  const receive = fields => { latest = fields; if (pending || dead) {return;} pending = true; queueMicrotask(() => { pending = false; if (!dead) {apply(latest);} }); };
+  const apply = fields => { if (dead) {return;} consumed = revision; validateNames(fields); if (eq(previousFields, fields)) {return;} onFields(fields); previousFields = fields; };
+  const evaluate = observed => {
+    try {return dependencies.run(() => { activeNode = observed; const fields = project(schema); validateNames(fields); return fields; });} catch (error) {return {error};} // Let Core reconcile dependencies before propagating the rejection.
+  };
+  const receive = fields => { if (!Array.isArray(fields)) {throw fields.error;} latest = fields; revision++; if (pending || dead) {return;} pending = true; queueMicrotask(() => { pending = false; if (!dead && consumed !== revision) {apply(latest);} }); };
   const destroy = () => { if (dead) {return;} dead = true; dependencies.destroy(); registry.destroy(); observer.kill(); if (observedRoot && observedRoot !== observer) {observedRoot.kill();} node.off(destroyReceipt); };
   const destroyReceipt = node.on('destroyed', destroy);
   try {observer.watch(evaluate, receive);apply(latest);} catch (error) {

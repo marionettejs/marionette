@@ -152,10 +152,14 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
     const previous = field.spec, partial = ownerEl !== undefined;
     currentLibrary = next.library;
     if (next.config !== previous.config) {
+      for (const key of Object.keys(previous.config ?? {})) {
+        if (!Object.hasOwn(next.config ?? {},key) && eq(node.config[key],previous.config[key])) {node.config[key] = undefined;}
+      }
       for (const [key,value] of changedEntries(next.config ?? {},partial ? previous.config ?? {} : undefined)) {node.config[key] = value;}
     }
     const normalized = nativeProps(next,node.props.definition);
-    const before = partial ? nativeProps(previous,node.props.definition) : undefined;
+    const priorOptions = nativeProps(previous,node.props.definition);
+    const before = partial ? priorOptions : undefined;
     const {props,attrs} = normalized;
     if (next !== previous) {
       const definitions = node.props.definition.props ?? [],keys = Array.isArray(definitions) ? definitions : Object.keys(definitions);
@@ -172,6 +176,9 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
       }
       declaredAttrKeys = attrKeys;
       if (!eq(currentAttrs,nextAttrs)) {node.props.attrs = nextAttrs;}
+      for (const key of Object.keys(priorOptions.props)) {
+        if (!Object.hasOwn(props,key) && !['name','type','definition','validationVisibility'].includes(key) && eq(node.props[key],priorOptions.props[key])) {node.props[key] = undefined;}
+      }
       for (const [key,value] of changedEntries(props,before?.props)) {
         if (key !== 'name' && key !== 'type' && key !== 'definition' && key !== 'validationVisibility') {node.props[key] = value;}
       }
@@ -187,7 +194,9 @@ export function createField(node,spec,view,initial,renderDefault,present,ownerEl
     } else {
       if (next.children !== field.spec.children) {
         const nextSlots = next.children ?? {};
-        for (const slot of slotControllers) {if (slot.name in nextSlots && nextSlots[slot.name] !== currentSlots[slot.name]) {slot.update(nextSlots[slot.name],next);}}
+        for (const slot of [...slotControllers]) {
+          if (!Object.hasOwn(nextSlots,slot.name)) {slot.destroy();} else if (nextSlots[slot.name] !== currentSlots[slot.name]) {slot.update(nextSlots[slot.name],next);}
+        }
         for (const name of Object.keys(currentSlots)) {if (!Object.hasOwn(nextSlots,name)) {delete slots[name];}}
         for (const name of Object.keys(nextSlots)) {if (!Object.hasOwn(slots,name)) {slots[name] = renderSlot(name);}}
         currentSlots = nextSlots;node.context.slots = Object.fromEntries(Object.keys(currentSlots).map(name=>[name,true]));renderer.refresh();

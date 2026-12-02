@@ -26,7 +26,7 @@ function isPlainHelp(entry) {
   const children = ownValue(entry,'children'), meta = ownValue(entry,'meta');
   return isSchemaPojo(meta) && ownValue(meta,'section') === 'help' && Array.isArray(children) && children.length === 1 && ownValue(children,0) === '$help';
 }
-function projectSchema(entry,omit = [],overrides = {}) {
+export function projectSchema(entry,omit = [],overrides = {}) {
   const descriptors = Object.getOwnPropertyDescriptors(entry);
   for (const key of omit) {delete descriptors[key];}
   for (const [key,value] of Object.entries(overrides)) {descriptors[key] = {value,enumerable: true,writable: true,configurable: true};}
@@ -468,7 +468,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       }
       for (const key of ak) {
         const x = a[key],y = b[key];
-        if (x.get || x.set || y.get || y.set) {if (x.get !== y.get || x.set !== y.set) {return false;} continue;}
+        if (x.get || x.set || y.get || y.set) {return false;}
         if (replaceHelpTag && key === '$el') {continue;}
         if (key === 'else' && isHelpOutlet(before) && isHelpOutlet(after) && isPlainHelp(x.value) &&
             isPlainHelp(y.value) && ownValue(x.value,'$el') !== ownValue(y.value,'$el')) {

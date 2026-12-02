@@ -6,7 +6,7 @@ import { providerBoundary, nativeFormKitFactory } from '../runtime/provider-scop
 import { compile } from '@formkit/core';
 import { createSchemaController, schemaFieldKey, schemaChildScope, projectedFormKit, schemaIdentity } from './schema.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
-import { renderSections, destroyWithRemovalRoot } from './section-renderer.mjs';
+import { renderSections, destroyWithRemovalRoot, projectSchema } from './section-renderer.mjs';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaValueKeys } from './schema-value.mjs';
 export function createLayoutController({form,schema,data: externalData = {},components = {},slots: externalSlots = {}}) {
@@ -121,7 +121,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     if (entry.for) {
       const alias = entry.for.length === 3 ? entry.for[1] : `__layoutIndex${next++}`;
       const iterator = entry.for.length === 3 ? entry.for : [entry.for[0],alias,entry.for[1]];
-      const parsed = parse({...entry,for: undefined},[...loopAliases,alias]);
+      const parsed = parse(projectSchema(entry,['for']),[...loopAliases,alias]);
       // Display-only loops have nothing for the Core field pass to project.
       const fields = parsed.fields.length ? [{for: iterator,then: parsed.fields}] : parsed.fields;
       return {fields,dom: {$el: null,for: iterator,attrs: {key: entry.key ?? entry.attrs?.key ?? entry.props?.key ?? (entry.$formkit ? entry.name : undefined)},children: parsed.dom}};
@@ -143,6 +143,10 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       for (const key of ['if','for','children','bind']) {if (source[key]) {props[key] = source[key];}}
       props[projectedFormKit] = {value: true,enumerable: true};
       props.$formkit = type;entry = Object.create(Object.getPrototypeOf(entry),props);
+    }
+    if ('$formkit' in entry && Object.hasOwn(entry,'if')) {
+      const yes = parse(projectSchema(entry,['if','else']),loopAliases),no = parse(entry.else ?? [],loopAliases);
+      return {fields: [{if: entry.if,then: yes.fields,else: no.fields}],dom: {if: entry.if,then: yes.dom,else: no.dom}};
     }
     if ('$formkit' in entry) {
       // A definition can render its default slot more than once with a
@@ -167,7 +171,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
         const destroy = (remove = true,bulkRemovalRoot)=>{dependencies.destroy();presentation?.destroy(remove,bulkRemovalRoot);outlets.delete(outlet);if (remove) {removeNode(Dom,anchor);}};
         return {update,destroy,[destroyWithRemovalRoot]: root=>destroy(false,root)};
       };
-      return {fields: [nativeChildren ? {...entry,children: [],[schemaChildScope]: true} : entry],dom: entry.if ? {if: entry.if,then: `$slots.${slot}`} : `$slots.${slot}`};
+      return {fields: [nativeChildren ? Object.defineProperty(projectSchema(entry,[],{children: []}),schemaChildScope,{value: true}) : entry],dom: entry.if ? {if: entry.if,then: `$slots.${slot}`} : `$slots.${slot}`};
     }
     // FormKit creates a Core owner and renders its own child scope. Projecting
     // its descendants here would allocate them before that parent exists.
@@ -180,7 +184,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
       if ('$cmp' in entry && hasAuthoredSlots(entry)) {checkLazyLayout(entry);return {fields: [],dom: entry};}
       const children = parse(entry.children ?? [],loopAliases);
       const fields = children.fields.length && Object.hasOwn(entry,'if') ? [{if: entry.if,then: children.fields}] : children.fields;
-      return {fields,dom: {...entry,children: children.dom}};
+      return {fields,dom: projectSchema(entry,[],{children: children.dom})};
     }
     if ('if' in entry && !('then' in entry)) {
       const children = parse(entry.children ?? [],loopAliases);
