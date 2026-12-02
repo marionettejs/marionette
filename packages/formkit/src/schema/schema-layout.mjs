@@ -121,7 +121,7 @@ export function createLayoutController({form,schema,data: externalData = {},comp
     if (entry.for) {
       const alias = entry.for.length === 3 ? entry.for[1] : `__layoutIndex${next++}`;
       const iterator = entry.for.length === 3 ? entry.for : [entry.for[0],alias,entry.for[1]];
-      const parsed = parse(projectSchema(entry,['for']),[...loopAliases,alias]);
+      const parsed = parse(projectSchema(entry,[],{for: undefined}),[...loopAliases,alias]);
       // Display-only loops have nothing for the Core field pass to project.
       const fields = parsed.fields.length ? [{for: iterator,then: parsed.fields}] : parsed.fields;
       return {fields,dom: {$el: null,for: iterator,attrs: {key: entry.key ?? entry.attrs?.key ?? entry.props?.key ?? (entry.$formkit ? entry.name : undefined)},children: parsed.dom}};

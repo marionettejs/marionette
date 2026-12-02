@@ -90,3 +90,27 @@ it('redraws changed getter-backed named content without replacing its input', ()
   expect(host.querySelector('strong').textContent).toBe('Second');
   expect(host.querySelector('input')).toBe(input);
 });
+it.each(['dom', 'field'])('masks an inherited loop control in the %s projection', kind => {
+  const schema = Object.assign(Object.create({ for: ['item', '$items'] }), kind === 'dom' ?
+    { $el: 'p', children: '$item' } : { $formkit: 'text', name: '$item' });
+  const { kit, host } = show(schema, { items: ['x', 'y'] });
+  if (kind === 'dom') {expect([...host.querySelectorAll('p')].map(el => el.textContent)).toEqual(['x', 'y']);} else {expect([...host.querySelectorAll('input')].map(el => el.name)).toEqual(['x', 'y']);expect(Object.keys(kit.getValues())).toEqual(['x', 'y']);}
+});
+it('keeps an own native condition authoritative over inherited if and else controls', () => {
+  const schema = Object.assign(Object.create({ if: '$outer', else: { $formkit: 'text', name: 'inherited' } }), {
+    $formkit: 'text', name: 'primary', if: '$visible', else: { $formkit: 'text', name: 'fallback' },
+  });
+  const { kit, host, fragment } = show(schema, { visible: true, outer: false });
+  expect([...host.querySelectorAll('input')].map(el => el.name)).toEqual(['primary']);
+  fragment.updateData({ visible: false, outer: true });
+  expect([...host.querySelectorAll('input')].map(el => el.name)).toEqual(['fallback']);
+  expect(Object.keys(kit.getValues())).toEqual(['fallback']);
+});
+it('keeps an inherited else branch available when the authored native condition is false', () => {
+  const schema = Object.assign(Object.create({ else: { $formkit: 'text', name: 'fallback' } }), {
+    $formkit: 'text', name: 'primary', if: false,
+  });
+  const { kit, host } = show(schema);
+  expect([...host.querySelectorAll('input')].map(el => el.name)).toEqual(['fallback']);
+  expect(Object.keys(kit.getValues())).toEqual(['fallback']);
+});

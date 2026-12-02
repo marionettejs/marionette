@@ -63,3 +63,21 @@ void [lexicalOptions, invalidData, invalidSlots];
 rowOwner.destroy();
 
 form.schema({ if: '$visible', children: [{ $formkit: 'text', name: 'conditionalAnswer' }] });
+
+const inferredFromProps = attachFormKit(new View({ tagName: 'form' }), {
+  values: { title: 'Title' },
+  formProps: {
+    onSubmit(values, node) {
+      const title: string = values.title;
+      // @ts-expect-error Nested submit hooks keep the inferred string value.
+      const wrong: number = values.title;
+      node.input(values);void [title, wrong];
+    },
+    onSubmitRaw(event, node) { event?.preventDefault();node.input({ title: 'Raw' }); },
+    onSubmitInvalid(node) { node.setErrors('Invalid'); },
+  },
+});
+const inferredTitle: string = inferredFromProps.getValues().title;
+// @ts-expect-error A declared nested hook requires a callback, not a number.
+attachFormKit(new View({ tagName: 'form' }), { formProps: { onSubmit: 42 } });
+void inferredTitle;

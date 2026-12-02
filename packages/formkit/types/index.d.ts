@@ -111,7 +111,7 @@ export interface FormKitConfigOptions {
   iconLoader?: IconLoader;
   iconLoaderUrl?: IconLoaderUrl;
 }
-export interface FormProps {
+export interface FormProps<Values extends object = FormValues> extends Pick<NativeFormOptions<Values>, 'onSubmit' | 'onSubmitRaw' | 'onSubmitInvalid'> {
   id?: string;
   name?: string;
   disabled?: boolean;
@@ -244,7 +244,7 @@ export interface NativeFormOptions<Values extends object = FormValues> extends F
   data?: Record<string, unknown>;
   /** Advertise root slot names to Core; the owning View renders its own layout. */
   slots?: Record<string, Slot>;
-  formProps?: FormProps;
+  formProps?: FormProps<Values>;
   defaultConfig?: boolean;
   domRoot?: Document | ShadowRoot;
   runtime?: Pick<ReturnType<typeof createMarionette>, 'View' | 'MnObject'>;

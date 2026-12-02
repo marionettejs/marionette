@@ -86,7 +86,7 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
       const [name] = input.for, keyName = input.for.length === 3 ? input.for[1] : null;
       const items = schemaIteration(value(input.for.at(-1), locals));
       if (!items || typeof items !== 'object') {return [];}
-      return Object.keys(items).flatMap(key => project(projectSchema(input,['for']), { ...locals, [name]: items[key], ...(keyName !== null ? { [keyName]: Array.isArray(items) ? Number(key) : key } : {}) }, [...loopKeys,key], origin));
+      return Object.keys(items).flatMap(key => project(projectSchema(input,[],{for: undefined}), { ...locals, [name]: items[key], ...(keyName !== null ? { [keyName]: Array.isArray(items) ? Number(key) : key } : {}) }, [...loopKeys,key], origin));
     }
     if (Object.hasOwn(input, 'if') && !condition(input.if, locals)) {return project(input.else, locals,loopKeys);}
     if (Object.hasOwn(input, 'then') && !Object.hasOwn(input, '$formkit')) {return project(input.then, locals,loopKeys);}
