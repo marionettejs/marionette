@@ -77,18 +77,29 @@ test('consumer verification records tracked deletions and still reports a later 
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-for (const { mismatch, minimum } of [
-  { mismatch: false, minimum: false }, { mismatch: true, minimum: false }, { mismatch: false, minimum: true }
+for (const { mismatch, minimum, linked } of [
+  { mismatch: false, minimum: false }, { mismatch: true, minimum: false }, { mismatch: false, minimum: true },
+  { mismatch: false, minimum: false, linked: true }
 ]) {
-  test(`supplied archive ${mismatch ? 'rejects a different digest' : `reaches ${minimum ? 'minimum-peer' : 'locked'} installation without repacking`}`, () => {
+  test(`supplied archive ${mismatch ? 'rejects a different digest' : `reaches ${minimum ? 'minimum-peer' : linked ? 'linked-source' : 'locked'} installation without repacking`}`, () => {
     const { directory, script, output, temporary } = fixture();
     try {
+      if (linked) {
+        const lockPath = join(directory, 'packages/test/examples/package-lock.json');
+        const lock = JSON.parse(readFileSync(lockPath));
+        lock.packages['node_modules/@mnjs/test'] = { resolved: '..', link: true };
+        lock.packages['..'] = {};
+        lock.packages['node_modules/platform-binding'] = { version: '1.2.3', optional: true, os: ['win32'], cpu: ['x64'] };
+        writeFileSync(lockPath, JSON.stringify(lock));
+      }
       execFileSync('git', ['init', '-q'], { cwd: directory });
       execFileSync('git', ['add', '.'], { cwd: directory });
       execFileSync('git', ['-c', 'user.name=Consumer verifier test', '-c', 'user.email=test@example.invalid',
         '-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'fixture'], { cwd: directory });
       mkdirSync(join(directory, 'package'));
-      writeFileSync(join(directory, 'package/package.json'), JSON.stringify({ name: '@mnjs/test', version: '0.1.0' }));
+      const packedManifest = { name: '@mnjs/test', version: '0.1.0', license: 'MIT', engines: { node: '>=22' },
+        peerDependencies: { marionette: '^5.0.0' }, peerDependenciesMeta: { marionette: { optional: true } } };
+      writeFileSync(join(directory, 'package/package.json'), JSON.stringify(packedManifest));
       const artifact = join(directory, 'original.tgz');
       execFileSync('tar', ['-czf', artifact, '-C', directory, 'package/package.json']);
       const sha256 = createHash('sha256').update(readFileSync(artifact)).digest('hex');
@@ -109,6 +120,14 @@ for (const { mismatch, minimum } of [
           'const lock = JSON.parse(readFileSync(\'package-lock.json\'));',
           'assert.equal(lock.packages[\'node_modules/@mnjs/test\'].resolved, \'file:../artifact.tgz\');',
           'assert.equal(lock.packages[\'node_modules/@mnjs/test\'].integrity, \'sha512-\' + createHash(\'sha512\').update(readFileSync(\'../artifact.tgz\')).digest(\'base64\'));',
+          ...(linked ? [
+            'const helper = lock.packages[\'node_modules/@mnjs/test\'];',
+            'assert.equal(helper.link, undefined);',
+            `for (const key of ['version', 'license', 'engines', 'peerDependencies', 'peerDependenciesMeta']) { assert.deepEqual(helper[key], ${JSON.stringify(packedManifest)}[key]); }`,
+            `const original = JSON.parse(readFileSync(${JSON.stringify(join(directory, 'packages/test/examples/package-lock.json'))}));`,
+            'assert.deepEqual(Object.keys(lock.packages), Object.keys(original.packages));',
+            'for (const [path, entry] of Object.entries(original.packages)) { if (path && path !== \'node_modules/@mnjs/test\') { assert.deepEqual(lock.packages[path], entry); } }',
+          ] : []),
         ]),
         'throw new Error(\'intentional install stop\');'
       ].join('\n'));
