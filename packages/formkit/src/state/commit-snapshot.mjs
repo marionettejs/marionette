@@ -48,17 +48,19 @@ export function captureValue(value, seen = new Map()) {
   return Object.freeze(copy);
 }
 
-export function sameValue(left, right, seen = new Map()) {
-  if (Object.is(left, right)) { return true; }
-  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') { return false; }
+export function sameValue(left, right, seen = new Map(), reverse = new Map()) {
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') { return Object.is(left, right); }
+  if (seen.has(left)) { return seen.get(left) === right; }
+  if (reverse.has(right)) { return false; }
   const tag = tagOf(left); if (tag !== tagOf(right)) { return false; }
-  if (seen.has(left)) { return seen.get(left) === right; } seen.set(left, right);
+  seen.set(left, right); reverse.set(right, left);
+  if (Object.is(left, right)) { return true; }
   if (tag === '[object Date]') { return Object.is(left.getTime(), right.getTime()); }
   if (tag === '[object RegExp]') { return left.source === right.source && left.flags === right.flags && left.lastIndex === right.lastIndex; }
   if (tag === '[object File]' || tag === '[object Blob]') { return false; }
   if (tag === '[object Map]' || tag === '[object Set]') {
     if (left.size !== right.size) { return false; }
-    const a = [...left], b = [...right]; return a.every((part, index) => sameValue(part, b[index], seen));
+    const a = [...left], b = [...right]; return a.every((part, index) => sameValue(part, b[index], seen, reverse));
   }
   if (tag === '[object ArrayBuffer]' || ArrayBuffer.isView(left)) {
     const a = tag === '[object ArrayBuffer]' ? new Uint8Array(left) : new Uint8Array(left.buffer, left.byteOffset, left.byteLength);
@@ -68,5 +70,5 @@ export function sameValue(left, right, seen = new Map()) {
   if (Array.isArray(left) && left.length !== right.length) { return false; }
   const a = Reflect.ownKeys(left).filter(key => Object.prototype.propertyIsEnumerable.call(left, key));
   const b = Reflect.ownKeys(right).filter(key => Object.prototype.propertyIsEnumerable.call(right, key));
-  return a.length === b.length && a.every(key => Object.prototype.hasOwnProperty.call(right, key) && sameValue(left[key], right[key], seen));
+  return a.length === b.length && a.every(key => Object.prototype.hasOwnProperty.call(right, key) && sameValue(left[key], right[key], seen, reverse));
 }

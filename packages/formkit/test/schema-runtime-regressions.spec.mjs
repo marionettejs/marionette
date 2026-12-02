@@ -16,6 +16,13 @@ function open(options = {}) {
 }
 const tick = async() => {for (let i = 0; i < 20; i++) {await Promise.resolve();}};
 
+it.each([NaN, Infinity, -Infinity])('rejects a non-finite schema repeat count (%s)', count => {
+  const {form, show} = open();
+  expect(() => show(form.schema({
+    $formkit: 'text', name: '$row', for: ['row', '$count'],
+  }, {data: {count}}))).toThrow('Numeric schema loop requires a non-negative integer');
+});
+
 it('resolves and updates $get in direct field sections and authored slots', async() => {
   const source = open({values: {answer: 'First'}});
   source.show(source.form.field({name: 'answer', id: 'registry-answer'}));

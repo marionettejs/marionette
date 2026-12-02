@@ -49,6 +49,18 @@ describe('independent priority probes retained unchanged', () => {
     node.input('next', false); await api.whenPendingEditsSettled(); expect(facts.at(-1).generation).toBe(generation);
   });
 
+  it('reports sharing and splitting equal objects as commit changes', async() => {
+    const api = create(); const node = api.node.at('answer'); const facts = [];
+    const distinct = () => ({ a: { n: 1 }, b: { n: 1 } });
+    const shared = () => { const item = { n: 1 }; return { a: item, b: item }; };
+    node.input(distinct(), false);
+    api.observeFieldCommits(fact => facts.push(fact));
+    for (const next of [distinct(), shared(), shared(), distinct()]) {
+      node.input(next, false); await api.whenPendingEditsSettled();
+    }
+    expect(facts.map(fact => fact.changed)).toEqual([false, true, false, true]);
+  });
+
   it('preserves repeated built-in references and a shared backing buffer within each snapshot', async() => {
     const api = create(); const facts = []; api.observeFieldCommits(fact => facts.push(fact));
     const date = new Date('2024-01-01T00:00:00Z'); const regexp = /a/gi; const buffer = new ArrayBuffer(8); const bytes = new Uint8Array(buffer, 2, 2); const view = new DataView(buffer, 1, 4);

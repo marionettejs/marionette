@@ -21,7 +21,7 @@ export function isClassReset(value, key) {
 }
 
 export function schemaIteration(value) {
-  if (!Number.isFinite(value)) {return value;}
+  if (typeof value !== 'number') {return value;}
   if (!Number.isInteger(value) || value < 0) {throw new TypeError('Numeric schema loop requires a non-negative integer');}
   return Array.from({length: value},(_,index)=>index);
 }
