@@ -163,7 +163,7 @@ jobs:
           (cd packages/formkit && npm pack --ignore-scripts --pack-destination test/tmp/browser --json > test/tmp/browser/pack.json)
       - name: Verify keyboard and composition contracts
         timeout-minutes: 10
-        run: node packages/formkit/test/browser/browser.mjs
+        run: npm --prefix packages/formkit run test:browser
       - name: Verify validation and full Core disposal in Chromium
         timeout-minutes: 4
         env:
@@ -177,6 +177,7 @@ jobs:
           name: formkit-public-browser-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
             packages/formkit/test/tmp/browser/*-results.json
+            packages/formkit/test/tmp/runtime-browser/result.json
             packages/formkit/test/tmp/browser/pack.json
             packages/formkit/test/tmp/browser/mnjs-formkit-*.tgz
           if-no-files-found: warn

@@ -55,7 +55,8 @@
     "lint": "node scripts/lint.mjs",
     "coverage": "vitest run --config vitest.config.mjs --coverage && node scripts/check-coverage.mjs",
     "check:bindings": "node scripts/extract-bindings.mjs && node scripts/check-bindings-reproduction.mjs",
-    "extract:bindings": "node scripts/extract-bindings.mjs"
+    "extract:bindings": "node scripts/extract-bindings.mjs",
+    "test:browser": "node test/browser/browser.mjs"
   },
   "keywords": [
     "marionette",
@@ -102,7 +103,11 @@
     "@typescript-eslint/eslint-plugin": "8.73.0",
     "eslint-plugin-jsdoc": "65.4.10",
     "globals": "17.14.0",
-    "playwright": "1.65.1"
+    "playwright": "1.65.1",
+    "vite": "8.3.8",
+    "vue": "3.5.46",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   },
   "publishConfig": {
     "access": "public",

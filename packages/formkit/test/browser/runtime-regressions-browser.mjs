@@ -11,6 +11,7 @@ await mkdir(root, {recursive: true});
 await writeFile(join(root, 'index.html'), '<!doctype html><html><body><main id="host"></main><script type="module" src="../../browser/runtime-regressions-fixture.mjs"></script></body></html>');
 const entry = process.env.FORMKIT_BROWSER_PACKAGE_ENTRY ?? fileURLToPath(new URL('../../dist/index.js', import.meta.url));
 await build({root, configFile: false, resolve: {alias: {'@mnjs/formkit': entry}}, build: {outDir: join(root, 'dist'), emptyOutDir: true}});
+if (process.env.FORMKIT_BROWSER_BUILD_ONLY === '1') {process.exit(0);}
 const server = createServer(async(request, response) => {
   const path = new URL(request.url, 'http://localhost').pathname;
   if (!/^(?:\/|\/assets\/[\w.-]+\.js)$/.test(path)) {response.writeHead(404).end();return;}
@@ -19,7 +20,9 @@ const server = createServer(async(request, response) => {
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 let browser;
 try {
-  browser = await chromium.launch({headless: true, ...(process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ? {executablePath: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH} : {})});
+  browser = await chromium.launch({headless: true, chromiumSandbox: true, ...(process.env.FORMKIT_BROWSER_EXECUTABLE_PATH ? {executablePath: process.env.FORMKIT_BROWSER_EXECUTABLE_PATH} : {})});
+  const profile = JSON.parse(await readFile(new URL('../../../../config/release-profile.json', import.meta.url), 'utf8'));
+  assert.equal(browser.version(), profile.browsers.playwright.browserBuilds.find(entry => entry.name === 'chromium').version);
   const page = await browser.newPage();const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const origin = `http://127.0.0.1:${server.address().port}`;

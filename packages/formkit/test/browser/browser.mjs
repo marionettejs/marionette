@@ -35,7 +35,7 @@ const manifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf
 assert.equal(manifest.name, '@mnjs/formkit');
 assert.equal(manifest.version, pack.version);
 const modules = new URL('../../node_modules/', import.meta.url);
-for (const name of ['marionette', '@formkit/core', '@formkit/vue', '@formkit/react', 'vue', 'react', 'react-dom']) {
+for (const name of ['marionette', '@formkit/core', '@formkit/vue', '@formkit/react', 'vue', 'react', 'react-dom', 'vite']) {
   report.peers[name] = JSON.parse(await readFile(new URL(`${name}/package.json`, modules), 'utf8')).version;
 }
 assert.equal(report.peers.marionette, '5.2.0');
@@ -48,7 +48,14 @@ await build({
   resolve: { alias: { '@mnjs/formkit': join(installed, manifest.exports['.'].import.default) } },
   build: { outDir: dist, emptyOutDir: true, target: 'esnext' },
 });
+function runtimeRegressions() {
+  execFileSync(process.execPath, [fileURLToPath(new URL('runtime-regressions-browser.mjs', import.meta.url))], {
+    stdio: 'inherit',
+    env: { ...process.env, FORMKIT_BROWSER_PACKAGE_ENTRY: join(installed, manifest.exports['.'].import.default) },
+  });
+}
 if (process.env.FORMKIT_BROWSER_BUILD_ONLY === '1') {
+  runtimeRegressions();
   process.exit(0);
 }
 
@@ -233,3 +240,5 @@ try {
   server.close();
   await receipt();
 }
+
+runtimeRegressions();
