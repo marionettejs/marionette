@@ -333,8 +333,9 @@ It does not create row Views or reconcile business identity. One live
 CollectionView can be followed per list. The CollectionView owns its child Views;
 normal destruction removes rows. Remove manually declared rows before projecting
 an empty list. Reordering Core indices is separate from changing row keys.
-The configured Data adapter must provide a working `observeCollection` subscription
-and cleanup callback. A synchronous setup failure aborts `follow()`; retrying that
+The CollectionView's configured Data adapter must provide `models(collection)` in
+source order and `observeCollection(collection, callback)` returning a working
+cleanup callback. A synchronous setup failure aborts `follow()`; retrying that
 partially initialized list is not a supported recovery path.
 
 ## Type values and extension points
