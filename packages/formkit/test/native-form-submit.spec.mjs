@@ -42,18 +42,21 @@ it('keeps submitting true until both live saves finish', async() => {
   expect(form.getFormState().submitting).toBe(false);
 });
 it('keeps an active live save loading after a validating retry becomes invalid', async() => {
+  vi.useFakeTimers();
   let saveDone;
-  const checks = [];
+  const checks = [], invalid = vi.fn();
   const { form, submit } = open({ values: { answer: 'good' }, formProps: { submitBehavior: 'live' },
-    onSubmit: () => new Promise(resolve => {saveDone = resolve;}),
+    onSubmit: () => new Promise(resolve => {saveDone = resolve;}), onSubmitInvalid: invalid,
     rules: { slow: node => node.value === 'bad' ? new Promise(resolve => checks.push(resolve)) : true },
   }, { name: 'answer', validation: 'slow', config: { delay: 0 } });
-  const first = submit();await vi.waitFor(() => expect(saveDone).toBeTypeOf('function'));
-  await form.node.at('answer').input('bad', false);
-  await vi.waitFor(() => expect(checks.length).toBeGreaterThan(0));
-  const second = submit();
-  await Promise.resolve();await Promise.resolve();
-  checks.splice(0).forEach(resolve => resolve(false));await second;
+  const first = submit();await vi.advanceTimersByTimeAsync(0);
+  expect(saveDone).toBeTypeOf('function');
+  await form.node.at('answer').input('bad', false);await vi.advanceTimersByTimeAsync(0);
+  expect(checks.length).toBeGreaterThan(0);
+  const second = submit();await vi.advanceTimersByTimeAsync(0);
+  expect(invalid).not.toHaveBeenCalled();
+  checks.splice(0).forEach(resolve => resolve(false));await vi.advanceTimersByTimeAsync(0);await second;
+  expect(invalid).toHaveBeenCalledTimes(1);
   expect(form.getFormState().valid).toBe(false);
   expect(form.getFormState().submitting).toBe(true);
   saveDone();await first;
