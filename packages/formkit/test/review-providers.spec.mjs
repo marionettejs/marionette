@@ -68,3 +68,11 @@ it('retains an aliased custom type when only its declared label changes', async(
   await vi.waitFor(() => expect(host.querySelector('label').textContent).toBe('Second'));
   expect(kit.getValues()).toEqual({ answer: 'Kept answer' });
 });
+
+it.each([{ name: undefined }, { name: 'ignored', ignore: true }])('preserves the Core error without a claimed sibling name %j', spec => {
+  const { kit, owner } = open();
+  const failure = new Error('Original construction error');
+  const broken = kit.field({ ...spec, plugins: [() => {throw failure;}] });
+  expect(() => owner.showChildView('fields', broken)).toThrow(failure);
+  broken.destroy();
+});
