@@ -62,6 +62,17 @@ it('uses the connected form element id, emits Core mounted once and never schedu
   } finally {view.destroy();el.remove();}
 });
 
+it.each([
+  { elementId: 'existing-form', suppliedId: '', expected: 'existing-form' },
+  { elementId: '', suppliedId: 'configured-form', expected: 'configured-form' },
+])('uses the element id or supplies it from formProps: %j', ({ elementId, suppliedId, expected }) => {
+  const view = testResource(new View({ tagName: 'form', template: false }));
+  view.el.id = elementId;
+  const form = attachFormKit(view, { formProps: { id: suppliedId } });
+  expect(view.el.id).toBe(expected);
+  expect(form.node.props.id).toBe(expected);
+});
+
 it('synchronizes the generated form id when mounted into a known ShadowRoot', () => {
   const outer = testHost(document.createElement('div'));
   document.body.append(outer);

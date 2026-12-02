@@ -1,6 +1,26 @@
 import { expect, it } from 'vitest';
 import { Region, View } from 'marionette';
 import { attachFormKit } from '@mnjs/formkit';
+import { testHost, testResource } from './fixtures/test-resources.mjs';
+
+it('reinitializes recreated field values when the owning form View rerenders', async() => {
+  const host = testHost();
+  const region = testResource(new Region({ el: host }));
+  const owner = testResource(new View({ tagName: 'form', template: () => '<div data-field></div>', regions: { field: '[data-field]' } }));
+  const form = attachFormKit(owner, { values: { answer: 'Initial' } });
+  owner.on('render', () => owner.showChildView('field', form.field({ name: 'answer', defaultValue: 'Declared default', config: { delay: 0 } })));
+  region.show(owner);
+  const previous = form.node.at('answer'), input = host.querySelector('input');
+  expect(input.value).toBe('Initial');
+  input.value = 'Edited';input.dispatchEvent(new Event('input', { bubbles: true }));
+  await form.whenPendingEditsSettled();
+  expect(form.getValues()).toEqual({ answer: 'Edited' });
+  owner.render();await form.whenPendingEditsSettled();
+  expect(form.node.at('answer')).not.toBe(previous);
+  expect(host.querySelector('input')).not.toBe(input);
+  expect(host.querySelector('input').value).toBe('Declared default');
+  expect(form.getValues()).toEqual({ answer: 'Declared default' });
+});
 
 it.each(['direct field', 'schema fragment', 'nested schema fragment'])(
   'emits the root mounted only when the form View attaches: %s',

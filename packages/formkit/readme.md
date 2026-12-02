@@ -59,7 +59,8 @@ or `profile.form.reset()` to restore its initial values. Use a field View's
 `updateField()` to change its options in place. Emptying a Region
 destroys the current child by Marionette's normal lifecycle. Calling `render()`
 again on the form View replaces its Region children;
-it is not how you update existing controls. Rendering an existing schema fragment
+recreating fields in `onRender` can reinitialize their values and discard edits.
+Use the value and field update methods above for ordinary edits. Rendering an existing schema fragment
 again retains its hosted Views; use `updateData()` to change its data. For schema
 fragments within a form,
 show the View returned by `form.schema(fragment)` in an ordinary Region.
@@ -365,13 +366,30 @@ Inherited `Object.prototype` names such as `$constructor` and `$toString` are no
 implicit tokens. Explicitly supplied names and object methods, including
 `$record.describe()` and `$label.toUpperCase()`, retain their receivers.
 
+Using `ProfileView` and the Region from the first example, register the component
+factory when creating the form:
+
 ```js
-const fragment = profile.form.schema([
+const schemaProfile = new ProfileView({
+  onSubmit: saveProfile,
+  formOptions: {
+    components: {
+      Notice({ host, props }) {
+        const notice = document.createElement('output');
+        host.append(notice);
+        notice.textContent = props.text;
+        return { update(next) { notice.textContent = next.text; } };
+      },
+    },
+  },
+});
+region.show(schemaProfile);
+const fragment = schemaProfile.form.schema([
   { $el: 'h2', children: '$heading' },
   { $formkit: 'text', name: 'title', label: 'Title' },
   { $cmp: 'Notice', props: { text: '$heading' } },
 ], { data: { heading: 'Edit record' } });
-profile.showChildView('questions', fragment);
+schemaProfile.showChildView('questions', fragment);
 fragment.updateData({ heading: 'Updated heading' });
 ```
 
@@ -413,8 +431,9 @@ startup emits `provider:ready(application)`. Ordinary View listeners and
 standalone loader's `config` or `configFile` reloads configuration for subsequent
 descendants while retaining existing fields. When enclosing provider options are
 available, LazyProvider uses them and ignores its own `config` / `configFile`;
-there is no redundant loader startup. A plain Provider's top-level `locale` applies
-unless its explicit `config.locale` overrides it.
+there is no redundant loader startup. For `FormKitProvider`, put `locale` inside
+its configuration options: `props: { config: { locale: 'es' } }`. Within that
+options object, an explicit `config.locale` takes precedence over `locale`.
 
 ## Load configuration with an Application
 
@@ -457,7 +476,9 @@ and pass that root through `domRoot` when attaching the new form.
 
 - `values`, `formProps`, `onSubmit`, `onSubmitRaw`, `onSubmitInvalid` for initial
   values and stock submit phases. The native View owns its form element, template,
-  Regions and submit event. `formProps.id` must match an existing element id.
+  Regions and submit event. An existing View element id is also used by the Core
+  form; a conflicting non-empty `formProps.id` is rejected. When the element has
+  no id, it receives the configured or generated Core form id.
 - `inputs`, `plugins`, `rules`, `locales`, `messages`, `locale`, `config`, `classes`,
   `theme`, `icons`, `iconLoader`, `iconLoaderUrl` for FormKit configuration.
 - `components` for portable schema factories; `data` for expressions in direct
@@ -534,7 +555,7 @@ and the remaining runtime formatting are separate work.
 ## Configured DOM ownership
 
 `attachFormKit` captures the owning View's `Dom` provider at setup. Library-owned
-HTML elements, normalized attributes, buffers, placement, replacement and removal
+HTML elements, normalized attributes, placement, replacement and removal
 use that provider and receiver through direct fields, schema scopes, slots,
 Provider/LazyProvider and helpers. Configure the default runtime with `setDomApi`
 before creating forms. For an isolated runtime, configure its `View` with
@@ -544,7 +565,7 @@ that runtime's View DOM provider. An outer hosting Region can use its own
 placement provider. Standalone helpers capture the configured default `View.Dom`
 when created. Foreign component factories own their renderers.
 
-Required element operations are `createElement`, `createBuffer`, `setAttributes`,
+Required element operations are `createElement`, `setAttributes`,
 `moveEl`, `appendContents`, `replaceEl`, `detachEl` and `detachContents`. A missing
 method fails normally; provider errors are not retried through a native provider.
 Namespace creation and text/comment operations use owner-document primitives where

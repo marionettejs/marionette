@@ -61,7 +61,7 @@ screen.show(new ContactForm({
 
 Try saving with the email blank, then enter `ada@example.test`, check **Send me updates**, and save. The first attempt shows the required error. The second logs `{ email: 'ada@example.test', updates: true }`. In an application, pass your save function instead of the logging callback. The `novalidate` attribute lets FormKit show its own errors rather than the browser's native validation popups.
 
-To update a field without replacing it, use the field View's `updateField`; for example, `screen.currentView.getChildView('email').updateField({ disabled: true })`. Use the form's `setValues()` to change its data, `getValues()` to read a snapshot, and `setErrors()` to show errors returned by your service. When you leave the screen, empty or replace the [Region](https://marionettejs.com/docs/api/region/). Destroying the form View cleans up its FormKit nodes. Rerendering the whole form replaces its child Views and is not needed for an ordinary edit.
+To update a field without replacing it, use the field View's `updateField`; for example, `screen.currentView.getChildView('email').updateField({ disabled: true })`. Use the form's `setValues()` to change its data, `getValues()` to read a snapshot, and `setErrors()` to show errors returned by your service. When you leave the screen, empty or replace the [Region](https://marionettejs.com/docs/api/region/). Destroying the form View cleans up its FormKit nodes. Rerendering the whole form replaces its child Views; fields recreated in `onRender` can reinitialize their values and discard edits. Use the value and field update methods for ordinary edits.
 
 ## Add a conditional schema inside a View
 

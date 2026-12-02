@@ -39,7 +39,7 @@ it('reloads direct LazyProvider config for subsequent descendants while retainin
   await vi.waitFor(() => expect(kit.node.at('answer')?.config.delay).toBe(22));
   expect(host.querySelectorAll('input')).toHaveLength(1);
 });
-it.each([false, true])('applies Provider top-level locale with explicit config precedence=%s', async explicit => {
+it.each([false, true])('applies locale inside Provider config with explicit Core config precedence=%s', async explicit => {
   const { kit, owner, host } = open({ locales: { es } });
   owner.showChildView('fields', kit.schema({ $cmp: 'FormKitProvider', props: {
     config: { locale: 'es', ...(explicit ? { config: { locale: 'en' } } : {}) },

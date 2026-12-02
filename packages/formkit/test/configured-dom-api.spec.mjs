@@ -8,7 +8,7 @@ function configured(label, overrides = {}) {
   const created = new WeakSet(), calls = [];
   const runtime = createMarionette();
   const overlay = {};
-  for (const name of ['createElement', 'createBuffer', 'moveEl', 'appendContents', 'replaceEl', 'detachEl', 'detachContents', 'setAttributes', 'setUnsafeHtml']) {
+  for (const name of ['createElement', 'moveEl', 'appendContents', 'replaceEl', 'detachEl', 'detachContents', 'setAttributes', 'setUnsafeHtml']) {
     overlay[name] = function(...args) {
       calls.push({ name, tag: typeof args[0] === 'string' ? args[0] : args[0]?.localName, receiver: this === runtime.View.prototype.Dom });
       const result = DomApi[name].apply(this, args);
