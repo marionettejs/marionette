@@ -48,13 +48,9 @@ async function setupArm() {
     return (onNode, onSubmit, onSubmitInvalid) => {
       const region = new Region({ el: host });
       const view = new FormView({ onSubmit, onSubmitInvalid });
-      try {
-        region.show(view);
-      } catch (error) {
-        view.destroy();
-        region.destroy();
-        throw error;
-      }
+      // A failed synchronous mount aborts the sample. Its page is discarded by
+      // the runner; do not destroy partially initialized framework objects here.
+      region.show(view);
       onNode(view.form.node);
       return () => region.destroy();
     };

@@ -33,12 +33,15 @@ receipts retain their original dependency pins and are separate cohorts.
   than comparing partial triplets. Analyze within-triplet paired median delta,
   min/max, and sign consistency; no broad performance claim from six pairs.
 - Run separately labeled CDP CPU and retained heap checks after primary timing.
-  Same steps/tasks, controlled GC only for retained-heap samples, no forced GC
+  Record their exact workload; compare to primary timing only when steps and
+  tasks match. Use controlled GC only for retained-heap samples, no forced GC
   inside latency samples. Keep peak separate from retained. Separate clips
   for tracing attribution, never combine trace-enabled and primary samples.
 - Build each arm in its own production artifact for actual Brotli JS/CSS bytes
   and initial-route versus lazy coverage. The shared comparison fixture cannot
-  tell what each framework would independently ship.
+  tell what each framework would independently ship. This runner records shared
+  harness hashes under `sharedComparisonArtifacts` solely to identify runtime
+  samples; it does not measure independent arm bundle sizes or lazy coverage.
 
 ## Run on a sandbox-capable Linux VM
 
@@ -71,4 +74,7 @@ five cycles with an idle control. An additional unmeasured mount counts
 elements, text, and comment markers attached within the host. CDP's DOM
 counter is broader than that attached census. The thread-time stages include
 browser and driver instrumentation and do not isolate framework JavaScript;
-the heap checkpoints are not process RAM or peak memory.
+the heap checkpoints are not process RAM or peak memory. This diagnostic uses
+one edit and no submission, unlike the primary three-edit and Save workload.
+Its stages must not be compared as equivalent primary samples. Held-live
+checkpoints do not force GC; baseline and retained checkpoints do.

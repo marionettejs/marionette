@@ -10,7 +10,9 @@ async function openProbe(browser, origin, arm, front) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     await page.goto(`${origin}/?arm=${arm}&fields=${depth}&shape=flat&position=${front ? 'front' : 'middle'}`);
-    await page.waitForFunction(() => window.bench);
+    await page.waitForFunction(() => window.bench || window.benchSetupFailure);
+    const failure = await page.evaluate(() => window.benchSetupFailure);
+    assert.equal(failure, undefined, `Benchmark fixture failed to set up: ${failure}`);
     return { context, page, cdp: await context.newCDPSession(page) };
   } catch (error) {
     await context.close();
@@ -112,7 +114,7 @@ export async function retainedAfterCycles(browser, origin, arm) {
     const cycles = [];
     for (let i = 0; i < 5; i++) {
       await mount(page);
-      const live = await observedMemory(cdp, true);
+      const live = await observedMemory(cdp);
       const disposal = await destroy(page);
       const retained = await observedMemory(cdp, true);
       cycles.push({ live, retained, disposal });
