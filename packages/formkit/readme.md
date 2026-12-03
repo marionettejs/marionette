@@ -7,7 +7,6 @@ form. No Vue or React runtime is required.
 ## Install
 
 `@mnjs/formkit` 0.1.0 targets Marionette 5.2.0 and FormKit 2.10.0.
-Once 0.1.0 is available on npm, install it with:
 
 ```sh
 npm install @mnjs/formkit@0.1.0 marionette@^5.2.0

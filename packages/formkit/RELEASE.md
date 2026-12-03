@@ -9,13 +9,16 @@ Marionette release. Merging a FormKit change runs checks but does not publish it
    job exercises a packed tarball on Chromium, Firefox and WebKit.
 2. Download `formkit-public-browser-<commit SHA>` from that successful run.
    Extract `mnjs-formkit-<version>.tgz` and `pack.json`. Verify the tarball's
-   SHA-512 integrity matches `pack.json`, and confirm the name and version match
+   SHA-512 integrity matches `pack.json` and the `integrity` in the successful
+   `clean-consumer-*.json` reports for that commit. If these differ, verify a
+   clean install of the browser-tested archive before publishing it. Confirm the name and version match
    `packages/formkit/package.json` at that commit. Use this archive rather than
    repacking a working directory.
-3. Check that the intended npm version does not already exist. After explicit
+3. Check that `npm view @mnjs/formkit@<version> version --registry=https://registry.npmjs.org/`
+   reports the version as absent. After explicit
    release approval, use an authorized `@mnjs` publisher and run
-   `npm publish ./mnjs-formkit-<version>.tgz --access public` against the public
-   npm registry. A successful GitHub check is not proof of publish access.
-4. Verify `npm view @mnjs/formkit@<version> version dist.integrity` returns the
-   intended version and exact published artifact integrity. Confirm the intended
+   `npm publish ./mnjs-formkit-<version>.tgz --access public --registry=https://registry.npmjs.org/`.
+   A successful GitHub check is not proof of publish access.
+4. Run `npm view @mnjs/formkit@<version> version dist.integrity --registry=https://registry.npmjs.org/`.
+   Confirm the version and compare `dist.integrity` with `pack.json` from step 2. Confirm the intended
    dist-tag and a fresh registry install before announcing the release.
