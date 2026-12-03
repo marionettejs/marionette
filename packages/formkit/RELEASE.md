@@ -7,10 +7,11 @@ Marionette release. Merging a FormKit change runs checks but does not publish it
    release. Both the package and browser jobs must pass. The package job checks
    fresh installs from a tarball using the supported Node versions. The browser
    job exercises a packed tarball on Chromium, Firefox and WebKit.
-2. Download `formkit-public-browser-<commit SHA>` from that successful run.
-   Extract `mnjs-formkit-<version>.tgz` and `pack.json`. Verify the tarball's
-   SHA-512 integrity matches `pack.json` and the `integrity` in the successful
-   `clean-consumer-*.json` reports for that commit. If these differ, verify a
+2. Download both artifacts from that successful run: `formkit-public-browser-<commit SHA>`
+   for `mnjs-formkit-<version>.tgz` and `pack.json`, and `formkit-validation-<commit SHA>`
+   for the `clean-consumer-*.json` reports. Verify the tarball's SHA-512 integrity
+   matches `pack.json` and the `integrity` in the successful clean-consumer reports.
+   If these differ, verify a
    clean install of the browser-tested archive before publishing it. Confirm the name and version match
    `packages/formkit/package.json` at that commit. Use this archive rather than
    repacking a working directory.
