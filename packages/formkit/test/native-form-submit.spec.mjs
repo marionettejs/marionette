@@ -41,11 +41,13 @@ it('keeps submitting true until both live saves finish', async() => {
   releases[0]();await first;
   expect(form.getFormState().submitting).toBe(false);
 });
-it('disables the mounted input during each ordinary async save and restores it afterwards', async() => {
+it('disables editing and ignores duplicate submit events during an ordinary async save', async() => {
   let finish;
   const saved = vi.fn(() => new Promise(resolve => {finish = resolve;}));
   onTestFinished(() => finish?.());
-  const { form, region, submit } = open({ values: { answer: 'Ready' }, onSubmit: saved });
+  let duplicate = false;
+  const raw = vi.fn(() => {expect(duplicate).toBe(false);});
+  const { form, region, submit } = open({ values: { answer: 'Ready' }, onSubmit: saved, onSubmitRaw: raw });
   const input = region.currentView.el.querySelector('input');
   expect(input.disabled).toBe(false);
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -54,6 +56,12 @@ it('disables the mounted input during each ordinary async save and restores it a
     await vi.waitFor(() => expect(input.disabled).toBe(true));
     expect(form.getFormState().submitting).toBe(true);
     expect(saved).toHaveBeenLastCalledWith({ answer: 'Ready' }, form.node);
+    duplicate = true;
+    await submit();
+    duplicate = false;
+    expect(raw).toHaveBeenCalledTimes(attempt);
+    expect(saved).toHaveBeenCalledTimes(attempt);
+    expect(input.disabled).toBe(true);
     finish();await pending;
     await vi.waitFor(() => expect(input.disabled).toBe(false));
     expect(region.currentView.el.querySelector('input')).toBe(input);

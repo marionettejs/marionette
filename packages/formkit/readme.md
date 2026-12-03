@@ -4,11 +4,18 @@ Build validated forms in Marionette with FormKit inputs and schema. A Marionette
 View owns the form and its Core nodes, so replacing a Region also cleans up the
 form. No Vue or React runtime is required.
 
-This 0.1.0 candidate targets Marionette 5.2.0 and FormKit 2.10.0. It is not
-published to npm. Start with the [FormKit authoring guide](./guide.md) for
-runnable examples. It is included as `node_modules/@mnjs/formkit/guide.md`
-when you install a package archive. See [Scope](#scope) for the supported
-feature set.
+## Install
+
+`@mnjs/formkit` 0.1.0 targets Marionette 5.2.0 and FormKit 2.10.0.
+Once 0.1.0 is available on npm, install it with:
+
+```sh
+npm install @mnjs/formkit@0.1.0 marionette@^5.2.0
+```
+
+Start with the [FormKit authoring guide](./guide.md) for runnable examples.
+It ships as `node_modules/@mnjs/formkit/guide.md`. See [Scope](#scope) for
+the supported feature set.
 
 ## Compose a form with Views and Regions
 
@@ -518,8 +525,8 @@ npm --prefix packages/formkit run coverage
 
 `check` runs bindings reproduction, package lint, build, Vitest, declaration
 consumers and packed consumer checks. `build` emits ESM/CJS bundles and copies the
-existing authored `types/` contracts into the two declaration scopes. This private
-package does not use the coordinated packages' implementation-derived generator.
+existing authored `types/` contracts into the two declaration scopes. FormKit
+does not use the coordinated packages' implementation-derived generator.
 The packed check extracts a new tarball and reuses installed dependencies; the
 separate clean-consumer CI checks install from npm with scripts disabled. Neither
 establishes registry publication.
@@ -530,8 +537,8 @@ every module with executable lines has executed lines;
 it does not enforce a percentage threshold. Module execution alone does
 not prove meaningful behavior coverage. Review `coverage/coverage-summary.json`
 and `coverage/lcov.info` for gaps, with `coverage/graph-result.json` recording the
-module-execution check. The root library's separate coverage gate does not include this
-private package. Browser checks separately exercise packed consumers against
+module-execution check. The root library's separate coverage gate does not include
+this package. Browser checks separately exercise packed consumers against
 released peers.
 
 ## Scope

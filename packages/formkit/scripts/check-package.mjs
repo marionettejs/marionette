@@ -40,6 +40,12 @@ const consumer = join(temporary, 'consumer');
 const installed = join(consumer, 'node_modules/@mnjs/formkit');
 await mkdir(installed, { recursive: true });
 execFileSync('tar', ['-xzf', join(temporary, packed.filename), '--directory', installed, '--strip-components=1']);
+const packedManifest = JSON.parse(await readFile(join(installed, 'package.json'), 'utf8'));
+assert.equal(packedManifest.name, manifest.name);
+assert.equal(packedManifest.version, manifest.version);
+assert.notEqual(packedManifest.private, true, 'The FormKit tarball must be publishable');
+assert.equal(packedManifest.publishConfig?.access, 'public');
+assert.equal(packedManifest.publishConfig?.registry, 'https://registry.npmjs.org/');
 for (const name of ['readme.md', 'guide.md']) {
   const contents = await readFile(join(installed, name), 'utf8');
   assert.equal(contents, await readFile(join(root, name), 'utf8'), `Packed documentation differs from its source: ${name}`);

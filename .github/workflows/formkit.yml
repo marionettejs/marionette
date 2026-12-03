@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   verify:
-    name: Private FormKit package against released peers
+    name: FormKit package against released peers
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

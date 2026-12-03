@@ -32,6 +32,36 @@ describe('captured field commits and pending-edit fence', () => {
     node.input('late', false); await api.whenPendingEditsSettled(); expect(facts).toHaveLength(2);
   });
 
+  it('publishes one change for a debounced edit and none for a no-op commit', async() => {
+    const { api, host } = create([{ name: 'answer', config: { delay: 20 } }], { answer: 'Start' });
+    vi.useFakeTimers();
+    const facts = [], changes = [];
+    api.observeFieldCommits(({ previous, value, changed }) => facts.push({ previous, value, changed }));
+    api.owner.on('form:change', (values, _state, { source }) => changes.push({ values, source }));
+    const input = host.querySelector('input');
+    for (const value of ['Intermediate', 'Final']) {
+      input.value = value;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    const settled = api.whenPendingEditsSettled();
+    await vi.advanceTimersByTimeAsync(19);
+    expect(facts).toEqual([]);
+    expect(changes).toEqual([]);
+    expect(api.getValues()).toEqual({ answer: 'Start' });
+
+    await vi.advanceTimersByTimeAsync(1);
+    await settled;
+    const actualEdit = { previous: 'Start', value: 'Final', changed: true };
+    const change = { values: { answer: 'Final' }, source: 'user' };
+    expect(facts).toEqual([actualEdit]);
+    expect(changes).toEqual([change]);
+
+    await api.node.at('answer').input('Final', false);
+    await api.whenPendingEditsSettled();
+    expect(facts).toEqual([actualEdit, { previous: 'Final', value: 'Final', changed: false }]);
+    expect(changes).toEqual([change]);
+  });
+
   it('preserves nested delivered order without changing whole-form notifications', async() => {
     const { api } = create([{ name: 'box', type: 'group', children: [{ name: 'a' }, { name: 'b' }] }], { box: { a: '0', b: '0' } });
     const facts = [], whole = [];
