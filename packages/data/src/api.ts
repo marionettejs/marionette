@@ -32,12 +32,12 @@ export const DataApi = {
     return model.cid;
   },
 
-  get(model: ModelType | Record<PropertyKey, unknown> | null | undefined, property: PropertyKey) {
+  get(model: unknown, property: PropertyKey) {
     return model instanceof Model ? model.get(property as string) :
-      Object.hasOwn(Object(model), property) ? model![property] : undefined;
+      Object.hasOwn(Object(model), property) ? (model as Record<PropertyKey, unknown>)[property] : undefined;
   },
 
-  has(model: ModelType | Record<PropertyKey, unknown> | null | undefined, property: PropertyKey) {
+  has(model: unknown, property: PropertyKey) {
     return model instanceof Model ? model.has(property as string) : Object.hasOwn(Object(model), property);
   },
 

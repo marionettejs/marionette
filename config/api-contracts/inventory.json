@@ -7907,13 +7907,13 @@
         {
           "name": "DataApi",
           "kind": "value",
-          "signature": "{ key(model: ModelInstance): string; get(model: Record<PropertyKey, unknown> | ModelInstance | null | undefined, property: PropertyKey): unknown; has(model: Record<PropertyKey, unknown> | ModelInstance | null | undefined, property: PropertyKey): boolean; serialize(model: unknown): unknown; models<M extends ModelType>(collection: CollectionInstance<M>): M[]; subscribe: { (source: EventSource, events: Record<string, EventCallback>, context?: unknown): () => void; (source: EventSource, eventName: string, callback: EventCallback, context?: unknown): () => void; }; observeCollection<M extends ModelType>(collection: CollectionInstance<M>, callback: (change: CollectionChange<M>) => void, context?: unknown): () => void; }",
+          "signature": "{ key(model: ModelInstance): string; get(model: unknown, property: PropertyKey): unknown; has(model: unknown, property: PropertyKey): boolean; serialize(model: unknown): unknown; models<M extends ModelType>(collection: CollectionInstance<M>): M[]; subscribe: { (source: EventSource, events: Record<string, EventCallback>, context?: unknown): () => void; (source: EventSource, eventName: string, callback: EventCallback, context?: unknown): () => void; }; observeCollection<M extends ModelType>(collection: CollectionInstance<M>, callback: (change: CollectionChange<M>) => void, context?: unknown): () => void; }",
           "contracts": [
             "provider.native-consumers"
           ],
           "members": {
-            "get": "(model: Record<PropertyKey, unknown> | ModelInstance | null | undefined, property: PropertyKey) => unknown",
-            "has": "(model: Record<PropertyKey, unknown> | ModelInstance | null | undefined, property: PropertyKey) => boolean",
+            "get": "(model: unknown, property: PropertyKey) => unknown",
+            "has": "(model: unknown, property: PropertyKey) => boolean",
             "key": "(model: ModelInstance) => string",
             "models": "<M extends ModelType>(collection: CollectionInstance<M>) => M[]",
             "observeCollection": "<M extends ModelType>(collection: CollectionInstance<M>, callback: (change: CollectionChange<M>) => void, context?: unknown) => () => void",
@@ -12567,7 +12567,7 @@
     "packages/adapters/src/dom/jquery.ts": "d9563a641fc8ee0bc82e93ec23a7d90c192213caf45df181e20a373b147145c2",
     "packages/adapters/src/dom/lit-html.ts": "9873a89fa2a11a4e52e254f050602c5886c35c7795001d2d4a1820d6c05c2fd7",
     "packages/adapters/src/dom/morphdom.ts": "0b6d2341ea16d8eac97c21dd96b2203ff6ca10fd7a6bf2a4ac25b37647456182",
-    "packages/data/src/api.ts": "c65a4e10e60b5e1932375de036ebbc06774aa0e07344c7b5a8dc0c1dce7147e0",
+    "packages/data/src/api.ts": "8f8f6343b256fc15b23a2c57b61d210c068dd9ae1a7d45de2850be266808ccac",
     "packages/data/src/collection.ts": "fead862103e9686252b8b431a46fedbb6f720e623fad0a94cd174cc7e49a6900",
     "packages/data/src/index.ts": "69c337a8029e46835a923b38c5eb190de2f715137bae64fade4a6e37bb1e7a1b",
     "packages/data/src/model.ts": "1683287903de89258c304d9f6a3d7c13f3772ded1d955fe64283322b368fd937",
