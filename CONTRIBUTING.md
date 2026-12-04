@@ -42,7 +42,12 @@ tarballs built with the pinned source toolchain. All five manifests must match `
 `npm ci` builds the packages and checks the core distributions through `prepare`.
 Generated `dist/` directories and `src/version.js` are ignored by Git; edit source files
 and their co-located TypeScript contracts. Declarations are generated for all five
-packages; do not maintain separate handwritten copies. After source edits, run
+coordinated runtime packages; do not maintain separate handwritten copies of those
+emitted declarations. The independently released `packages/formkit` package authors
+its public contracts in `types/`; its package build copies them into separate
+ESM/CJS declaration scopes. Edit those authored contracts and run its strict and
+packed consumer checks; they do not derive signatures from implementation. After
+source edits, run
 `npm run build` before distribution or browser checks.
 
 CI sets `MNJS_SKIP_PREPARE=1` for installation, then explicitly builds one candidate
