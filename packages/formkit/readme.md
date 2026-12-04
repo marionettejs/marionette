@@ -6,10 +6,10 @@ form. No Vue or React runtime is required.
 
 ## Install
 
-`@mnjs/formkit` 0.1.0 targets Marionette 5.2.0 and FormKit 2.10.0.
+`@mnjs/formkit` targets Marionette 5.2.0 and FormKit 2.10.0.
 
 ```sh
-npm install @mnjs/formkit@0.1.0 marionette@^5.2.0
+npm install @mnjs/formkit marionette@^5.2.0
 ```
 
 Start with the [FormKit authoring guide](./guide.md) for runnable examples.
@@ -368,8 +368,7 @@ Strict ESM `.mts` and CommonJS `.cts` consumers check the packed declarations.
 ## Schemas and component factories
 
 Treat schemas, component libraries and configuration as trusted application code.
-Schema expressions can call functions you expose, and `FormKitLazyProvider` can
-import a module from its `configFile` URL. Pass untrusted strings as data.
+Schema expressions can call functions you expose. Pass untrusted strings as data.
 
 Root tokens resolve declared data, context, and enclosing loop or slot aliases.
 Inherited `Object.prototype` names such as `$constructor` and `$toString` are not
@@ -438,13 +437,13 @@ the helper or binding it to a different node resets that latch. These factories 
 not provide Vue/React injection or framework slots.
 
 Without inherited provider options, a schema's `FormKitLazyProvider` loads its
-`config` or `configFile`. It reports asynchronous loading failures through
+`config`. It reports configuration failures through
 `provider:error(error, application)` on the owning View, and successful loader
 startup emits `provider:ready(application)`. Ordinary View listeners and
 `onProviderError` / `onProviderReady` hooks can observe those events. Changing the
-standalone loader's `config` or `configFile` reloads configuration for subsequent
+standalone loader's `config` reloads configuration for subsequent
 descendants while retaining existing fields. When enclosing provider options are
-available, LazyProvider uses them and ignores its own `config` / `configFile`;
+available, LazyProvider uses them and ignores its own `config`;
 there is no redundant loader startup. For `FormKitProvider`, put `locale` inside
 its configuration options: `props: { config: { locale: 'es' } }`. Within that
 options object, an explicit `config.locale` takes precedence over `locale`.
@@ -474,15 +473,22 @@ const Editor = Application.extend({
 ```
 
 The `ProfileView` above accepts the prepared `formOptions`.
-`prepareFormKitScope({ config, configFile, defaultConfig }, { signal })` accepts
-an options object or configuration factory. `configFile` is for a separately
-served ES module whose imports the browser can resolve; bundlers may copy a URL
-asset without bundling its imports. Cancellation prevents obsolete preparation
+`prepareFormKitScope({ config, defaultConfig }, { signal })` accepts
+an options object or configuration factory. Cancellation prevents obsolete preparation
 from creating the form. `formOptionsForScope(scope, localOptions)` borrows the
 scope's root configuration, combines plugins, and applies local form options.
 An explicit local `config.locale` wins over local `locale`, which wins over the
 scope default. Stop/start normally to change a Region's Document or ShadowRoot,
 and pass that root through `domRoot` when attaching the new form.
+
+### Upgrading from 0.1.0
+
+Version 0.2.0 removes `configFile` from Application scope settings and
+`FormKitLazyProvider`. Import the configuration in your application and pass
+it as `config` (or `props: { config }` in a schema). To load it on demand, use
+a literal import in your application, for example
+`const { default: config } = await import('./formkit.config.mjs');`.
+The package entry point stays `@mnjs/formkit`.
 
 ## Form options
 

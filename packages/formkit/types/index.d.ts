@@ -177,7 +177,6 @@ export interface FormKitScope {
 export type ConfigSource = FormKitConfigOptions | (() => FormKitConfigOptions);
 export interface FormKitScopeSettings {
   config?: ConfigSource;
-  configFile?: string | URL;
   defaultConfig?: boolean;
 }
 /** Prepare configuration that one or more attached forms can share. */

@@ -60,8 +60,12 @@ for (const { path } of packed.files) {
   const specifiers = [];
   function visit(node) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {specifiers.push(node.moduleSpecifier.text);}
-    if (ts.isCallExpression(node) && node.arguments.length === 1 && ts.isStringLiteral(node.arguments[0]) &&
-      (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {specifiers.push(node.arguments[0].text);}
+    if (ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) {
+      const [specifier] = node.arguments;
+      assert.ok(specifier && ts.isStringLiteral(specifier), `Nonliteral module load in shipped artifact: ${path}`);
+      specifiers.push(specifier.text);
+    }
     ts.forEachChild(node, visit);
   }
   visit(source);

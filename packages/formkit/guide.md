@@ -2,13 +2,13 @@
 
 Build forms in ordinary Marionette Views using FormKit inputs, validation and schema. A View owns the form; Regions place its field Views and schema fragments. FormKit keeps their values and validation in one tree. You do not need a Vue or React runtime.
 
-These examples use `@mnjs/formkit` 0.1.0 with Marionette 5.2.0 and FormKit 2.10.0. In a browser project with a bundler, install the public release once it is available on npm:
+These examples use `@mnjs/formkit` with Marionette 5.2.0 and FormKit 2.10.0. In a browser project with a bundler, install the public release:
 
 ```sh
-npm install @mnjs/formkit@0.1.0 marionette@^5.2.0
+npm install @mnjs/formkit marionette@^5.2.0
 ```
 
-To test an unpublished revision, sign in to GitHub and download the `formkit-public-browser-<head SHA>` artifact from a successful **FormKit package** workflow run for that revision. Extract `mnjs-formkit-0.1.0.tgz` from the ZIP and run `npm install /path/to/mnjs-formkit-0.1.0.tgz` from your project. GitHub retains the artifact for 14 days.
+To test an unpublished revision, sign in to GitHub and download the `formkit-public-browser-<head SHA>` artifact from a successful **FormKit package** workflow run for that revision. Extract `mnjs-formkit-<version>.tgz` from the ZIP and run `npm install /path/to/mnjs-formkit-<version>.tgz` from your project. GitHub retains the artifact for 14 days.
 
 ## Build a contact preferences form
 

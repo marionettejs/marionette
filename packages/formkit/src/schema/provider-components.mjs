@@ -14,7 +14,7 @@ export function createFormKitProviders(publish) {
     return {update(next) {attrs = omit(next,['config']);if (next.config !== current) {current = next.config;ownScope = current ? normalizeConfig(current) : undefined;}},destroy: dispose};
   };
   const FormKitLazyProvider = ({props,configScope,renderChildren})=>{
-    let settingsProps = props,attrs = omit(props,['config','configFile','defaultConfig','onProvider']);
+    let settingsProps = props,attrs = omit(props,['config','defaultConfig','onProvider']);
     let inheritedOptions = configScope?.options,children,loadedScope,application;
     const scope = {get options() {return configScope?.options ?? loadedScope?.options;},get definitions() {return configScope?.options ? configScope.definitions : loadedScope?.definitions;}};
     const clear = ()=>{children?.();children = undefined;};
@@ -38,9 +38,9 @@ export function createFormKitProviders(publish) {
     const report = error=>publish?.('provider:error',error,application);
     if (inheritedOptions) {show({options: inheritedOptions,definitions: configScope.definitions});} else {getApplication().start().catch(report);}
     return {update(next) {
-      attrs = omit(next,['config','configFile','defaultConfig','onProvider']);
+      attrs = omit(next,['config','defaultConfig','onProvider']);
       const inherited = configScope?.options,switched = !!inherited !== !!inheritedOptions;
-      const reload = next.config !== settingsProps.config || next.configFile !== settingsProps.configFile || next.defaultConfig !== settingsProps.defaultConfig || inherited !== inheritedOptions;
+      const reload = next.config !== settingsProps.config || next.defaultConfig !== settingsProps.defaultConfig || inherited !== inheritedOptions;
       settingsProps = next;inheritedOptions = inherited;
       if (switched) {clear();}
       if (inherited && !application) {if (reload) {show({options: inherited,definitions: configScope.definitions});}} else if (reload) {if (application) {application.restart().catch(report);} else {getApplication().start().catch(report);}}
