@@ -1,0 +1,42 @@
+packages/formkit/guide.md
+  h_0f06c286dda36f 5,8,11
+packages/formkit/package-lock.json
+  h_0f06c286dda36f 3,9
+packages/formkit/package.json
+  h_0f06c286dda36f 3,33-43
+packages/formkit/readme.md
+  h_0f06c286dda36f 9,12,19-27
+packages/formkit/scripts/build.mjs
+  h_0f06c286dda36f 7-23
+packages/formkit/scripts/check-package.mjs
+  h_0f06c286dda36f 56,62,67,71,83-99,123-134,143
+packages/formkit/src/runtime/config-file-loader.mjs
+  h_0f06c286dda36f 1-3
+packages/formkit/src/runtime/config-scope.mjs
+  h_0f06c286dda36f 9,55
+packages/formkit/src/runtime/static-config-file-loader.mjs
+  h_0f06c286dda36f 1-3
+packages/formkit/test/fixtures/expanded-packed-contract.mjs
+  h_0f06c286dda36f 138-139
+packages/formkit/test/fixtures/mixed-format-config.mjs
+  h_0f06c286dda36f 10-11
+packages/formkit/test/fixtures/packed-consumer.mjs
+  h_0f06c286dda36f 9-10
+packages/formkit/test/types/static-export.cts
+  h_0f06c286dda36f 1-5
+packages/formkit/test/types/static-export.mts
+  h_0f06c286dda36f 1-6
+packages/formkit/types/static.d.ts
+  h_0f06c286dda36f 1-7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bf1dbcfef0240b70a4f1976d4d98ef2e12f13b9a",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
