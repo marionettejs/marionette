@@ -1,6 +1,4 @@
 import { testResource, testHost } from './fixtures/test-resources.mjs';
-import { pathToFileURL } from 'node:url';
-import { resolve } from 'node:path';
 import { expect, it, vi } from 'vitest';
 import { Application, Region, View } from 'marionette';
 import { attachFormKit, formOptionsForScope, prepareFormKitScope } from '@mnjs/formkit';
@@ -84,15 +82,15 @@ it('passes a prepared scope by identity and leaves failed onStart cleanup to pla
 });
 
 it('uses the same imported config factory for Application helpers and LazyProvider', async() => {
-  const configFile = pathToFileURL(resolve('test/fixtures/probe-formkit-config.mjs')).href;
+  const {default: config} = await import('./fixtures/probe-formkit-config.mjs');
   const host = testHost();
-  const scope = await prepareFormKitScope({configFile});
+  const scope = await prepareFormKitScope({config});
   const plain = assemble(formOptionsForScope(scope), {$formkit: 'text',name: 'plain'});
   plain.view.render();
   expect(plain.form.node.at('plain').props.fromProbeConfig).toBe('loaded');
   const root = testResource(new Region({el: host}));
   const lazy = assemble({}, {
-    $cmp: 'FormKitLazyProvider', props: {configFile}, children: [
+    $cmp: 'FormKitLazyProvider', props: {config}, children: [
       {$formkit: 'text',name: 'lazy'},
     ],
   });
