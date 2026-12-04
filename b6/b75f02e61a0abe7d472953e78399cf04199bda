@@ -1,0 +1,30 @@
+packages/formkit/package.json
+  h_0f06c286dda36f 3
+packages/formkit/scripts/check-package.mjs
+  h_0f06c286dda36f 66-68
+  h_0f06c286dda36f 63-65
+packages/formkit/package-lock.json
+  h_0f06c286dda36f 3,9
+packages/formkit/readme.md
+  h_0f06c286dda36f 9,12
+  h_0f06c286dda36f 371,440,444,446,476-477,484-492
+packages/formkit/guide.md
+  h_0f06c286dda36f 5,8,11
+packages/formkit/src/runtime/config-scope.mjs
+  h_0f06c286dda36f 51
+packages/formkit/src/schema/provider-components.mjs
+  h_0f06c286dda36f 17,41,43
+packages/formkit/test/plain-application-formkit.spec.mjs
+  h_0f06c286dda36f 85,87,93
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "b6b75f02e61a0abe7d472953e78399cf04199bda",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
