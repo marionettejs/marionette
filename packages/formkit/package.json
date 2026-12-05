@@ -89,7 +89,7 @@
     "typescript": "6.0.3",
     "rollup": "4.68.0",
     "jsdom": "31.0.0",
-    "eslint": "10.14.0",
+    "eslint": "10.16.0",
     "@vitest/eslint-plugin": "1.6.28",
     "@vitest/coverage-v8": "5.1.0",
     "marionette": "5.2.0",
