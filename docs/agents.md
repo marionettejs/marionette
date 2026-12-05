@@ -75,6 +75,14 @@ For named URLs and feature-owned route transitions in a new application, use opt
 | Build and deploy an application | [Production](guides/production.md) |
 <!-- task-routes:end -->
 
+## Build a form with @mnjs/formkit
+
+If your project uses the optional `@mnjs/formkit` companion, check its installed version separately from Marionette. For 0.2.0, start with the [FormKit authoring guide](https://github.com/marionettejs/marionette/blob/2e98b7f1f6d69139dc067494e9abc00bf4a472b8/packages/formkit/guide.md#build-a-contact-preferences-form). Use the guide from the corresponding source revision for other companion versions.
+
+Use a View to own a real form with `novalidate`; attach one FormKit session in `initialize` and forward the native submit event. Let the View and its Regions own placement and lifecycle. Use field Views for controls placed by the View, and schema fragments for sections clearer as data. Let FormKit validate before your application saves. Use the session’s `setValues()` to change form values and the field View’s `updateField()` to change its options without rerendering the form. If incoming values can race with edits, follow the companion’s [pending-edit guidance](https://github.com/marionettejs/marionette/blob/2e98b7f1f6d69139dc067494e9abc00bf4a472b8/packages/formkit/readme.md#observe-captured-commits-and-wait-for-pending-edits). The application decides which value to keep when both sides change the same field. Handle application queues separately and skip the write if the View is destroyed.
+
+Test through the UI: invalid submit writes nothing, a corrected submit saves once, an in-place update to another field preserves pending input and focus, and replacing the Region cleans up its children.
+
 ## Apply the contract
 
 Default to Views/Regions and CollectionView child Views for data-driven lists; this is a design default, not a core API requirement. Simple/static owning templates remain valid. Native delegation can handle inserted descendants but insertion does not create managed child Views. See [architecture](architecture.md#let-views-and-regions-manage-presentation) for renderer ownership, supported integrations and cleanup.
