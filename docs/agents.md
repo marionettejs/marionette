@@ -81,7 +81,7 @@ If your project uses the optional `@mnjs/formkit` companion, check its installed
 
 Use a View to own a real form with `novalidate`; attach one FormKit session in `initialize` and forward the native submit event. Let the View and its Regions own placement and lifecycle. Use field Views for controls placed by the View, and schema fragments for sections clearer as data. Let FormKit validate before your application saves. Update existing fields through the session rather than rerendering the form on each edit.
 
-Test through the UI: invalid submit writes nothing, a corrected submit saves once, unrelated updates preserve pending input and focus, and replacing the Region cleans up its children.
+Test through the UI: invalid submit writes nothing, a corrected submit saves once, an in-place update to another field preserves pending input and focus, and replacing the Region cleans up its children.
 
 ## Apply the contract
 
