@@ -79,7 +79,7 @@ For named URLs and feature-owned route transitions in a new application, use opt
 
 If your project uses the optional `@mnjs/formkit` companion, check its installed version separately from Marionette. For 0.2.0, start with the [FormKit authoring guide](https://github.com/marionettejs/marionette/blob/2e98b7f1f6d69139dc067494e9abc00bf4a472b8/packages/formkit/guide.md#build-a-contact-preferences-form). Use the guide from the corresponding source revision for other companion versions.
 
-Use a View to own a real form with `novalidate`; attach one FormKit session in `initialize` and forward the native submit event. Let the View and its Regions own placement and lifecycle. Use field Views for controls placed by the View, and schema fragments for sections clearer as data. Let FormKit validate before your application saves. Update existing fields through the session rather than rerendering the form on each edit.
+Use a View to own a real form with `novalidate`; attach one FormKit session in `initialize` and forward the native submit event. Let the View and its Regions own placement and lifecycle. Use field Views for controls placed by the View, and schema fragments for sections clearer as data. Let FormKit validate before your application saves. Use the session’s `setValues()` to change form values and the field View’s `updateField()` to change its options without rerendering the form.
 
 Test through the UI: invalid submit writes nothing, a corrected submit saves once, an in-place update to another field preserves pending input and focus, and replacing the Region cleans up its children.
 
