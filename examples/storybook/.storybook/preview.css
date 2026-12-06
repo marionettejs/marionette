@@ -1,0 +1,13 @@
+.draft-editor {
+  max-width: 30rem;
+  padding: 1.25rem;
+  border: 1px solid #a6aab2;
+  border-radius: .65rem;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.draft-editor h2 { margin-top: 0; }
+.draft-editor label, .draft-editor textarea { display: block; }
+.draft-editor textarea { box-sizing: border-box; width: 100%; margin: .25rem 0 .75rem; font: inherit; }
+.draft-editor button { margin-inline-end: .5rem; }
+.draft-editor p { margin-bottom: 0; }

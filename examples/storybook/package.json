@@ -1,0 +1,20 @@
+{
+  "name": "marionette-storybook-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "storybook dev --port 6006",
+    "build": "storybook build",
+    "test": "npm run build && playwright test"
+  },
+  "dependencies": {
+    "marionette": "5.2.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@storybook/addon-docs": "11.0.2",
+    "@storybook/html-vite": "11.0.2",
+    "storybook": "11.0.2",
+    "vite": "8.3.7"
+  }
+}
