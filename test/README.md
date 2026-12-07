@@ -378,9 +378,9 @@ override when Stryker's dependency chain accepts a fixed version natively. Every
 mutation/benchmark run remains development tooling with explicit scope and limits.
 
 The root and the `consumer-lint` and `data-package-starter` fixture manifests
-temporarily pin minimatch 11.0.4 for
+temporarily pin minimatch 11.0.8 for
 [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-The root also pins test-exclude's glob to 14.0.3: glob 13 bundles the old matcher,
+The root also pins test-exclude's glob to 14.0.6: glob 13 bundles the old matcher,
 and its raw entry point expects pattern parts that minimatch 11 changed. Keep the
 exact pins as the verified pair, review newer security patches, and update all
 three locks together with lint, tooling coverage, bounded mutation and affected
