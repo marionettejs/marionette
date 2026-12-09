@@ -1,0 +1,20 @@
+docs/agents.md
+  h_0f06c286dda36f 67,90-97
+docs/architecture.md
+  h_0f06c286dda36f 71-74
+scripts/docs/agent-routes.mjs
+  h_0f06c286dda36f 12
+skills/marionette/SKILL.md
+  h_0f06c286dda36f 20,41-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "09ff46f53f60fe68c764fdea238d331ec32b66c6",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
