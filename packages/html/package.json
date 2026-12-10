@@ -213,8 +213,8 @@
     "jsdom": "31.0.1",
     "marionette": "5.0.1",
     "lit-html": "3.3.3",
-    "@playwright/test": "1.65.1",
-    "rollup": "4.69.1"
+    "@playwright/test": "1.65.2",
+    "rollup": "4.70.0"
   },
   "dependencies": {
     "@types/trusted-types": "2.0.7"
