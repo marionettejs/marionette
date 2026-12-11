@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Setup pinned Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -80,37 +80,37 @@ jobs:
           }
           NODE
       - name: Set up the Node 22 floor
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.consumer-floors.outputs.node22 }}
       - name: Verify clean npm consumer at the Node 22 floor
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the Node 24 floor
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.consumer-floors.outputs.node24 }}
       - name: Verify clean npm consumer at the Node 24 floor
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the latest Node 22 patch
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.consumer-floors.outputs.node22Latest }}
       - name: Verify clean npm consumer at the latest Node 22 patch
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the latest Node 24 patch
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.consumer-floors.outputs.node24Latest }}
       - name: Verify clean npm consumer at the latest Node 24 patch
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the Node 26 floor
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.consumer-floors.outputs.node26 }}
       - name: Verify clean npm consumer at the Node 26 floor
         run: node packages/formkit/scripts/check-clean-consumer.mjs
       - name: Set up the latest Node 26 patch
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ steps.consumer-floors.outputs.node26Latest }}
       - name: Verify clean npm consumer at the latest Node 26 patch
@@ -143,7 +143,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up pinned Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
