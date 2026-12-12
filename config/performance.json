@@ -8,7 +8,7 @@
   "toolchain": {
     "releaseProfile": {
       "path": "config/release-profile.json",
-      "sha256": "49380b9e31d7549db8cf8041e02bebcb12b583dd72f794f89ab7a740fe4e80c4",
+      "sha256": "e82a5c3d173f44e8b4f2061d5b6e1a15ec2601e92dae4b34443b8f102235d7a6",
       "node": "24.19.0",
       "npm": "11.17.0",
       "lockfileVersion": 3,
@@ -22,7 +22,7 @@
     "lockedDependencies": {
       "backbone": "1.6.1",
       "jsdom": "31.0.1",
-      "rollup": "4.69.1"
+      "rollup": "4.70.0"
     },
     "commands": {
       "deterministic": [
