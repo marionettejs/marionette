@@ -80,7 +80,9 @@ For named URLs and feature-owned route transitions in a new application, use opt
 
 Check the optional `@mnjs/formkit` package’s version separately from Marionette. Start with `node_modules/@mnjs/formkit/guide.md` in the application. See the [FormKit reference](packages/formkit.md) for installed paths and version-matched source links.
 
-Use a View to own a real form with `novalidate`; attach one FormKit session in `initialize` and forward the native submit event. Let the View and its Regions own placement and lifecycle. Use field Views for controls placed by the View, and schema fragments for sections clearer as data. Let FormKit validate before your application saves. Use the session’s `setValues()` to change form values and the field View’s `updateField()` to change its options without rerendering the form. If incoming values can race with edits, follow the companion’s [pending-edit guidance](packages/formkit.md). The application decides which value to keep when both sides change the same field. Handle application queues separately and skip the write if the View is destroyed.
+Use a View to own a real form with `novalidate`; attach one FormKit session in `initialize` and forward the native submit event. Let the View and its Regions own placement and lifecycle. Use field Views for controls placed by the View, and schema fragments for sections clearer as data. Let FormKit validate before your application saves. Use the session’s `setValues()` to change form values and the field View’s `updateField()` to change its options without rerendering the form.
+
+If incoming values can race with edits, read “Observe captured commits and wait for pending edits” in `node_modules/@mnjs/formkit/readme.md`. The application decides which value to keep when both sides change the same field. Handle application queues separately and skip the write if the View is destroyed.
 
 Test through the UI: invalid submit writes nothing, a corrected submit saves once, an in-place update to another field preserves pending input and focus, and replacing the Region cleans up its children.
 
