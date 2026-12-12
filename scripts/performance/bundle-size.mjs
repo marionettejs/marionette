@@ -36,8 +36,8 @@ const consumerCompression = { algorithm: 'brotli', quality: 11 };
 const consumerPeerExternalImports = ['backbone', 'jquery'];
 const consumerBundleContractPath = 'benchmarks/consumer-bundles/contract.json';
 const consumerToolchain = {
-  rollup: '4.69.1',
-  rollupPluginTerser: '1.0.2',
+  rollup: '4.70.0',
+  rollupPluginTerser: '1.1.0',
   terser: '5.51.4',
 };
 
