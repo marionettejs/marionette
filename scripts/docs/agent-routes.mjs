@@ -17,6 +17,7 @@ const primarySources = [
   'docs/guides/routing.md',
   'docs/packages/router.md',
   'docs/packages/html.md',
+  'docs/packages/formkit.md',
   'docs/guides/async-requests.md',
 ];
 

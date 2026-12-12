@@ -44,6 +44,7 @@ Version-matched Markdown for `marionette` v5, whose core requires neither Backbo
 - [@mnjs/html: tagged-template renderer](packages/html/guide.md)
 - [Installed HTML reference](docs/packages/html.md)
 - [@mnjs/router: feature-owned routing](docs/packages/router.md)
+- [Forms with @mnjs/formkit](docs/packages/formkit.md)
 
 ## Integration and learning guides
 

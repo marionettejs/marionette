@@ -206,6 +206,7 @@ test('plugin loader discovers installed companion contracts without runtime impo
   const specs = [
     { name: '@mnjs/html', version: '1.0.0', documentNames: ['guide.md', 'LIT_DIFFERENCES.md'] },
     { name: '@mnjs/router', version: '0.1.0', documentNames: ['readme.md', 'DESIGN.md'] },
+    { name: '@mnjs/formkit', version: '0.2.0', documentNames: ['guide.md', 'readme.md'] },
   ];
   for (const { name, version, documentNames } of specs) {
     const packageRoot = resolve(root, 'store', name);
@@ -230,7 +231,7 @@ test('plugin loader discovers installed companion contracts without runtime impo
   assert.deepEqual(run().companionPackages[1].missingDocumentation, ['DESIGN.md']);
   assert.deepEqual(run().companionPackages[1].documentation, [resolve(root, 'store/@mnjs/router/readme.md')]);
   await rm(resolve(app, 'node_modules/@mnjs/html'));
-  assert.deepEqual(run().companionPackages.map(item => item.packageName), ['@mnjs/router']);
+  assert.deepEqual(run().companionPackages.map(item => item.packageName), ['@mnjs/router', '@mnjs/formkit']);
   await writeFile(resolve(root, 'store/@mnjs/router/package.json'), JSON.stringify({
     name: '@mnjs/router', version: '0.1.0', exports: { '.': './explode.js' },
   }));

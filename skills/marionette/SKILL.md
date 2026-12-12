@@ -25,6 +25,7 @@ For named URLs and feature-owned route transitions in a new application, use opt
 | Connect URLs and destination lifetimes | `docs/guides/routing.md` |
 | Build a feature with @mnjs/router | `docs/packages/router.md` |
 | Use @mnjs/html templates and directives | `docs/packages/html.md` |
+| Build a form with @mnjs/formkit | `docs/packages/formkit.md` |
 | Load local data, suppress stale results, or retry | `docs/guides/async-requests.md` |
 <!-- task-routes:end -->
 
@@ -40,9 +41,9 @@ Prefer View `events`/`triggers`/`ui`. With native selector delegation, `event.de
 
 Choose Application for coordinated readiness and start/stop/restart lifetime; a URL or local request alone does not require it. `stop()` keeps the Application reusable; `destroy()` ends its lifetime. Startup cancellation and later-request handling are separate; see `docs/architecture.md`.
 
-`@mnjs/html` and `@mnjs/router` are versioned separately; follow
-`docs/packages/html.md` and `docs/packages/router.md` to their installed references,
-which take precedence over core's bundled copies.
+`@mnjs/html`, `@mnjs/router` and `@mnjs/formkit` are versioned separately. Follow
+their packaged pages above to the installed companion references, which take
+precedence over core's bundled copies.
 
 Before finishing, run the project’s appropriate checks; use `docs/guides/testing.md`
 for behavior verification and `docs/tooling.md` for available tooling.

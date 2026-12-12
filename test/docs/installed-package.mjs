@@ -76,6 +76,27 @@ try {
   assert(match, 'Search did not find the Application contract');
   const section = lookup(['--section', match.id]);
   assert(section.includes('prepareStart'));
+  const formkit = listed.pages.find(page => page.source === 'docs/packages/formkit.md');
+  assert(formkit?.title.includes('@mnjs/formkit'), 'Keep the package name in the document search title');
+  const formWorkflowId = 'docs/agents.md#build-a-form-with-mnjsformkit';
+  for (const query of ['FormKit', '@mnjs/formkit']) {
+    const { results } = JSON.parse(lookup(['--search', query]));
+    const top = results.slice(0, 2);
+    assert(top.some(result => result.id === formWorkflowId), query);
+    assert(top.some(result => result.source === formkit.source), query);
+    assert(lookup(['--section', results[0].id]).includes('node_modules/@mnjs/formkit/guide.md'));
+  }
+  const formWorkflow = lookup(['--section', formWorkflowId]);
+  const readmePath = 'node_modules/@mnjs/formkit/readme.md';
+  const pendingEdits = 'Observe captured commits and wait for pending edits';
+  assert(formWorkflow.includes(readmePath));
+  assert(formWorkflow.includes(pendingEdits));
+  // Keep the published companion's peer range independent of the core candidate.
+  const formkitDocs = join(directory, 'formkit-docs');
+  mkdirSync(formkitDocs);
+  npm(['install', '--prefix', formkitDocs, '--ignore-scripts', '--no-audit', '--no-fund', '--omit=peer', '@mnjs/formkit@0.2.0']);
+  const readme = readFileSync(join(formkitDocs, readmePath), 'utf8');
+  assert(readme.split(/\r?\n/).includes(`## ${pendingEdits}`), `Missing heading in ${readmePath}: ${pendingEdits}`);
   const uiSearch = JSON.parse(lookup(['--search', 'getUI']));
   assert.equal(uiSearch.results[0].heading, 'UI bindings');
   assert(lookup(['--section', uiSearch.results[0].id]).includes('NodeList'));
