@@ -5,6 +5,7 @@ import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 const companionDocs = {
   '@mnjs/html': ['guide.md', 'LIT_DIFFERENCES.md'],
   '@mnjs/router': ['readme.md', 'DESIGN.md'],
+  '@mnjs/formkit': ['guide.md', 'readme.md'],
 };
 
 async function findCompanions(project) {

@@ -156,6 +156,12 @@
     "section": "Companion packages"
   },
   {
+    "source": "docs/packages/formkit.md",
+    "route": "docs/packages/formkit",
+    "title": "Forms with @mnjs/formkit",
+    "section": "Companion packages"
+  },
+  {
     "source": "docs/integrations/setup.md",
     "route": "docs/integrations/setup",
     "title": "Setup and data",

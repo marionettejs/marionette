@@ -76,6 +76,15 @@ try {
   assert(match, 'Search did not find the Application contract');
   const section = lookup(['--section', match.id]);
   assert(section.includes('prepareStart'));
+  const formkit = listed.pages.find(page => page.source === 'docs/packages/formkit.md');
+  assert(formkit?.title.includes('@mnjs/formkit'), 'Keep the package name in the document search title');
+  for (const query of ['FormKit', '@mnjs/formkit']) {
+    const { results } = JSON.parse(lookup(['--search', query]));
+    const top = results.slice(0, 2);
+    assert(top.some(result => result.id === 'docs/agents.md#build-a-form-with-mnjsformkit'), query);
+    assert(top.some(result => result.source === formkit.source), query);
+    assert(lookup(['--section', results[0].id]).includes('node_modules/@mnjs/formkit/guide.md'));
+  }
   const uiSearch = JSON.parse(lookup(['--search', 'getUI']));
   assert.equal(uiSearch.results[0].heading, 'UI bindings');
   assert(lookup(['--section', uiSearch.results[0].id]).includes('NodeList'));
