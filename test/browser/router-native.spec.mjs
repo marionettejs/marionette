@@ -133,7 +133,7 @@ test('native empty, absent and identical fragments match the shared driver cases
   }
 });
 
-test('native Back to a distinct earlier entry supersedes the still-preparing destination', async({ page, browserName }) => {
+test('native Back to a distinct earlier entry supersedes the still-preparing destination', async({ page }) => {
   await example(page, { observe: !!test.info().config.metadata.routerNativeTrace });
   const result = await page.evaluate(async() => {
     const state = window.routerExample;
@@ -167,18 +167,14 @@ test('native Back to a distinct earlier entry supersedes the still-preparing des
   });
   const { contract, ...outcome } = result;
   if (contract) { console.log('Router distinct Back contract:', JSON.stringify(contract)); }
-  // The current route is ready on every engine; WebKit rejects the native Back
-  // receipt with AbortError. Keep that transparent helper result explicit.
-  // See packages/router/readme.md#known-native-webkit-differences (upstream link pending).
-  expect(outcome).toEqual({ obsolete: false, current: browserName !== 'webkit', name: 'first', errors: [],
+  expect(outcome).toEqual({ obsolete: false, current: true, name: 'first', errors: [],
     aborted: false, obsoleteAborted: true, ready: ['/', '/first', '/second', '/third', '/first'],
     handled: ['first'], entryMatches: true });
   if (contract) {
     expect(contract.current).toMatchObject({ name: 'first', current: true, aborted: false });
     expect(contract.trace.filter(event => event.type === 'router:error')).toEqual([]);
     expect(contract.trace.filter(event => event.type === 'driver:back:finished').map(({ status, error }) => ({ status, error })))
-      .toEqual([{ status: 'rejected', error: 'AbortError' }, browserName === 'webkit' ?
-        { status: 'rejected', error: 'AbortError' } : { status: 'fulfilled', error: undefined }]);
+      .toEqual([{ status: 'rejected', error: 'AbortError' }, { status: 'fulfilled', error: undefined }]);
   }
 });
 
