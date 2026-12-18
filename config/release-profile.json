@@ -47,22 +47,22 @@
   "browsers": {
     "playwright": {
       "package": "@playwright/test",
-      "version": "1.65.2",
+      "version": "1.66.0",
       "browserBuilds": [
         {
           "name": "chromium",
-          "version": "159.0.8154.6",
-          "revision": "1255"
+          "version": "160.0.8195.19",
+          "revision": "1259"
         },
         {
           "name": "firefox",
-          "version": "159.0",
-          "revision": "1572"
+          "version": "162.0",
+          "revision": "1586"
         },
         {
           "name": "webkit",
           "version": "27.2",
-          "revision": "2388"
+          "revision": "2405"
         }
       ]
     },
