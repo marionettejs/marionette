@@ -37,11 +37,9 @@ Report suspected vulnerabilities privately through the
 
 ## Known native WebKit differences
 
-The pinned Playwright WebKit build has two observed Navigation API differences.
-The [observed release profile](https://github.com/marionettejs/marionette/blob/f6ff6833967d432c591151c9b64fce724ca98a8a/config/release-profile.json)
-and each test receipt identify the tested versions; these observations do not
-guarantee behavior of other builds. Router keeps the native driver's results and
-event classification; it does not normalize them.
+Playwright WebKit builds can report the same browser version and differ in
+Navigation API behavior. Check the revision in the release profile alongside
+the browser version. Router preserves the native results and event classification.
 
 - Removing a fragment (`/page#top` or `/page#` to `/page`) reports
   `hashChange: true` with `destination.sameDocument: false`. The tested Chromium
@@ -50,14 +48,15 @@ event classification; it does not normalize them.
   requires a same-document destination for `hashChange: true`. This raw API test
   does not establish whether a Router-owned navigation dispatches a handler or
   replaces the document; those effects must not be inferred from the flag alone.
-- In two overlapping Back scenarios, native `back().finished` rejects
-  `AbortError` even though the destination handler has completed, `route:ready`
-  has fired, and the current Match signal remains un-aborted. Router's `back()`
-  consequently resolves `false`. This occurs when a second Back supersedes a
-  still-preparing destination, and when an abort listener navigates before an
-  already queued Back arrives. The `false` receipt in these cases does not mean
-  that no destination became ready. Operational handler failures still reject;
-  they are not converted into successful navigation.
+- With Playwright 1.66.0 (WebKit revision 2405), the current Back completes
+  successfully in two overlapping traversals. One Back supersedes a destination
+  still preparing, or an abort listener navigates before a queued Back arrives.
+  In both cases the native `finished` promise fulfills and Router's `back()`
+  resolves `true`. The superseded Back still rejects with `AbortError`.
+  The [revision 2405 traces](https://github.com/marionettejs/marionette/actions/runs/50163106642/job/154691799673)
+  record both outcomes. The [earlier WebKit build](https://github.com/marionettejs/marionette/blob/f6ff6833967d432c591151c9b64fce724ca98a8a/config/release-profile.json)
+  rejected even the current Back with `AbortError`. Router returned `false`
+  despite `route:ready` and a current, un-aborted Match.
 
 The browser tests retain these cases and assert WebKit's exact observed results,
 including current entry identity, signal state, readiness and error isolation.
@@ -346,9 +345,8 @@ rather than capability detection, establish the observed engine coverage.
 | `navigate(...).finished`, `refresh()`, `back()` | Returned handler/redirect work completed while current; true, false on cancellation, rejection on current operational failure. |
 | `route:ready` | Handler fulfilled and Match remains current. A fulfilled false or handled error presentation may still be successful. |
 
-The [native WebKit Back exception](#known-native-webkit-differences) qualifies
-this completion contract: the helper can resolve `false` from the native receipt
-despite completed returned work and a ready, current, un-aborted Match.
+On [earlier WebKit builds](#known-native-webkit-differences), the native
+receipt could cause `back()` to resolve `false` even after the route became ready.
 
 Router cancellation settles completion promptly even when ignored work continues.
 It does not discover detached work or wait for every feature-owned replacement.

@@ -206,7 +206,7 @@ test('later native fragment navigation supersedes deferred work without routing 
   expect(result).toEqual({ outcomes: [false, false, false, true], path: '/a#details', handled: ['a'] });
 });
 
-test('native queued Back dispatch follows completed abort-listener navigation', async({ page, browserName }) => {
+test('native queued Back dispatch follows completed abort-listener navigation', async({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   const result = await page.evaluate(async observesNavigation => {
@@ -251,15 +251,13 @@ test('native queued Back dispatch follows completed abort-listener navigation', 
   // Driver scheduling is retained; Router does not compensate history.
   const { contract, ...outcome } = result;
   if (contract) { console.log('Router abort-reentry Back contract:', JSON.stringify(contract)); }
-  // WebKit's raw Back finished receipt rejects AbortError despite this ready,
-  // un-aborted current route. See packages/router/readme.md#known-native-webkit-differences.
-  expect(outcome).toEqual({ outcomes: [false, browserName !== 'webkit', true], current: 'home', path: '/home',
+  expect(outcome).toEqual({ outcomes: [false, true, true], current: 'home', path: '/home',
     handled: ['home', 'a', 'c', 'home'], ready: ['home', 'c', 'home'], routeErrors: [], aborted: false, entryMatches: true });
   if (contract) {
     expect(contract.current).toMatchObject({ name: 'home', current: true, aborted: false });
     expect(contract.trace.filter(event => event.type === 'router:error')).toEqual([]);
     expect(contract.trace.filter(event => event.type === 'driver:back:finished').map(({ status, error }) => ({ status, error })))
-      .toEqual([browserName === 'webkit' ? { status: 'rejected', error: 'AbortError' } : { status: 'fulfilled', error: undefined }]);
+      .toEqual([{ status: 'fulfilled', error: undefined }]);
   }
   expect(errors).toEqual([]);
 });
