@@ -7,6 +7,20 @@ describe('Radio', function() {
     Radio.reset();
   });
 
+  it('preserves direct channel callbacks after stopping tracked listeners', function() {
+    const radio = createRadio();
+    const owner = radio.channel('owner');
+    const source = radio.channel('source');
+    const callback = vi.fn();
+    source.on('message', callback, owner);
+    owner.listenTo(source, 'message', callback);
+    owner.stopListening(source, 'message', callback);
+    source.trigger('message', 'kept');
+    expect(callback).toHaveBeenCalledExactlyOnceWith('kept');
+    expect(callback.mock.contexts).toEqual([owner]);
+    radio.reset();
+  });
+
   it('requires channel names', function() {
     expect(function() {
       Radio.channel();

@@ -28,6 +28,78 @@ describe('Events owned iteration', function() {
 
   });
 
+  describe('native relationship ownership', function() {
+    it('selectively stops tracked subscriptions without removing direct callbacks with identical filters', function() {
+      const source = createEmitter();
+      const listener = createEmitter();
+      const other = createEmitter();
+      const callback = vi.fn();
+      const direct = vi.fn();
+      source.on('change', callback, listener);
+      source.on('other', direct, listener);
+      listener.listenTo(source, { change: callback, other: callback });
+      other.listenTo(source, 'change', callback);
+      listener.stopListening(source, 'change', callback);
+      source.trigger('change');
+      expect(callback.mock.contexts).toEqual([listener, other]);
+      listener.stopListening(source);
+      source.trigger('other');
+      expect(direct).toHaveBeenCalledExactlyOnceWith();
+      expect(callback).toHaveBeenCalledTimes(2);
+      source.trigger('change');
+      expect(callback.mock.contexts).toEqual([listener, other, listener, other]);
+      source.off('change', callback, listener);
+      source.trigger('change');
+      expect(callback.mock.contexts.at(-1)).toBe(other);
+      expect(callback).toHaveBeenCalledTimes(5);
+      other.stopListening();
+    });
+
+    it('preserves direct once and tracked-once cancellation across sources', function() {
+      const listener = createEmitter();
+      const sources = [createEmitter(), createEmitter()];
+      const callback = vi.fn();
+      for (const source of sources) {
+        source.once('event', callback, listener);
+        listener.listenToOnce(source, 'event', callback);
+      }
+      listener.stopListening();
+      for (const source of sources) {
+        source.trigger('event');
+        source.trigger('event');
+      }
+      expect(callback.mock.contexts).toEqual([listener, listener]);
+    });
+
+    it('does not fall back to context matching after the first map filter removes the last tracked callback', function() {
+      const source = createEmitter();
+      const listener = createEmitter();
+      const callback = vi.fn();
+      source.on('direct', callback, listener);
+      listener.listenTo(source, 'tracked', callback);
+      listener.stopListening(source, { tracked: callback, direct: callback });
+      source.trigger('tracked');
+      source.trigger('direct');
+      expect(callback.mock.contexts).toEqual([listener]);
+    });
+
+    it('retains direct off matching for native tracked and ordinary callbacks', function() {
+      const source = createEmitter();
+      const listener = createEmitter();
+      const callback = vi.fn();
+      source.on('event', callback, listener);
+      listener.listenTo(source, 'event', callback);
+      source.off('event', callback, listener);
+      source.trigger('event');
+      expect(callback).not.toHaveBeenCalled();
+      listener.stopListening(source);
+      listener.listenTo(source, 'event', callback);
+      source.trigger('event');
+      expect(callback).toHaveBeenCalledTimes(1);
+      listener.stopListening(source);
+    });
+  });
+
   describe('interop ordering', function() {
     it('calls external on and off with documented arguments', function() {
       const calls = [];
@@ -60,6 +132,59 @@ describe('Events owned iteration', function() {
         ['on', target, 'event', callback, listener],
         ['off', target, 'event', callback, listener]
       ]);
+    });
+
+    for (const ownRegistry of [false, true]) {
+      it(`stops callbacks from a delegated native emitter with own registry: ${ownRegistry}`, function() {
+        const listener = createEmitter();
+        const bus = createEmitter();
+        const facade = ownRegistry ? createEmitter() : {};
+        const unrelated = vi.fn();
+        if (ownRegistry) { facade.on('event', unrelated, listener); }
+        facade.on = bus.on.bind(bus);
+        facade.off = vi.fn(bus.off.bind(bus));
+        const callback = vi.fn();
+        listener.listenTo(facade, 'event', callback);
+        listener.stopListening(facade, 'event', callback);
+        bus.trigger('event');
+        expect(callback).not.toHaveBeenCalled();
+        expect(facade.off).toHaveBeenCalledExactlyOnceWith('event', callback, listener);
+        listener.listenTo(facade, 'event', callback);
+        listener.stopListening(facade);
+        bus.trigger('event');
+        expect(callback).not.toHaveBeenCalled();
+        expect(facade.off).toHaveBeenCalledTimes(2);
+        if (ownRegistry) {
+          facade.trigger('event');
+          expect(unrelated).toHaveBeenCalledExactlyOnceWith();
+        }
+      });
+    }
+
+    it('uses a native source’s public off override to remove a wrapped callback', function() {
+      const listener = createEmitter();
+      const source = createEmitter();
+      const on = source.on;
+      const off = source.off;
+      const wrapped = new Map();
+      source.on = function(name, callback, context) {
+        const forward = function(...args) { return callback.apply(this, args); };
+        wrapped.set(callback, forward);
+        return on.call(this, name, forward, context);
+      };
+      source.off = vi.fn(function(name, callback, context) {
+        const forward = wrapped.get(callback);
+        wrapped.delete(callback);
+        return off.call(this, name, forward, context);
+      });
+      const callback = vi.fn();
+      listener.listenTo(source, 'event', callback);
+      source.trigger('event', 'before');
+      listener.stopListening(source, 'event', callback);
+      source.trigger('event', 'after');
+      expect(callback).toHaveBeenCalledExactlyOnceWith('before');
+      expect(source.off).toHaveBeenCalledExactlyOnceWith('event', callback, listener);
+      expect(wrapped.size).toBe(0);
     });
 
     it('removes only the selected external event before final cleanup', function() {

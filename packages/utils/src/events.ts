@@ -62,12 +62,12 @@ interface Handler {
 }
 
 interface Source extends EventSource {
+  _rdEvents?: Registry;
   _rdListenId?: string;
   _rdListeners?: Listeners;
 }
 
 type EventState = Events & Source & {
-  _rdEvents?: Registry;
   _rdListeningTo?: Listeners;
 };
 
@@ -143,7 +143,7 @@ const cleanupListener = function({ obj, listeneeId, listenerId, listeningTo }: L
 };
 
 // The reducing API that removes a callback from the `events` object.
-const offReducer = function(events: Registry, { name, callback, context }: NormalizedEvent) {
+const offReducer = function(events: Registry, { name, callback, context }: NormalizedEvent, relationship?: Listening) {
   const names = name == null ? getKeys(events) : [name];
 
   for (let nameIndex = 0, namesLength = names.length; nameIndex < namesLength; nameIndex++) {
@@ -160,7 +160,8 @@ const offReducer = function(events: Registry, { name, callback, context }: Norma
       if (
         callback && callback !== handler.callback &&
           callback !== handler.callback._callback ||
-            context && context !== handler.context
+            context && context !== handler.context ||
+            relationship && relationship !== handler.listener
       ) {
         remaining.push(handler);
         continue;
@@ -359,13 +360,20 @@ const Events = {
       // listening to obj. Break out early.
       if (!listener) { break; }
 
+      const source = listener.obj;
+      // Custom off methods may translate callbacks; facades may delegate registration.
+      // Decide once, before removing any event in a map.
+      const ownsRelationship = source.off === Events.off && source._rdListeners?.[listener.listenerId] === listener;
       for (let index = 0, length = eventArgs.length; index < length; index++) {
         const args = eventArgs[index];
-        listener.obj.off(args.name, args.callback as ((...args: unknown[]) => unknown) | null | undefined, this);
-
-        if (listener.interop) {
-          listener._rdEvents = offReducer(listener._rdEvents, args);
-          if (!getKeys(listener._rdEvents).length) { cleanupListener(listener); }
+        if (ownsRelationship) {
+          offReducer(source._rdEvents!, args, listener);
+        } else {
+          source.off(args.name, args.callback as ((...args: unknown[]) => unknown) | null | undefined, this);
+          if (listener.interop) {
+            listener._rdEvents = offReducer(listener._rdEvents, args);
+            if (!getKeys(listener._rdEvents).length) { cleanupListener(listener); }
+          }
         }
       }
     }
