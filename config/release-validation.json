@@ -47,6 +47,14 @@
     },
     {
       "file": "collection-deferred-lifecycle.spec.mjs",
+      "title": "sorting from a row attachment keeps pending rows connected without repeated hooks"
+    },
+    {
+      "file": "collection-deferred-lifecycle.spec.mjs",
+      "title": "ordinary rows initialize focus only after insertion when add:child mounts the list"
+    },
+    {
+      "file": "collection-deferred-lifecycle.spec.mjs",
       "title": "deferred rows stay inactive when adoption notifications mount the list"
     },
     {

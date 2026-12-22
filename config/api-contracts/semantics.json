@@ -2387,6 +2387,22 @@
         },
         {
           "file": "test/unit/collection-view/collection-view-deferred-lifecycle.spec.js",
+          "title": "does not repeat attachment when a row sorts its list during attachment"
+        },
+        {
+          "file": "test/browser/collection-deferred-lifecycle.spec.mjs",
+          "title": "sorting from a row attachment keeps pending rows connected without repeated hooks"
+        },
+        {
+          "file": "test/unit/collection-view/collection-view-deferred-lifecycle.spec.js",
+          "title": "attaches an ordinary row only after insertion when add:child mounts the list"
+        },
+        {
+          "file": "test/browser/collection-deferred-lifecycle.spec.mjs",
+          "title": "ordinary rows initialize focus only after insertion when add:child mounts the list"
+        },
+        {
+          "file": "test/unit/collection-view/collection-view-deferred-lifecycle.spec.js",
           "title": "keeps deferred rows inactive when adoption notifications mount the list"
         },
         {
@@ -2678,7 +2694,7 @@
       ],
       "result": "on/off/once/listenTo/listenToOnce/stopListening/trigger return their receiver; triggerMethod has its own result contract.",
       "timing": "Synchronous; callback or adapter exceptions abort the operation without rollback or attempt-all cleanup.",
-      "ownership": "listenTo subscriptions belong to the listener; stopListening selects the existing listening relationship and preserves independently registered source callbacks even with the same filters for native sources using built-in off. Delegated or external sources and overridden off methods use their public off method. Explicit off removes source registrations matching the supplied filters.",
+      "ownership": "listenTo subscriptions belong to the listener; stopListening selects the existing listening relationship and preserves independently registered source callbacks even with the same filters for native sources using built-in off. Delegated or external sources and overridden off methods use their public off method. For external sources that match callbacks only by reference, cancel listenToOnce initially by event name or source; passing the original callback can leave the wrapper registered but no longer tracked. A nullish source, empty map, or omitted callback in the named form of listenTo or listenToOnce creates no relationship. Explicit off removes source registrations matching the supplied filters.",
       "mutation": "Registration/removal strings and event-map keys are literal names, including whitespace and empty strings; omitted/null removal names select all names. Dispatch preserves arguments and registration order; all receives event name first; callback errors stop dispatch. Dispatch uses one literal string name, including whitespace; object maps and other non-string names are outside the typed contract, with no runtime shape validation.",
       "repetition": "once is removed before callback/reentrant trigger; ordinary listeners repeat.",
       "destruction": "Object, View/CollectionView, Region, Application, Model, and Collection destruction clears outgoing and incoming subscriptions at terminal completion; Events itself has no destroy method. Emitting destroy alone does not clear subscriptions.",
@@ -2737,6 +2753,14 @@
         {
           "file": "test/unit/events-iteration.spec.js",
           "title": "uses a native source’s public off override to remove a wrapped callback"
+        },
+        {
+          "file": "test/unit/events-iteration.spec.js",
+          "title": "does not retain a source when no callbacks were registered"
+        },
+        {
+          "file": "test/unit/application-view-events.spec.js",
+          "title": "does not retain discarded roots when viewEvents returns an empty map"
         },
         {
           "file": "test/unit/events-single-dispatch.spec.js",
@@ -4533,7 +4557,7 @@
       ],
       "result": "on/off/once/listenTo/listenToOnce/stopListening/trigger return their receiver; triggerMethod has its own result contract.",
       "timing": "Synchronous; callback or adapter exceptions abort the operation without rollback or attempt-all cleanup.",
-      "ownership": "listenTo subscriptions belong to the listener; stopListening selects the existing listening relationship and preserves independently registered source callbacks even with the same filters for native sources using built-in off. Delegated or external sources and overridden off methods use their public off method. Explicit off removes source registrations matching the supplied filters.",
+      "ownership": "listenTo subscriptions belong to the listener; stopListening selects the existing listening relationship and preserves independently registered source callbacks even with the same filters for native sources using built-in off. Delegated or external sources and overridden off methods use their public off method. For external sources that match callbacks only by reference, cancel listenToOnce initially by event name or source; passing the original callback can leave the wrapper registered but no longer tracked. A nullish source, empty map, or omitted callback in the named form of listenTo or listenToOnce creates no relationship. Explicit off removes source registrations matching the supplied filters.",
       "mutation": "Registration/removal strings and event-map keys are literal names, including whitespace and empty strings; omitted/null removal names select all names. Dispatch preserves arguments and registration order; all receives event name first; callback errors stop dispatch. Dispatch uses one literal string name, including whitespace; object maps and other non-string names are outside the typed contract, with no runtime shape validation.",
       "repetition": "once is removed before callback/reentrant trigger; ordinary listeners repeat.",
       "destruction": "Object, View/CollectionView, Region, Application, Model, and Collection destruction clears outgoing and incoming subscriptions at terminal completion; Events itself has no destroy method. Emitting destroy alone does not clear subscriptions.",
@@ -4591,6 +4615,14 @@
         {
           "file": "test/unit/events-iteration.spec.js",
           "title": "uses a native source’s public off override to remove a wrapped callback"
+        },
+        {
+          "file": "test/unit/events-iteration.spec.js",
+          "title": "does not retain a source when no callbacks were registered"
+        },
+        {
+          "file": "test/unit/application-view-events.spec.js",
+          "title": "does not retain discarded roots when viewEvents returns an empty map"
         },
         {
           "file": "test/unit/events-single-dispatch.spec.js",
