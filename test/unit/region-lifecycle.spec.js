@@ -715,17 +715,21 @@ describe('Region lifecycle contract', function() {
 
     it('detaches the outgoing View once when another View is shown', function() {
       const next = new TestView();
-      region.show(record('view', new TestView()), { replaceElement: true });
+      try {
+        region.show(record('view', new TestView()), { replaceElement: true });
 
-      region.show(next, { replaceElement: true });
+        region.show(next, { replaceElement: true });
 
-      expect(calls).to.deep.equal([
-        'view before:detach, in DOM: true',
-        'view detach, in DOM: false',
-        'view destroy, in DOM: false',
-      ]);
-      expect(region.currentView).to.equal(next);
-      expect(next.isAttached()).to.equal(true);
+        expect(calls).to.deep.equal([
+          'view before:detach, in DOM: true',
+          'view detach, in DOM: false',
+          'view destroy, in DOM: false',
+        ]);
+        expect(region.currentView).to.equal(next);
+        expect(next.isAttached()).to.equal(true);
+      } finally {
+        region.destroy();
+      }
     });
   });
 
