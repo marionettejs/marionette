@@ -654,6 +654,85 @@ describe('Region lifecycle contract', function() {
     owner.destroy();
   });
 
+  describe('when a View replaces the Region element', function() {
+    let host;
+    let calls;
+
+    beforeEach(function() {
+      host = document.getElementById('region').parentNode;
+      calls = [];
+    });
+
+    function record(name, view) {
+      ['before:detach', 'detach', 'destroy'].forEach(event => {
+        view.on(event, () => calls.push(`${name} ${event}, in DOM: ${host.contains(view.el)}`));
+      });
+      return view;
+    }
+
+    it('detaches a self-destroyed View and its child once before destruction', function() {
+      const child = record('child', new TestView());
+      const view = record('view', new View({
+        template: () => '<div class="child"></div>',
+        regions: { child: '.child' },
+      }));
+      view.render().showChildView('child', child);
+      region.show(view, { replaceElement: true });
+
+      view.destroy();
+
+      expect(calls).to.deep.equal([
+        'child before:detach, in DOM: true',
+        'view before:detach, in DOM: true',
+        'child detach, in DOM: false',
+        'view detach, in DOM: false',
+        'child destroy, in DOM: false',
+        'view destroy, in DOM: false',
+      ]);
+      expect(region.hasView()).to.equal(false);
+      expect(region.el.parentNode).to.equal(host);
+    });
+
+    it('detaches a self-destroyed CollectionView and its child once before destruction', function() {
+      const child = record('child', new TestView());
+      const view = record('view', new CollectionView());
+      view.render().addChildView(child);
+      region.show(view, { replaceElement: true });
+
+      view.destroy();
+
+      expect(calls).to.deep.equal([
+        'child before:detach, in DOM: true',
+        'view before:detach, in DOM: true',
+        'child detach, in DOM: false',
+        'view detach, in DOM: false',
+        'child destroy, in DOM: false',
+        'view destroy, in DOM: false',
+      ]);
+      expect(region.hasView()).to.equal(false);
+      expect(region.el.parentNode).to.equal(host);
+    });
+
+    it('detaches the outgoing View once when another View is shown', function() {
+      const next = new TestView();
+      try {
+        region.show(record('view', new TestView()), { replaceElement: true });
+
+        region.show(next, { replaceElement: true });
+
+        expect(calls).to.deep.equal([
+          'view before:detach, in DOM: true',
+          'view detach, in DOM: false',
+          'view destroy, in DOM: false',
+        ]);
+        expect(region.currentView).to.equal(next);
+        expect(next.isAttached()).to.equal(true);
+      } finally {
+        region.destroy();
+      }
+    });
+  });
+
   it('clears the Region once when its current View is destroyed externally', function() {
     const view = new TestView();
     const beforeEmpty = vi.fn();
