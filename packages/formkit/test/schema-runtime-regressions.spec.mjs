@@ -136,6 +136,33 @@ it('updates hosted View props when a live form group changes', async() => {
   }
 });
 
+it.each([
+  {description: 'the whole form', expression: '$values', path: 'person.name', read: bag => bag.person.name},
+  {description: 'list rows', expression: '$values.rows', path: 'rows.0.name', read: bag => bag[0].name},
+  {description: 'a computed aggregate', expression: '$select($values)', path: 'person.name', read: bag => bag.person.name},
+])('updates hosted View props for nested edits in $description', async({expression, path, read}) => {
+  const Show = View.extend({
+    template: ({name}) => `<output>${name}</output>`,
+    templateContext() {return {name: read(this.getOption('bag'))};},
+  });
+  const {host, form, show} = open({values: {person: {name: 'Alice'}, rows: [{name: 'Alice'}]}});
+  show(form.schema([
+    {$formkit: 'group', name: 'person', children: [{$formkit: 'text', name: 'name'}]},
+    {$formkit: 'list', name: 'rows', sync: false, children: [
+      {$formkit: 'group', index: 0, children: [{$formkit: 'text', name: 'name'}]},
+    ]},
+    {$cmp: 'Show', props: {bag: expression}},
+  ], {views: {Show}, data: {select: values => values}}));
+  await tick();
+  expect(host.querySelector('output').textContent).toBe('Alice');
+  for (const name of ['Beth', 'Charlie']) {
+    await form.node.at(path).input(name, false);
+    await tick();
+    expect(form.node.at(path).value).toBe(name);
+    expect(host.querySelector('output').textContent).toBe(name);
+  }
+});
+
 it('updates hosted View props when a schema data object is mutated in place', () => {
   const Show = View.extend({
     template: ({label}) => `<output>${label}</output>`,

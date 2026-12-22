@@ -73,7 +73,11 @@ show the View returned by `form.schema(fragment)` in an ordinary Region.
 
 In an attached form's schema fragment, `$values` reads the whole form and
 `$value` reads the group or row that owns the fragment. Both follow committed
-edits on the shared FormKit node tree. For a View with a `questions` Region:
+edits on the shared FormKit node tree. Prefer scalar or flat object props for
+hosted Views: nested object props can require rebuilding the View when their
+expressions are reevaluated, even if the particular value used by the View has
+not changed. Pass only the values the View needs to preserve its local state
+when unrelated fields change. For a View with a `questions` Region:
 
 ```js
 const clinical = profile.form.group('clinical');
