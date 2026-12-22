@@ -1,0 +1,25 @@
+config/api-contracts/inventory.json
+  s_51df3fffed6487::t_be9c94f31454b6 12623
+src/mixins/delegate-entity-events.ts
+  s_51df3fffed6487::t_81ed4079d6eac8 27-28,33,39-40,45,51,53-60
+test/unit/entity-event-rebinding.spec.js
+  s_51df3fffed6487::t_108b48659d562c 92-162
+tools/eslint/framework-contract.mjs
+  s_51df3fffed6487::t_944cf8249781a7 14,18,22,25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "b584a870c5240de456d2d3a4da9b94da1b0de634",
+  "prompts": {},
+  "sessions": {
+    "s_51df3fffed6487": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4e069b77-4bbe-4518-93e1-61eb6195b1ec",
+        "model": "unknown"
+      },
+      "human_author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
