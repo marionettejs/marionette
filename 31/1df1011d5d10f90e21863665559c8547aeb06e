@@ -1,0 +1,24 @@
+config/api-contracts/inventory.json
+  h_0f06c286dda36f 4,12607,12664,12689,12714
+config/api-contracts/semantics.json
+  h_0f06c286dda36f 2681,2741-2752,4548,4607-4618
+docs/api/shared/events.md
+  h_0f06c286dda36f 34,38
+packages/utils/src/events.ts
+  h_0f06c286dda36f 207,227-246,344-345,347-350,388-391
+test/unit/application-view-events.spec.js
+  h_0f06c286dda36f 194-204
+test/unit/events-iteration.spec.js
+  h_0f06c286dda36f 190-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "311df1011d5d10f90e21863665559c8547aeb06e",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
