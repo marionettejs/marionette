@@ -238,6 +238,10 @@
       "title": "replacement Regions release detached children without disturbing a later owner"
     },
     {
+      "file": "ownership-boundaries.spec.mjs",
+      "title": "replacement Regions detach outgoing and self-destroyed children once while in the DOM"
+    },
+    {
       "file": "development-kit.spec.mjs",
       "title": "installed TypeScript consumer fixture releases old owners across repeated Vite edits"
     },
