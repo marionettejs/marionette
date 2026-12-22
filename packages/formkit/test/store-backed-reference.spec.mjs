@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, it, vi } from 'vitest';
+import { expect, it, onTestFinished, vi } from 'vitest';
 import { createStore, mountEditor } from './fixtures/store-backed-reference.mjs';
 import { testHost, testResource } from './fixtures/test-resources.mjs';
 
@@ -106,4 +106,59 @@ it('cancels store subscription, pending projection and app queue on destruction'
   expect(store.rows[0].name).toBe('Ada');
   expect(save).not.toHaveBeenCalled();
   expect(errors).not.toHaveBeenCalled();
+});
+
+it('keeps one store subscription across an explicit rerender and removes it on teardown', async() => {
+  const store = createStore();
+  const subscribe = vi.spyOn(store, 'subscribe');
+  const host = testHost();
+  const region = testResource(mountEditor(host, store, vi.fn()));
+  const editor = region.currentView;
+  editor.render();
+  expect(subscribe).toHaveBeenCalledTimes(1);
+  const project = vi.spyOn(editor.projection, 'request');
+  store.update(store.rows[0], 'name', 'Changed');
+  await editor.projection.flush();
+  expect(project).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('.rows input').value).toBe('Changed');
+  region.empty();
+  store.update(store.rows[0], 'name', 'Later');
+  expect(project).toHaveBeenCalledTimes(1);
+});
+
+it('deliberately discards a queued note edit on hide without removing the stored value', async() => {
+  vi.useFakeTimers();
+  onTestFinished(() => vi.useRealTimers());
+  const { host, store, editor } = setup();
+  type(host.querySelector('.note input'), 'Unsaved local edit');
+  await vi.advanceTimersByTimeAsync(20);
+  await editor.form.whenPendingEditsSettled();
+  expect(store.details.note).toBe('Call first');
+  store.setShowNote(false);
+  await vi.advanceTimersByTimeAsync(20);
+  await editor.projection.flush();
+  expect(store.details.note).toBe('Call first');
+  expect(editor.form.getValues().details).toEqual({});
+  store.setShowNote(true);
+  await editor.projection.flush();
+  expect(host.querySelector('.note input').value).toBe('Call first');
+});
+
+it('handles a native submit canceled by destruction without a late save or error', async() => {
+  const { host, region, save, errors } = setup();
+  type(host.querySelector('.rows input'), 'Canceled');
+  host.querySelector('button').click();
+  region.empty();
+  await new Promise(resolve => setTimeout(resolve, 40));
+  expect(save).not.toHaveBeenCalled();
+  expect(errors).not.toHaveBeenCalled();
+});
+
+it('reports an actual submit failure from the native event handler once', async() => {
+  const host = testHost();
+  const failure = new Error('Save failed');
+  const errors = vi.fn();
+  testResource(mountEditor(host, createStore(), () => { throw failure; }, errors));
+  host.querySelector('button').click();
+  await vi.waitFor(() => expect(errors).toHaveBeenCalledExactlyOnceWith(failure));
 });

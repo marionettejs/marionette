@@ -378,7 +378,7 @@ export function mountEditor(host, store, onSave, onError = console.error) {
       this.list.follow(rows);
       this.showChildView('rows', rows);
       this.syncNote();
-      this.stopStore = store.subscribe(() => {
+      this.stopStore ??= store.subscribe(() => {
         this.syncNote();
         void this.projection.request();
       });
@@ -392,6 +392,7 @@ export function mountEditor(host, store, onSave, onError = console.error) {
         }));
       } else if (!store.showNote && region.hasView()) {
         region.empty();
+        // This app discards unsaved edits when the note is hidden.
         this.pending.delete(store.details);
       }
     },
@@ -409,9 +410,18 @@ export function mountEditor(host, store, onSave, onError = console.error) {
     async save(event) {
       event.preventDefault();
       // Wait for Core facts, flush the app queue in read(), then validate and submit.
-      await this.projection.flush();
-      await this.form.whenPendingEditsSettled();
-      return this.form.submit(event);
+      try {
+        await this.projection.flush();
+      } catch {
+        // The projection reports failures through onError; disposal cancels it.
+        return;
+      }
+      try {
+        await this.form.whenPendingEditsSettled();
+        await this.form.submit(event);
+      } catch (error) {
+        if (error?.name !== 'AbortError') { onError(error); }
+      }
     },
 
     onBeforeDestroy() {
@@ -449,7 +459,11 @@ editor.destroy();
   changed. Retire the mapping with the row View.
 - Do not project the entire store: the hidden note stays in application state
   but is omitted from the replaced `details` branch. Mount/unmount the field
-  before requesting projection; a projection does not change declarations.
+  before requesting projection; a projection does not change declarations. In
+  this example, hiding the note discards its uncommitted local edit; the last
+  stored value remains available if the field is shown again. If your app must
+  save before hiding, settle Core and drain the app queue before changing
+  the structure.
 - Projected commits can still reach observers with `source: 'programmatic'`
   despite `notify:false`. Reset also has its own source. Treat `unknown` as
   an app policy, not a claim that the origin was a human.
