@@ -5270,7 +5270,8 @@
       "diagnostics": [
         "MN0003",
         "MN0007",
-        "MN0031"
+        "MN0031",
+        "MN0041"
       ],
       "docs": [
         {
@@ -5363,6 +5364,10 @@
         {
           "file": "test/unit/application-root-view.spec.js",
           "title": "shows and reads its selected View"
+        },
+        {
+          "file": "test/unit/application-root-view.spec.js",
+          "title": "reports a missing root Region only when there is a View to show"
         },
         {
           "file": "test/unit/application-root-view.spec.js",
