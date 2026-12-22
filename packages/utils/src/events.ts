@@ -87,10 +87,6 @@ interface NormalizedEvent {
   context?: unknown;
 }
 
-interface ListeningEvent extends NormalizedEvent {
-  listener: Listening;
-}
-
 const objectKeys = Object.keys;
 let listening: Listening | undefined;
 
@@ -208,9 +204,7 @@ const getListener = function(obj: Source, listenerObj: EventState): Listening {
   return listener;
 };
 
-const listenToApi = function({ name, callback, context, listener }: ListeningEvent) {
-  if (!callback) { return; }
-
+const listenToApi = function(name: NormalizedEvent['name'], callback: EventCallback, context: unknown, listener: Listening) {
   const previousListening = listening;
   listening = listener;
   try {
@@ -327,10 +321,13 @@ const Events = {
   listenTo(this: EventState, obj: Source | null | undefined, name: string | EventMap, callback?: EventCallback) {
     if (!obj) { return this; }
 
-    const listener = getListener(obj, this);
-    const eventArgs = buildEventArgs(name, callback, this, listener) as ListeningEvent[];
+    const eventArgs = buildEventArgs(name, callback, this) as NormalizedEvent[];
+    let listener: Listening | undefined;
     for (let index = 0, length = eventArgs.length; index < length; index++) {
-      listenToApi(eventArgs[index]);
+      const args = eventArgs[index];
+      if (!args.callback) { continue; }
+      listener ??= getListener(obj, this);
+      listenToApi(args.name, args.callback, this, listener);
     }
 
     return this;

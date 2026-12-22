@@ -187,6 +187,24 @@ describe('Events owned iteration', function() {
       expect(wrapped.size).toBe(0);
     });
 
+    it('does not retain a source when no callbacks were registered', function() {
+      const listener = createEmitter();
+      const target = { on: vi.fn(), off: vi.fn() };
+      listener.listenTo(target, {});
+      listener.listenToOnce(target, {});
+      listener.listenTo(target, 'event');
+      expect(target.on).not.toHaveBeenCalled();
+      listener.stopListening(target);
+      expect(target.off).not.toHaveBeenCalled();
+
+      const callback = vi.fn();
+      listener.listenTo(target, 'event', callback);
+      listener.listenTo(target, {});
+      listener.listenToOnce(target, {});
+      listener.stopListening(target, 'event', callback);
+      expect(target.off).toHaveBeenCalledExactlyOnceWith('event', callback, listener);
+    });
+
     it('removes only the selected external event before final cleanup', function() {
       const listener = createEmitter();
       const target = { on: vi.fn(), off: vi.fn() };
