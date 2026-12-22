@@ -46,6 +46,8 @@ No routine browser directive was removed merely to reduce bundle size. SSR/polyf
 - `styleMap` normalizes camelCase names for CSSOM `!important` updates. `classMap`
   consistently uses only own enumerable keys. `range` throws for a zero step
   rather than yielding indefinitely or silently producing an empty range.
+- `ref` clears a replaced ref only while it still holds that directive's element,
+  so swapping refs between elements in one render keeps the newer assignment.
 - Template preparation recognizes abrupt empty HTML comments (`<!-->` and
   `<!--->`) as closed comments. Runtime diagnostics provide package-specific
   guidance without linking users to Lit's diagnostic pages; upstream attribution
