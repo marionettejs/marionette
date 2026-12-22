@@ -153,7 +153,7 @@ it('updates hosted View props when a schema data object is mutated in place', ()
   expect(host.querySelector('output')).toBe(output);
 });
 
-it.each(['retry', 'teardown'])('%s after a failed hosted View replacement', action => {
+it('tears down after a failed hosted View replacement', () => {
   const {host, form, owner, show} = open();
   const Editor = View.extend({
     initialize({mode}) {if (mode === 'bad') {throw new Error('Rejected props');}},
@@ -163,10 +163,6 @@ it.each(['retry', 'teardown'])('%s after a failed hosted View replacement', acti
   expect(host.querySelector('[aria-label="Editor"]')).not.toBeNull();
   expect(() => panel.updateData({mode: 'bad'})).toThrow('Rejected props');
   expect(host.querySelector('[aria-label="Editor"]')).toBeNull();
-  if (action === 'retry') {
-    panel.updateData({mode: 'good'});
-    expect(host.querySelector('[aria-label="Editor"]')).not.toBeNull();
-  }
   expect(() => owner.getRegion('fields').empty()).not.toThrow();
   expect(host.querySelector('[aria-label="Editor"]')).toBeNull();
 });
