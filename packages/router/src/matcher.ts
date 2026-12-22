@@ -25,7 +25,8 @@ function joinPaths(parentPath: string, path: string) {
   if (path.startsWith('/')) {return normalizePath(path);}
   // A leading brace group can own its joining slash, including optional ones.
   const parent = parentPath === '/' ? '' : parentPath;
-  return path.startsWith('{/') ? normalizePathname(`${ parent }${ path }`) : normalizePath(`${ parent }/${ path }`);
+  const separator = path.startsWith('{/') ? '' : '/';
+  return normalizePathname(`${ parent }${ separator }${ path }`);
 }
 
 /* Route ordering: specificity first, then mount and definition order. */
