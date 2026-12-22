@@ -76,7 +76,7 @@ it('rejects duplicate siblings across direct and schema Regions without disturbi
   input.setSelectionRange(1, 5);
   const duplicate = form.field({ name: 'schemaField' });
   try {
-    expect(() => view.showChildView('extra', duplicate)).toThrow(/Duplicate field "schemaField"/);
+    expect(() => view.showChildView('extra', duplicate)).toThrow(/Duplicate name "schemaField": already used by a field/);
     expect(form.node.at('answer')).toBe(answer);
     expect(document.activeElement).toBe(input);
     expect([input.selectionStart, input.selectionEnd]).toEqual([1, 5]);

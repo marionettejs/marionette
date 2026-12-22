@@ -11,15 +11,10 @@ function nodePath(structures, parent, name) {
   return JSON.stringify(path.reverse().join('.'));
 }
 
-function declaration(node) {
-  const label = node?.props.label, id = node?.props.id;
+function fieldDetails(node) {
+  const {label, id} = node.props;
   return (typeof label === 'string' && label ? ` ${JSON.stringify(label)}` : '') +
     (typeof id === 'string' && id ? ` (#${id})` : '');
-}
-
-function describeRowKey(key) {
-  if ((typeof key === 'object' && key !== null) || typeof key === 'function') {return '(object identity)';}
-  return typeof key === 'string' ? JSON.stringify(key) : String(key);
 }
 
 function createNativeFormAdapter() {
@@ -40,8 +35,9 @@ function createNativeFormAdapter() {
       if (!names) {names = new Set();namesByParent.set(parent,names);}
       if (names.has(name)) {
         const existing = parent.children.find(node => String(node.name) === name);
-        const kind = existing?.type === 'group' || existing?.type === 'list' ? existing.type : 'field';
-        throw new TypeError(`Duplicate ${kind} ${nodePath(structures,parent,name)}: already declared${declaration(existing)}. Empty or destroy the first owner, or use another name.`);
+        const kind = existing?.type === 'input' ? 'field' : existing?.type;
+        const conflict = kind ? `already used by a ${kind}${kind === 'field' ? fieldDetails(existing) : ''}` : 'already in use';
+        throw new TypeError(`Duplicate name ${nodePath(structures,parent,name)}: ${conflict}. Reuse or release the first declaration, or choose another name.`);
       }
       names.add(name);
       return () => names.delete(name);
@@ -152,7 +148,8 @@ function createNativeFormAdapter() {
             validateOwner(owner);
             const existing = rows.get(key);
             if (existing) {
-              throw new Error(`Duplicate form row key ${describeRowKey(key)} in list ${nodePath(structures,list)}: already declared${declaration(existing.node)}. Empty or destroy the first row owner, or use another key.`);
+              const description = Object(key) === key ? '(model or object)' : typeof key === 'string' ? JSON.stringify(key) : String(key);
+              throw new Error(`Duplicate form row key ${description} in list ${nodePath(structures,list)}: already used at index ${existing.node.index}. Empty or destroy the first row owner, or use another key.`);
             }
             if (key == null) {throw new Error('Form rows need a model or an explicit key');}
             const row = createStructure(list,{type: 'group',defaultValue,index,preserve},{});
