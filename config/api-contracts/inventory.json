@@ -12579,7 +12579,7 @@
     "packages/router/src/drivers/memory.ts": "3b514c1e50d1e74059ee1a716fe223f914f9243e822507ce3eedbe7bba3bb23c",
     "packages/router/src/drivers/navigation.ts": "da7c760d28b10e5c2e8702926985a0c3dd7a7418f7b56e377400dd17aa13de29",
     "packages/router/src/index.ts": "147ef5bc65a5313aa1e516cd8c710c61a43b4c7deeee6f14df167960bdebf473",
-    "packages/router/src/matcher.ts": "1d7b9e1f105e4be44306594ebd81973bfd101ee34250bcdaf0b165ba0583ffbf",
+    "packages/router/src/matcher.ts": "0f34493f4a88c74fad4d791efd007ad800f9d191da9a08fa86760cd7d4243077",
     "packages/router/src/pattern.ts": "c35c5947becea43013944725d9a249605442265d8f82ccd8f36a93fb4c01ba08",
     "packages/router/src/query.ts": "c0f7a9f45401991472cabf707724c491ea056b302fce522fb2c7ce48c6cd7417",
     "packages/router/src/route-application.ts": "c0ebd846e189a0b54e9e7231fee8a6ca3d493248a4bc256f77b65086e75db835",
