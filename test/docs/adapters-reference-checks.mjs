@@ -33,6 +33,34 @@ assert.equal(view.el.textContent, 'Archive');
 actor.stop();
 `,
   'packages-adapters-3': `
+const pay = view.getUI('pay')[0];
+assert.equal(pay.disabled, true);
+const observer = new window.MutationObserver(() => {});
+observer.observe(pay, { attributes: true, attributeFilter: ['disabled'] });
+actor.send({ type: 'amount', amount: 20 });
+assert.equal(actor.getSnapshot().context.amount, 20);
+assert.equal(view.getUI('pay')[0], pay);
+assert.equal(observer.takeRecords().length, 0);
+actor.send({ type: 'finish' });
+assert.equal(view.getUI('pay')[0], pay);
+assert.equal(pay.disabled, false);
+assert.equal(observer.takeRecords().length, 1);
+view.render();
+const replacement = view.getUI('pay')[0];
+assert.notEqual(replacement, pay);
+actor.send({ type: 'submit' });
+assert.equal(replacement.disabled, true);
+view.render();
+const disabledReplacement = view.getUI('pay')[0];
+assert.equal(disabledReplacement.disabled, true);
+observer.disconnect();
+view.destroy();
+actor.send({ type: 'finish' });
+assert.equal(actor.getSnapshot().status, 'active');
+assert.equal(disabledReplacement.disabled, true);
+actor.stop();
+`,
+  'packages-adapters-4': `
 const litRoot = lit.el;
 const litParagraph = lit.el.querySelector('p');
 lit.message = 'Updated';
@@ -49,7 +77,7 @@ assert.equal(morph.el.querySelector('p'), morphParagraph);
 assert.equal(morphParagraph.textContent, 'Updated');
 lit.destroy(); morph.destroy();
 `,
-  'packages-adapters-4': `
+  'packages-adapters-5': `
 assert.ok(button instanceof $);
 assert.equal(button.attr('aria-label'), 'Open details');
 let calls = 0;
@@ -63,7 +91,7 @@ assert.equal(view.el.firstChild, button[0]);
 button.off();
 view.destroy();
 `,
-  'packages-adapters-6': `
+  'packages-adapters-7': `
 assert.equal(view.el.textContent, 'Archive!');
 assert.equal(SkeletorApi.get(model, 'label'), 'Archive!');
 assert.equal(SkeletorApi.has(model, 'label'), true);
@@ -79,7 +107,7 @@ view.destroy();
 model.attrs.title = 'Still alive';
 assert.equal(model.get('title'), 'Still alive');
 `,
-  'packages-adapters-5': `
+  'packages-adapters-6': `
 assert.equal(buttons.length, 1);
 assert.equal(buttons[0].tagName, 'BUTTON');
 assert.equal(typeof actorApi.subscribe, 'function');
