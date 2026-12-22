@@ -2387,6 +2387,22 @@
         },
         {
           "file": "test/unit/collection-view/collection-view-deferred-lifecycle.spec.js",
+          "title": "does not repeat attachment when a row sorts its list during attachment"
+        },
+        {
+          "file": "test/browser/collection-deferred-lifecycle.spec.mjs",
+          "title": "sorting from a row attachment keeps pending rows connected without repeated hooks"
+        },
+        {
+          "file": "test/unit/collection-view/collection-view-deferred-lifecycle.spec.js",
+          "title": "attaches an ordinary row only after insertion when add:child mounts the list"
+        },
+        {
+          "file": "test/browser/collection-deferred-lifecycle.spec.mjs",
+          "title": "ordinary rows initialize focus only after insertion when add:child mounts the list"
+        },
+        {
+          "file": "test/unit/collection-view/collection-view-deferred-lifecycle.spec.js",
           "title": "keeps deferred rows inactive when adoption notifications mount the list"
         },
         {

@@ -72,6 +72,53 @@ test('deferred fresh rows initialize focus and listeners only after insertion', 
   await checkDeferredRow(page, false);
 });
 
+test('sorting from a row attachment keeps pending rows connected without repeated hooks', async({ page }) => {
+  const result = await page.evaluate(async() => {
+    const { CollectionView, Region, View } = await import('marionette');
+    const before = [];
+    const attached = [];
+    let list;
+    const Row = View.extend({
+      tagName: 'button',
+      template(data) { return String(data.id); },
+      onBeforeAttach() { before.push(this.model.id); },
+      onAttach() {
+        attached.push([this.model.id, this.el.isConnected]);
+        if (this.model.id === 1) {
+          list.setComparator(view => -view.model.id);
+        }
+      }
+    });
+    list = new CollectionView({ collection: [{ id: 1 }, { id: 2 }, { id: 3 }], childView: Row });
+    const region = new Region({ el: '#content' });
+    try {
+      region.show(list);
+      return { before, attached, order: list.el.textContent };
+    } finally { region.destroy(); list.destroy(); }
+  });
+  assert.deepEqual(result, { before: [1, 2, 3], attached: [[1, true], [2, true], [3, true]], order: '321' });
+});
+
+test('ordinary rows initialize focus only after insertion when add:child mounts the list', async({ page }) => {
+  const result = await page.evaluate(async() => {
+    const { CollectionView, Region, View } = await import('marionette');
+    const attaches = [];
+    const Row = View.extend({
+      tagName: 'button', template: () => 'Action',
+      onAttach() { attaches.push(this.el.isConnected); this.el.focus(); }
+    });
+    const list = new CollectionView().render();
+    const row = new Row();
+    const region = new Region({ el: '#content' });
+    try {
+      list.once('add:child', () => { region.show(list); });
+      list.addChildView(row);
+      return { attaches, focused: document.activeElement === row.el };
+    } finally { region.destroy(); list.destroy(); row.destroy(); }
+  });
+  assert.deepEqual(result, { attaches: [true], focused: true });
+});
+
 test('deferred rows stay inactive when adoption notifications mount the list', async({ page }) => {
   await checkDeferredRow(page, false, true);
 });
