@@ -1,6 +1,5 @@
-import { readFileSync } from 'node:fs';
-import { expect, it, onTestFinished, vi } from 'vitest';
-import { createStore, mountEditor } from './fixtures/store-backed-reference.mjs';
+import { expect, it, vi } from 'vitest';
+import { createStore, mountEditor } from 'virtual:formkit-store-example';
 import { testHost, testResource } from './fixtures/test-resources.mjs';
 
 function setup() {
@@ -17,15 +16,9 @@ function type(input, value) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-it('keeps the executable reference identical to the shipped guide', () => {
-  const guide = readFileSync('guide.md', 'utf8');
-  const reference = readFileSync('test/fixtures/store-backed-reference.mjs', 'utf8');
-  expect(guide).toContain(`\`\`\`js\n${reference}\`\`\``);
-});
-
 it('reorders before projection and retains the edited row, value and control', async() => {
   const { store, host, editor, save, errors } = setup();
-  const [a, b] = host.querySelectorAll('.rows input');
+  const [a, b] = host.querySelectorAll('.rows .name input');
   const [aNode, bNode] = editor.list.node.children;
   a.focus();
   // The fact captures the old position on commit, then the store reorders
@@ -43,21 +36,21 @@ it('reorders before projection and retains the edited row, value and control', a
   await editor.form.whenPendingEditsSettled();
   await editor.projection.flush();
   expect(facts.find(fact => fact.source === 'unknown' && fact.node === name)?.path).toEqual(['people', 0, 'name']);
-  expect([...host.querySelectorAll('.rows input')]).toEqual([b, a]);
+  expect([...host.querySelectorAll('.rows .name input')]).toEqual([b, a]);
   expect(editor.list.node.children).toEqual([bNode, aNode]);
   expect([b.value, a.value]).toEqual(['Bennett', 'Ada revised']);
   expect(store.rows.map(record => [record.id, record.name])).toEqual([['b', 'Bennett'], ['a', 'Ada revised']]);
   expect([a.selectionStart, a.selectionEnd]).toEqual([1, 3]);
   host.querySelector('button').click();
   await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-  expect(save.mock.calls[0][0]).toEqual({ people: [{ name: 'Bennett' }, { name: 'Ada revised' }], details: { note: 'Call first' } });
+  expect(save.mock.calls[0][0]).toEqual({ people: [{ name: 'Bennett', role: 'Peer' }, { name: 'Ada revised', role: 'Lead' }], details: { note: 'Call first' } });
   expect(errors).not.toHaveBeenCalled();
 });
 
 it('omits inactive values and never echoes incoming programmatic edits', async() => {
   const { store, host, editor, save } = setup();
   const write = vi.spyOn(store, 'update');
-  const input = host.querySelector('.rows input');
+  const input = host.querySelector('.rows .name input');
   input.focus();
   input.setSelectionRange(1, 2);
   store.update(store.rows[1], 'name', 'Bennett');
@@ -76,7 +69,7 @@ it('omits inactive values and never echoes incoming programmatic edits', async()
 
 it('submits the latest edit immediately and preserves required validation', async() => {
   const { host, store, save, editor } = setup();
-  const input = host.querySelector('.rows input');
+  const input = host.querySelector('.rows .name input');
   type(input, '');
   host.querySelector('button').click();
   await vi.waitFor(() => {
@@ -91,12 +84,11 @@ it('submits the latest edit immediately and preserves required validation', asyn
   expect(store.rows[0].name).toBe('Now');
 });
 
-it('cancels store subscription, pending projection and app queue on destruction', async() => {
+it('cancels store subscription, pending projection and uncommitted edits on destruction', async() => {
   const { host, store, editor, region, save, errors } = setup();
   const write = vi.spyOn(store, 'update');
-  const input = host.querySelector('.rows input');
+  const input = host.querySelector('.rows .name input');
   type(input, 'Do not persist');
-  await editor.form.whenPendingEditsSettled();
   const projection = editor.projection.request().catch(error => error);
   region.empty();
   expect(await projection).toMatchObject({ name: 'AbortError' });
@@ -120,33 +112,41 @@ it('keeps one store subscription across an explicit rerender and removes it on t
   store.update(store.rows[0], 'name', 'Changed');
   await editor.projection.flush();
   expect(project).toHaveBeenCalledTimes(1);
-  expect(host.querySelector('.rows input').value).toBe('Changed');
+  expect(host.querySelector('.rows .name input').value).toBe('Changed');
   region.empty();
   store.update(store.rows[0], 'name', 'Later');
   expect(project).toHaveBeenCalledTimes(1);
 });
 
-it('deliberately discards a queued note edit on hide without removing the stored value', async() => {
-  vi.useFakeTimers();
-  onTestFinished(() => vi.useRealTimers());
-  const { host, store, editor } = setup();
-  type(host.querySelector('.note input'), 'Unsaved local edit');
-  await vi.advanceTimersByTimeAsync(20);
+it('preserves committed hidden data without including it in the payload', async() => {
+  const { host, store, editor, save } = setup();
+  type(host.querySelector('.note input'), 'Updated note');
   await editor.form.whenPendingEditsSettled();
-  expect(store.details.note).toBe('Call first');
+  expect(store.details.note).toBe('Updated note');
   store.setShowNote(false);
-  await vi.advanceTimersByTimeAsync(20);
   await editor.projection.flush();
-  expect(store.details.note).toBe('Call first');
   expect(editor.form.getValues().details).toEqual({});
+  host.querySelector('button').click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(save.mock.calls[0][0].details).toEqual({});
   store.setShowNote(true);
   await editor.projection.flush();
-  expect(host.querySelector('.note input').value).toBe('Call first');
+  expect(host.querySelector('.note input').value).toBe('Updated note');
+});
+
+it('writes multiple edited fields on one record independently', async() => {
+  const { host, save, store } = setup();
+  type(host.querySelector('.rows .name input'), 'Updated name');
+  type(host.querySelector('.rows .role input'), 'Updated role');
+  host.querySelector('button').click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect(store.rows[0]).toEqual({ id: 'a', name: 'Updated name', role: 'Updated role' });
+  expect(save.mock.calls[0][0].people[0]).toEqual({ name: 'Updated name', role: 'Updated role' });
 });
 
 it('handles a native submit canceled by destruction without a late save or error', async() => {
   const { host, region, save, errors } = setup();
-  type(host.querySelector('.rows input'), 'Canceled');
+  type(host.querySelector('.rows .name input'), 'Canceled');
   host.querySelector('button').click();
   region.empty();
   await new Promise(resolve => setTimeout(resolve, 40));
@@ -154,9 +154,8 @@ it('handles a native submit canceled by destruction without a late save or error
   expect(errors).not.toHaveBeenCalled();
 });
 
-it('reports an actual submit failure from the native event handler once', async() => {
+it.each([new Error('Save failed'), new DOMException('Save aborted', 'AbortError')])('reports a live submit failure once: %s', async(failure) => {
   const host = testHost();
-  const failure = new Error('Save failed');
   const errors = vi.fn();
   testResource(mountEditor(host, createStore(), () => { throw failure; }, errors));
   host.querySelector('button').click();

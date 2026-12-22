@@ -262,10 +262,8 @@ For repeatable rows, let a CollectionView own the row Views and call
 `list.follow(collectionView)` before showing it.
 
 This example uses a tiny in-memory store to make ordering and ownership
-explicit. It batches local store writes briefly; a real application can use
-its existing store and queue instead. Here a pending local edit wins over an
-incoming value for the same field. Other conflict policies belong in the app.
-The store delivers structural changes synchronously before notifying the
+explicit. Commit facts update the store directly; the projection coalesces
+incoming changes. The store delivers structural changes synchronously before notifying the
 projection; its records keep their identity as they move. No extra FormKit
 binding or row reconciler is needed.
 
@@ -275,7 +273,7 @@ import { attachFormKit } from '@mnjs/formkit';
 
 // A small application store, not a FormKit binding API.
 export function createStore() {
-  const rows = [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Ben' }];
+  const rows = [{ id: 'a', name: 'Ada', role: 'Lead' }, { id: 'b', name: 'Ben', role: 'Peer' }];
   const details = { note: 'Call first' };
   const changes = new Set();
   const rowChanges = new Set();
@@ -326,31 +324,20 @@ export function mountEditor(host, store, onSave, onError = console.error) {
       this.list = this.form.list('people');
       this.details = this.form.group('details');
       this.records = new Map();
-      this.pending = new Map();
       this.stopCommits = this.form.observeFieldCommits(fact => {
         // Unknown is not proof of user origin. This app accepts it for these
         // ordinary inputs and ignores reset, projected writes and no-op commits.
         if (!fact.changed || fact.source !== 'unknown') { return; }
-        const record = this.records.get(fact.node.parent);
-        if (record) {
-          this.pending.set(record, fact.value);
-        } else if (fact.node.parent === this.details.node && store.showNote) {
-          this.pending.set(store.details, fact.value);
-        }
-        // Example of an app-owned deferred store write.
-        if (this.pending.size && this.timer === undefined) {
-          this.timer = setTimeout(() => this.flushEdits(), 20);
-        }
+        const record = this.records.get(fact.node.parent) ??
+          (fact.node.parent === this.details.node && store.showNote ? store.details : undefined);
+        if (record) { store.update(record, fact.node.name, fact.value); }
       });
       this.projection = this.form.createValueProjection({
         merge: false,
-        read: () => {
-          this.flushEdits();
-          return {
-            people: store.rows.map(({ name }) => ({ name })),
-            details: store.showNote ? { note: store.details.note } : {},
-          };
-        },
+        read: () => ({
+          people: store.rows.map(({ name, role }) => ({ name, role })),
+          details: store.showNote ? { note: store.details.note } : {},
+        }),
         onError,
       });
     },
@@ -358,8 +345,8 @@ export function mountEditor(host, store, onSave, onError = console.error) {
     onRender() {
       const editor = this;
       const Row = View.extend({
-        template: () => '<div class="name"></div>',
-        regions: { name: '.name' },
+        template: () => '<div class="name"></div><div class="role"></div>',
+        regions: { name: '.name', role: '.role' },
         initialize() {
           this.row = editor.list.row(this, this.model.id);
           editor.records.set(this.row.node, this.model);
@@ -368,6 +355,9 @@ export function mountEditor(host, store, onSave, onError = console.error) {
           this.showChildView('name', this.row.field({
             name: 'name', label: 'Name', validation: 'required',
             defaultValue: this.model.name,
+          }));
+          this.showChildView('role', this.row.field({
+            name: 'role', label: 'Role', defaultValue: this.model.role,
           }));
         },
         onBeforeDestroy() {
@@ -392,24 +382,12 @@ export function mountEditor(host, store, onSave, onError = console.error) {
         }));
       } else if (!store.showNote && region.hasView()) {
         region.empty();
-        // This app discards unsaved edits when the note is hidden.
-        this.pending.delete(store.details);
-      }
-    },
-
-    flushEdits() {
-      clearTimeout(this.timer);
-      this.timer = undefined;
-      const edits = [...this.pending];
-      this.pending.clear();
-      for (const [record, value] of edits) {
-        store.update(record, record === store.details ? 'note' : 'name', value);
       }
     },
 
     async save(event) {
       event.preventDefault();
-      // Wait for Core facts, flush the app queue in read(), then validate and submit.
+      // Wait for Core facts and projection, then validate and submit.
       try {
         await this.projection.flush();
       } catch {
@@ -420,7 +398,7 @@ export function mountEditor(host, store, onSave, onError = console.error) {
         await this.form.whenPendingEditsSettled();
         await this.form.submit(event);
       } catch (error) {
-        if (error?.name !== 'AbortError') { onError(error); }
+        if (!this.isDestroyed()) { onError(error); }
       }
     },
 
@@ -428,8 +406,6 @@ export function mountEditor(host, store, onSave, onError = console.error) {
       this.stopStore?.();
       this.stopCommits();
       this.projection.dispose();
-      clearTimeout(this.timer);
-      this.pending.clear();
     },
   });
 
@@ -456,22 +432,21 @@ editor.destroy();
 
 - Never send a positional field path back to the store after a reorder. The
   fact's parent Core node identifies the retained row, even if its index has
-  changed. Retire the mapping with the row View.
+  changed. Use the field node's name to update the correct property within
+  that record. Retire the mapping with the row View.
 - Do not project the entire store: the hidden note stays in application state
   but is omitted from the replaced `details` branch. Mount/unmount the field
-  before requesting projection; a projection does not change declarations. In
-  this example, hiding the note discards its uncommitted local edit; the last
-  stored value remains available if the field is shown again. If your app must
-  save before hiding, settle Core and drain the app queue before changing
-  the structure.
+  before requesting projection; a projection does not change declarations.
+  Already committed values stay in the store and are available when the field
+  is shown again. If your app must keep edits still pending in Core before hiding,
+  settle Core input before changing the structure.
 - Projected commits can still reach observers with `source: 'programmatic'`
   despite `notify:false`. Reset also has its own source. Treat `unknown` as
   an app policy, not a claim that the origin was a human.
 - Before submit, await the projection (which first settles Core input);
-  drain any app-owned deferred queue before reading store values. Validate
-  with the normal form submit path. A Core fence does not itself drain an
-  application timer or await asynchronous validation.
+  if the app uses deferred store writes, drain that queue in the projection's
+  `read()` before reading store values. Own its conflict policy and cancel its
+  work on teardown. A Core fence does not drain app timers or await asynchronous
+  validation. Validate with the normal form submit path.
 - On destruction, stop the store subscription, commit observer, projection,
   and any app-owned pending work. The Region and CollectionView own their children.
-
-The executable reference is exercised by the FormKit package tests.
