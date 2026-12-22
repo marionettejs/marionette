@@ -449,3 +449,147 @@ store.setShowNote(false);
   validation. Validate with the normal form submit path.
 - On destruction, stop the store subscription, commit observer, projection,
   and any app-owned pending work. The Region and CollectionView own their children.
+
+## Validate fields, project the submission payload
+
+**Avoid:** `ignore: true` on a field that must validate but should not be sent
+to your service. Ignored inputs are detached from the contributing Core tree:
+an empty required ignored field neither blocks form submission nor appears in
+the form's error summary. Its View still owns and destroys it.
+
+Keep required confirmation fields attached, then choose the business payload
+in the ordinary `onSubmit` callback. This example validates both fields but saves
+only the email. Run it using an empty `<main id="app"></main>` and call
+`mountReviewForm(document.querySelector('#app'), console.log)`.
+
+```js
+import { Region, View } from 'marionette';
+import { attachFormKit } from '@mnjs/formkit';
+
+export function mountReviewForm(host, onSave) {
+  const Review = View.extend({
+    tagName: 'form',
+    attributes: { novalidate: '' },
+    template: () => '<div class="email"></div><div class="confirmation"></div><div class="feedback"></div><button>Save</button>',
+    regions: { email: '.email', confirmation: '.confirmation', feedback: '.feedback' },
+    events: { submit: 'save' },
+
+    initialize() {
+      this.form = attachFormKit(this, {
+        onSubmit: async ({ email }) => {
+          this.form.setErrors([]);
+          try {
+            await onSave({ email });
+          } catch {
+            if (!this.isDestroyed()) { this.form.setErrors(['Save failed.']); }
+          }
+        },
+      });
+    },
+
+    onRender() {
+      this.showChildView('email', this.form.field({
+        name: 'email', label: 'Email', validation: 'required|email',
+      }));
+      this.showChildView('confirmation', this.form.field({
+        name: 'confirmation', label: 'Confirmation', validation: 'required',
+      }));
+      this.showChildView('feedback', this.form.schema([
+        { $cmp: 'FormKitMessages' },
+        { $cmp: 'FormKitSummary' },
+      ]));
+    },
+
+    save(event) {
+      return this.form.submit(event);
+    },
+  });
+
+  const region = new Region({ el: host });
+  region.show(new Review());
+  return region;
+}
+```
+
+When a conditional field is truly inactive, empty its owning Region or remove
+its schema declaration instead of setting `ignore` to bypass validation. If a
+store retains the old value, exclude that inactive value from its incoming
+projection as shown in [the store example](#synchronize-a-form-with-an-application-store).
+Do not rely on a detached Core node to participate in the root's validation.
+
+## Show errors and submit current edits
+
+**Avoid:** maintaining a second list of validation errors or using a stale
+`getValues()` snapshot captured before the user clicks Save.
+
+The review form above uses `FormKitSummary` and `FormKitMessages`. Submit with
+both fields empty: the summary links to each field and focuses its first
+error link. Clicking a link focuses that control; correcting it removes its
+local validation message. If the field is in a hidden tab, the application
+must reveal that tab before focusing the control. Tab and navigation policy
+are not part of FormKit.
+
+If a valid submission fails, report the service error through `setErrors`.
+Form-level errors appear in `FormKitMessages`; for field errors in a summary
+that has not yet opened, use `forceShow: true` when appropriate. Correcting a
+local validation error does not establish that a service failure is resolved.
+Clear or replace service errors on the appropriate retry or response, not on
+every input event.
+
+Ordinary `form.submit(event)` waits for Core input and validation. When using
+an external store, [flush the current projection and settle pending edits before
+submit](#synchronize-a-form-with-an-application-store), draining any app-owned
+queue in the projection's `read()`. Do not introduce a timer only to wait for a
+form to become valid.
+
+## Test the form through its controls
+
+**Avoid:** calling the save handler directly with constructed values or asserting
+that a private callback ran. Drive real inputs, click Save, and assert the
+visible errors, the payload and the mounted control identity instead.
+
+Save the [store-backed example](#synchronize-a-form-with-an-application-store)
+as `store-backed-form.js` and run this example with Vitest and a DOM environment.
+
+```js
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { createStore, mountEditor } from './store-backed-form.js';
+
+it('preserves a row draft through reorder, and submits active fields', async() => {
+  const host = document.body.appendChild(document.createElement('main'));
+  onTestFinished(() => host.remove());
+  const store = createStore();
+  const save = vi.fn();
+  const region = mountEditor(host, store, save);
+  onTestFinished(() => region.destroy());
+
+  const input = host.querySelector('.rows .name input');
+  input.focus();
+  input.value = 'Updated Ada';
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  store.reverse();
+  store.setShowNote(false);
+
+  host.querySelector('button').click();
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+  expect([...host.querySelectorAll('.rows .name input')][1]).toBe(input);
+  expect(document.activeElement).toBe(input);
+  expect(host.querySelector('.note input')).toBeNull();
+  expect(save.mock.calls[0][0]).toEqual({
+    people: [{ name: 'Ben', role: 'Peer' }, { name: 'Updated Ada', role: 'Lead' }],
+    details: {},
+  });
+
+  region.empty();
+  store.setShowNote(true);
+  expect(host.querySelector('input')).toBeNull();
+});
+```
+
+The store example already returns its owning Region, so register cleanup
+with the test runner as above. For a standalone View or Application class,
+use [`@mnjs/test` mounts and their awaited cleanup](https://github.com/marionettejs/marionette/tree/master/packages/test)
+when that package is installed. Check an invalid submit and correction as well
+as a successful one, and verify that later updates to a store cannot reach a
+destroyed screen. Keep the same controls and payload when comparing different
+renderers.
