@@ -43,8 +43,10 @@ This upgrade retains Backbone persistence. Change every Radio participant togeth
 
 ### Replace jQuery event assumptions
 
-Native delegated events require explicit cancellation. `getUI()` still returns a
-collection, so select its element before using DOM properties:
+Native delegated events require explicit cancellation. Descendant events must
+bubble to the root, except `focus` and `blur`, which use capture; see the
+[native DOM event contract](../api/shared/view-bindings.md#dom-events). `getUI()`
+still returns a collection, so select its element before using DOM properties:
 
 ```diff
  onSave(event) {
