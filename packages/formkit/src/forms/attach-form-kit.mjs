@@ -4,6 +4,24 @@ import { createFormSession, hasViewEventObserver } from './form-session.mjs';
 import { createNativeSubmit } from './submit.mjs';
 import { hostedViewFactories } from '../schema/section-renderer.mjs';
 
+// Build diagnostic context only after an existing ownership check fails.
+function nodePath(structures, parent, name) {
+  const path = name === undefined ? [] : [name];
+  for (let node = parent, owner; (owner = node.parent ?? structures.get(node)); node = owner) {path.push(node.name); }
+  return JSON.stringify(path.reverse().join('.'));
+}
+
+function declaration(node) {
+  const label = node?.props.label, id = node?.props.id;
+  return (typeof label === 'string' && label ? ` ${JSON.stringify(label)}` : '') +
+    (typeof id === 'string' && id ? ` (#${id})` : '');
+}
+
+function describeRowKey(key) {
+  if ((typeof key === 'object' && key !== null) || typeof key === 'function') {return '(object identity)';}
+  return typeof key === 'string' ? JSON.stringify(key) : String(key);
+}
+
 function createNativeFormAdapter() {
   const attached = new WeakSet(), fieldClasses = new WeakMap(), fragmentClasses = new WeakMap();
 
@@ -20,7 +38,11 @@ function createNativeFormAdapter() {
     const claimFieldName = (parent, name) => {
       let names = namesByParent.get(parent);
       if (!names) {names = new Set();namesByParent.set(parent,names);}
-      if (names.has(name)) {throw new TypeError('Unique sibling field names required: ' + name);}
+      if (names.has(name)) {
+        const existing = parent.children.find(node => String(node.name) === name);
+        const kind = existing?.type === 'group' || existing?.type === 'list' ? existing.type : 'field';
+        throw new TypeError(`Duplicate ${kind} ${nodePath(structures,parent,name)}: already declared${declaration(existing)}. Empty or destroy the first owner, or use another name.`);
+      }
       names.add(name);
       return () => names.delete(name);
     };
@@ -128,7 +150,10 @@ function createNativeFormAdapter() {
           row(owner, key = owner?.model, {defaultValue = {}, index, preserve} = {}) {
             if (!owner) {throw new TypeError('Form rows need a live Marionette child View');}
             validateOwner(owner);
-            if (rows.has(key)) {throw new Error('Duplicate form row key');}
+            const existing = rows.get(key);
+            if (existing) {
+              throw new Error(`Duplicate form row key ${describeRowKey(key)} in list ${nodePath(structures,list)}: already declared${declaration(existing.node)}. Empty or destroy the first row owner, or use another key.`);
+            }
             if (key == null) {throw new Error('Form rows need a model or an explicit key');}
             const row = createStructure(list,{type: 'group',defaultValue,index,preserve},{});
             rows.set(key, {owner, node: row});
