@@ -540,7 +540,9 @@ Object.assign(CollectionView.prototype, ViewMixin, {
       removedViews.push(view);
     }
 
-    for (const { model } of changes.added) {
+    for (const { model, key } of changes.added) {
+      // A collection event handler may already have rendered this key.
+      if (this._children.findByKey(key)) { continue; }
       const view = this._createChildView(model);
       this._addChild(view);
     }
