@@ -132,6 +132,50 @@ describe('CollectionView deferred child lifecycle', () => {
     }
   });
 
+  it('does not repeat attachment when a row sorts its list during attachment', () => {
+    for (const direction of [1, -1]) {
+      const before = [];
+      const attached = [];
+      let list;
+      const Row = View.extend({
+        template(data) { return String(data.id); },
+        onBeforeAttach() { before.push(this.model.id); },
+        onAttach() {
+          attached.push(this.model.id);
+          if (this.model.id === 1) {
+            list.setComparator(view => direction * view.model.id);
+          }
+        }
+      });
+      list = new CollectionView({ collection: [{ id: 1 }, { id: 2 }, { id: 3 }], childView: Row });
+      const region = mount();
+      try {
+        region.show(list);
+        expect(before).toEqual([1, 2, 3]);
+        expect(attached).toEqual([1, 2, 3]);
+        expect(list.el.textContent).toBe(direction === 1 ? '123' : '321');
+      } finally { region.destroy(); list.destroy(); }
+    }
+  });
+
+  it('attaches an ordinary row only after insertion when add:child mounts the list', () => {
+    const attached = vi.fn();
+    const Row = View.extend({ template: () => 'Row', onAttach() { attached(this.el.isConnected); } });
+    const row = new Row();
+    const list = new CollectionView().render();
+    const region = mount();
+    try {
+      list.once('add:child', () => { region.show(list); });
+      list.addChildView(row);
+      expect(row.isAttached()).toBe(true);
+      expect(row.el.isConnected).toBe(true);
+      expect(attached).toHaveBeenCalledExactlyOnceWith(true);
+    } finally {
+      list.destroy();
+      row.destroy();
+    }
+  });
+
   it('keeps deferred rows inactive when adoption notifications mount the list', () => {
     for (const mountBeforeAdoption of [false, true]) {
       const attach = vi.fn();
