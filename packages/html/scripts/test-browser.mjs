@@ -74,6 +74,10 @@ try {
                 }, {manifest: packedManifest, development});
                 results.push({browser: name, packedSmoke: smoke});
             }
+            await page.evaluate(async () => {
+                const {attributeMapTransitionRegressions} = await import('/test/attribute-map-transitions.mjs');
+                attributeMapTransitionRegressions();
+            });
             const regressions = await page.evaluate(async development => {
                 const {keyedRegressions, styleMapRegressions, syncAncestorRegressions, commentCloseRegressions, propertyBoundaryRegressions} = await import('/test/public-regressions.mjs');
                 const {registerReviewRegressions} = await import('/test/review-regressions.mjs');

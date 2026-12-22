@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {AttributePart, noChange} from '../renderer.js';
+import {AttributePart, noChange, _invalidateAttributeValue} from '../renderer.js';
 import {
   directive,
   Directive,
@@ -135,6 +135,7 @@ class StyleMapDirective extends Directive {
         }
       }
     }
+    _invalidateAttributeValue(part);
     return noChange;
   }
 }
