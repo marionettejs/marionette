@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "authority": "authored TypeScript and explicit public behavioral evidence",
-  "semanticsSha256": "29a8e3b1af54f4063bf05e8a22c6e1e8ea5c5c5d043f8e8af7e536529426f419",
+  "semanticsSha256": "8e501bda159d599852cdbe438ac76fffa86afa32ff3b7bb7a4afb5ee50a91fcb",
   "entrypoints": [
     {
       "name": "marionette",
@@ -12661,7 +12661,7 @@
     "docs/api/region.md": "c71a7a5800d32a647e359df08a8f7df5bd133549a04d3baca6648f5dccf157ff",
     "docs/api/runtime.md": "320c7e34f9fef2d8567181e8c718c452ec81e06f97ecbfc591f35ac5240312f3",
     "docs/api/shared/common.md": "8982228a2345240414e35ba4f0967e95530f5966fe1254efd9a09575706d5b6a",
-    "docs/api/shared/events.md": "514d55263795d3301c47dd8231c99a69febf7fdd7e78e32cbca16591f446f168",
+    "docs/api/shared/events.md": "c7688d05d69bff105bfbc0d82db3886f39f845a2980ec0202fd2f320a1fde939",
     "docs/api/shared/state.md": "51b4ff2bee1d7b908801062778efc3d45c1873a9f3d4f454360cdd3476a20f25",
     "docs/api/shared/view-bindings.md": "fe051a3191e6d87c748c37a7c4294c3fc19e55c42170a0a11a7ab576c25830e2",
     "docs/api/view.md": "05204ee537e94fab906c1b849a0123a13e2221bef1ab5f2fd65d8575f4339a8f",
