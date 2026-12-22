@@ -187,6 +187,84 @@ describe('Events owned iteration', function() {
       expect(wrapped.size).toBe(0);
     });
 
+    it('cancels external once callbacks by their original function reference', function() {
+      const listener = createEmitter();
+      const handlers = [];
+      const target = {
+        on(name, callback, context) { handlers.push({ name, callback, context }); },
+        off: vi.fn(function(name, callback, context) {
+          for (let i = handlers.length - 1; i >= 0; i--) {
+            const handler = handlers[i];
+            if ((name == null || name === handler.name) && (!callback || callback === handler.callback) && context === handler.context) {
+              handlers.splice(i, 1);
+            }
+          }
+        }),
+        trigger(name) {
+          for (const handler of handlers.slice()) {
+            if (handler.name === name) { handler.callback.call(handler.context); }
+          }
+        },
+      };
+      const callback = vi.fn();
+      const other = vi.fn();
+      listener.listenToOnce(target, { first: callback, second: callback });
+      listener.listenToOnce(target, 'first', callback);
+      listener.listenTo(target, 'first', callback);
+      target.on('first', callback, listener);
+      listener.listenTo(target, 'other', other);
+      listener.stopListening(target, 'missing', callback);
+      expect(target.off).toHaveBeenCalledExactlyOnceWith('missing', callback, listener);
+      target.off.mockClear();
+      listener.stopListening(target, { first: callback });
+      target.trigger('first');
+      expect(callback).not.toHaveBeenCalled();
+      target.trigger('second');
+      target.trigger('second');
+      expect(callback).toHaveBeenCalledExactlyOnceWith();
+      expect(callback.mock.contexts).toEqual([listener]);
+
+      listener.listenToOnce(target, { first: callback, second: callback });
+      const wrappers = handlers.filter(handler => handler.name !== 'other');
+      // A callback registered directly with this context retains external off behavior.
+      target.on('third', callback, listener);
+      target.off.mockClear();
+      listener.stopListening(undefined, undefined, callback);
+      expect(target.off.mock.calls).toEqual([
+        [undefined, callback, listener],
+        ...wrappers.map(handler => [handler.name, handler.callback, listener]),
+      ]);
+      target.trigger('third');
+      target.trigger('first');
+      target.trigger('second');
+      expect(callback).toHaveBeenCalledTimes(1);
+      target.trigger('other');
+      expect(other).toHaveBeenCalledExactlyOnceWith();
+      listener.stopListening(target);
+      expect(handlers).toHaveLength(0);
+      target.off.mockClear();
+      listener.stopListening(target);
+      expect(target.off).not.toHaveBeenCalled();
+    });
+
+    it('does not retain a source when no callbacks were registered', function() {
+      const listener = createEmitter();
+      const target = { on: vi.fn(), off: vi.fn() };
+      listener.listenTo(target, {});
+      listener.listenToOnce(target, {});
+      listener.listenTo(target, 'event');
+      expect(target.on).not.toHaveBeenCalled();
+      listener.stopListening(target);
+      expect(target.off).not.toHaveBeenCalled();
+
+      const callback = vi.fn();
+      listener.listenTo(target, 'event', callback);
+      listener.listenTo(target, {});
+      listener.listenToOnce(target, {});
+      listener.stopListening(target, 'event', callback);
+      expect(target.off).toHaveBeenCalledExactlyOnceWith('event', callback, listener);
+    });
+
     it('removes only the selected external event before final cleanup', function() {
       const listener = createEmitter();
       const target = { on: vi.fn(), off: vi.fn() };

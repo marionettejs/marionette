@@ -191,6 +191,17 @@ describe('Application viewEvents', () => {
     expect(subscribe).not.toHaveBeenCalled();
   });
 
+  it('does not retain discarded roots when viewEvents returns an empty map', async() => {
+    const instance = app({ viewEvents() { return {}; } });
+    const roots = [view(), view(), view()];
+    for (const root of roots) { instance.showView(root); }
+    expect(roots[0].isDestroyed()).toBe(true);
+    expect(roots[1].isDestroyed()).toBe(true);
+    const discardedOff = roots.slice(0, 2).map(root => vi.spyOn(root, 'off'));
+    await instance.destroy();
+    for (const off of discardedOff) { expect(off).not.toHaveBeenCalled(); }
+  });
+
   it('never binds unrelated content in a shared borrowed Region', async() => {
     const region = new Region({ el: document.createElement('main') });
     regions.push(region);
