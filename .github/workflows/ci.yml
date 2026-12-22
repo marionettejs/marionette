@@ -665,7 +665,21 @@ jobs:
           source-sha: ${{ github.sha }}
           build-sha256: ${{ needs.candidate.outputs.build_sha256 }}
 
-      - name: Test package fixtures
+      - name: Test packed consumer smoke fixtures
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $fixtures = 'cjs-node', 'standalone-packages', 'core-types', 'vite', 'cjs-adapters', 'collection-removal-survivors', 'docs-quick-start'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $failed = $false
+          foreach ($fixture in $fixtures) {
+            npm run test:fixtures -- --artifact-dir test/tmp/candidate --fixture $fixture --report "test/tmp/fixture-reports/smoke-$fixture.json"
+            if ($LASTEXITCODE -ne 0) { $failed = $true }
+          }
+          if ($failed) { exit 1 }
+
+      - name: Test complete package fixture inventory
+        if: github.event_name == 'push'
         run: npm run test:fixtures -- --artifact-dir test/tmp/candidate
 
   size:

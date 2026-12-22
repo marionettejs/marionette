@@ -22,6 +22,16 @@ export function repeatMarkerOwnershipRegressions() {
     render(list([2]), root);
     equal(ul.firstElementChild === retained, true, 'surviving row identity');
     render(list([]), root);
+    render(list([1, 2, 3]), root);
+    const middle = ul.children[1];
+    const fullRangeSize = ul.childNodes.length;
+    render(list([4, 2, 5]), root);
+    equal([...ul.children].map(row => row.textContent), ['4', '2', '5'],
+      'non-contiguous replacement preserves order');
+    equal(ul.children[1] === middle, true, 'non-contiguous replacement preserves surviving identity');
+    equal(ul.childNodes.length, fullRangeSize, 'both map-based removals clear their end markers');
+    render(list([]), root);
+    equal(ul.childNodes.length, 1, 'clearing the replacement leaves only the container marker');
     const counts = [];
     for (let index = 0; index < 20; index++) {
       render(list([1, 2, 3, 4, 5]), root);
@@ -82,6 +92,18 @@ export async function repeatAsyncDisposalRegressions() {
     rootPart.setConnected(true);
     equal(disconnected, [1, 2], 'temporary detachment disconnects surviving directives');
     equal(reconnected, [2], 'removed directive must not reconnect');
+
+    render(tracks([]), root);
+    disconnected.length = 0;
+    reconnected.length = 0;
+    render(tracks([1, 2, 3]), root);
+    render(tracks([4, 2, 5]), root);
+    equal(root.querySelector('div').textContent, '425', 'non-contiguous replacement renders all remaining rows');
+    equal(disconnected, [1, 3], 'both map-based removals disconnect their directives immediately');
+    rootPart.setConnected(false);
+    rootPart.setConnected(true);
+    equal(disconnected.slice(2).sort(), [2, 4, 5], 'temporary detachment disconnects only current directives');
+    equal(reconnected.sort(), [2, 4, 5], 'permanently removed directives never reconnect');
 
     let finish;
     const pending = new Promise(resolve => { finish = resolve; });

@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {AttributePart, noChange} from '../renderer.js';
+import {AttributePart, noChange, _invalidateAttributeValue} from '../renderer.js';
 import {
   directive,
   Directive,
@@ -71,6 +71,7 @@ class ClassMapDirective extends Directive {
       return this.render(classInfo);
     }
 
+    _invalidateAttributeValue(part);
     const classList = part.element.classList;
     const previous = this._previousClasses;
     const next = Object.keys(classInfo);

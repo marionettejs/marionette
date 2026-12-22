@@ -15,6 +15,7 @@ import { hasScopeProperty, assignScopeProperties } from '../utils/scope-properti
 const sectionSource = Symbol('sectionSource');
 export const destroyWithRemovalRoot = Symbol('destroy with removal root');
 export const authoredComponentSlots = Symbol('authored component slots');
+export const hostedViewFactories = new WeakSet();
 const disposeNothing = ()=>{};
 const helpSlot = '$slots.help';
 const helpTags = new Set(['div','p','span','small']);
@@ -33,6 +34,11 @@ export function projectSchema(entry,omit = [],overrides = {}) {
   descriptors[sectionSource] = {value: entry[sectionSource] ?? entry,configurable: true};
   return Object.create(Object.getPrototypeOf(entry),descriptors);
 }
+
+// Context bags mutate in place upstream; compare their enumerable entries,
+// not just bag identity. No cloning of aggregate form values occurs here.
+const snapshotEntries = currentValue=>currentValue && typeof currentValue === 'object' ? Object.entries(currentValue) : currentValue;
+const equalSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && Object.is(v,b[i][1])) : Object.is(a,b);
 
 const sectionProgramLimit = 64;
 function sectionProgram(programs,source) {
@@ -103,10 +109,6 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     let tokens = [],last = [],initialized = false;
     const dependencies = createSchemaDependencies();
     owner.add(() => dependencies.destroy());
-    // Context bags mutate in place upstream; compare their enumerable entries,
-    // not just bag identity. No cloning of aggregate form values occurs here.
-    const snapshot = currentValue=>currentValue && typeof currentValue === 'object' ? Object.entries(currentValue) : currentValue;
-    const equal = (a,b)=>Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && Object.is(v,b[i][1])) : Object.is(a,b);
     // A plain name/path uses the same scoped lookup as the compiler's single token.
     const plainPath = /^\$(?!(?:get|slots|attrs|reset|node)(?:\.|$))[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)*$/.test(value) ? value.slice(1) : undefined;
     let fn;
@@ -128,9 +130,9 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       }
     }
     const effect = (force = false)=>{
-      if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshot(read(token,locals));});
+      if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshotEntries(read(token,locals));});
       if (dead) {return;}
-      if (!always && !force && initialized && next.every((v,i)=>typeof v !== 'function' && equal(v,last[i]))) {return;}last = next;initialized = true;metric('expressionEvaluations');apply(dependencies.run(fn));
+      if (!always && !force && initialized && next.every((v,i)=>typeof v !== 'function' && equalSnapshots(v,last[i]))) {return;}last = next;initialized = true;metric('expressionEvaluations');apply(dependencies.run(fn));
     };
     registerEffect(effect,locals,owner);effect(true);
   }
@@ -299,13 +301,19 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       owner.add(()=>{dispose();if (removeDom) {removeNode(Dom,container);}});
       // Framework-neutral boundary: factories adapt Marionette Views (or DOM)
       // explicitly. React/Vue component objects are not interchangeable here.
-      let explicit = {},bound = {},ready = false,lastProps;
-      const retainStaticFactory = childProps && (Object.values(authored ?? {}).some(content=>content != null) || locals[scopedEffects]);
+      let explicit = {},bound = {},ready = false,lastProps,lastPropEntries;
+      const hostedView = hostedViewFactories.has(component);
+      const retainStaticFactory = hostedView || (childProps && (Object.values(authored ?? {}).some(content=>content != null) || locals[scopedEffects]));
       const applyProps = ()=>{
         if (!ready) {return;} const props = {...(childProps?.() ?? {}),...(bound ?? {}),...(explicit ?? {})};
-        if (mounted && retainStaticFactory && typeof instance?.update !== 'function' && Object.keys(props).length === Object.keys(lastProps).length && Object.keys(props).every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]))) {return;}
+        if (mounted && retainStaticFactory && typeof instance?.update !== 'function') {
+          const keys = Object.keys(props);
+          const sameProps = keys.length === Object.keys(lastProps).length && keys.every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]));
+          // FormKit can mutate a prop object without replacing its reference.
+          if (sameProps && (!hostedView || keys.every(key=>equalSnapshots(snapshotEntries(props[key]),lastPropEntries[key])))) {return;}
+        }
         if (mounted && Object.is(componentKey,props.key) && typeof instance?.update === 'function') {instance.update(props);return;}
-        if (mounted) {dispose();}
+        if (mounted) {dispose();instance = undefined;mounted = false;}
         const current = generation;
         const renderChildren = (target = container,beforeChild = null,slotData = {},inheritedProps)=>current !== generation ? disposeNothing : mountOutlet(slotContent('default'),target,beforeChild,slotData,inheritedProps);
         const renderSlot = (name,target = container,beforeChild = null,slotData = {})=>{
@@ -313,7 +321,9 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           if (content == null || current !== generation) {return undefined;}
           return mountOutlet(content,target,beforeChild,slotData,undefined,true);
         };
-        instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;lastProps = props;mounted = true;
+        instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;lastProps = props;
+        if (hostedView) {lastPropEntries = Object.fromEntries(Object.entries(props).map(([key,value])=>[key,snapshotEntries(value)]));}
+        mounted = true;
       };
       if (entry.bind) {binding(entry.bind,locals,owner,next=>{bound = next;applyProps();});}
       valueBinding(entry.props ?? {},locals,owner,next=>{explicit = next;applyProps();});
