@@ -224,26 +224,6 @@ const listenToApi = function(name: NormalizedEvent['name'], callback: EventCallb
   }
 };
 
-// Preserve the public off call, then explicitly remove matching once wrappers
-// for interop sources that compare callbacks only by reference.
-function offInterop(listener: Listening, { name, callback, context }: NormalizedEvent) {
-  const source = listener.obj;
-  source.off(name, callback as ((...args: unknown[]) => unknown) | null | undefined, context);
-  if (!callback) { return; }
-
-  const events = listener._rdEvents;
-  const names = name == null ? objectKeys(events) : [name];
-  for (const key of names) {
-    const handlers = Object.hasOwn(events, key) ? events[key] : undefined;
-    if (!handlers) { continue; }
-    for (const handler of handlers) {
-      if (handler.callback._callback === callback) {
-        source.off(key, handler.callback as (...args: unknown[]) => unknown, context);
-      }
-    }
-  }
-}
-
 function buildOnceMap(eventArgs: NormalizedEvent[], offCallback: (name: string, callback: EventCallback) => unknown) {
   const events: EventMap = {};
   for (let index = 0, length = eventArgs.length; index < length; index++) {
@@ -385,12 +365,12 @@ const Events = {
         const args = eventArgs[index];
         if (ownsRelationship) {
           offReducer(source._rdEvents!, args, listener);
-        } else if (listener.interop) {
-          offInterop(listener, args);
-          listener._rdEvents = offReducer(listener._rdEvents, args);
-          if (!getKeys(listener._rdEvents).length) { cleanupListener(listener); }
         } else {
           source.off(args.name, args.callback as ((...args: unknown[]) => unknown) | null | undefined, this);
+          if (listener.interop) {
+            listener._rdEvents = offReducer(listener._rdEvents, args);
+            if (!getKeys(listener._rdEvents).length) { cleanupListener(listener); }
+          }
         }
       }
     }
