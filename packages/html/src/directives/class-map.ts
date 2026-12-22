@@ -71,6 +71,7 @@ class ClassMapDirective extends Directive {
       return this.render(classInfo);
     }
 
+    _invalidateAttributeValue(part);
     const classList = part.element.classList;
     const previous = this._previousClasses;
     const next = Object.keys(classInfo);
@@ -112,9 +113,6 @@ class ClassMapDirective extends Directive {
       }
     }
     this._previousClasses = next;
-    if (start < oldEnd || start < newEnd) {
-      _invalidateAttributeValue(part);
-    }
     return noChange;
   }
 }
