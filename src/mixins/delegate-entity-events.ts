@@ -7,8 +7,6 @@ import type { SubscriptionApi } from '../utils/subscribe-bindings.ts';
 export interface EntityEventHost {
   modelEvents?: Bindings | (() => Bindings);
   collectionEvents?: Bindings | (() => Bindings);
-  _modelEvents?: Bindings;
-  _collectionEvents?: Bindings;
   _modelEventCleanup?: () => void;
   _collectionEventCleanup?: () => void;
   _undelegateEntityEvents(): void;
@@ -26,42 +24,39 @@ export default {
     }
 
     if (model != null) {
-      this._modelEvents = getValue(this, 'modelEvents') as Bindings | undefined;
-      if (this._modelEvents) {
+      const modelEvents = getValue(this, 'modelEvents') as Bindings | undefined;
+      if (modelEvents) {
         this._modelEventCleanup = subscribeBindings(
           this,
           Data,
           model,
-          this._modelEvents
+          modelEvents
         );
       }
     }
 
     if (collection != null) {
-      this._collectionEvents = getValue(this, 'collectionEvents') as Bindings | undefined;
-      if (this._collectionEvents) {
+      const collectionEvents = getValue(this, 'collectionEvents') as Bindings | undefined;
+      if (collectionEvents) {
         this._collectionEventCleanup = subscribeBindings(
           this,
           Data,
           collection,
-          this._collectionEvents
+          collectionEvents
         );
       }
     }
   },
 
-  // Unsubscribe entity events and remove cached handlers.
+  // Clear present cleanup slots before unsubscribing in declaration order.
   _undelegateEntityEvents(this: EntityEventHost) {
-    const subscriptions = [
-      this._modelEventCleanup,
-      this._collectionEventCleanup
-    ];
+    const modelCleanup = this._modelEventCleanup;
+    const collectionCleanup = this._collectionEventCleanup;
+    if (!modelCleanup && !collectionCleanup) { return; }
 
-    delete this._modelEventCleanup;
-    delete this._collectionEventCleanup;
-    delete this._modelEvents;
-    delete this._collectionEvents;
-
-    subscriptions.forEach(cleanup => cleanup?.());
+    if (modelCleanup) { this._modelEventCleanup = undefined; }
+    if (collectionCleanup) { this._collectionEventCleanup = undefined; }
+    modelCleanup?.();
+    collectionCleanup?.();
   }
 };
