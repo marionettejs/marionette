@@ -17,8 +17,8 @@ Start with the copyable HTML feature below.
 Read the installed `node_modules/@mnjs/router/readme.md` and `DESIGN.md` for
 version-matched contracts; [companion discovery](../packages/router.md#read-the-installed-contract-first)
 identifies the renderer and larger example paths. Use the default Application
-family for routed owners; see the [runtime compatibility contract](../packages/router.md#read-the-installed-contract-first)
-and the installed Router readme. No framework checkout is needed.
+family for routed owners; an isolated `createMarionette()` runtime cannot
+register them. No framework checkout is needed.
 
 Use one browser `Router` and let each `RouteApplication` declare the routes and
 children it owns. Choose the entry that matches the work:
