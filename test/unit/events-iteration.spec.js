@@ -71,6 +71,18 @@ describe('Events owned iteration', function() {
       expect(callback.mock.contexts).toEqual([listener, listener]);
     });
 
+    it('does not fall back to context matching after the first map filter removes the last tracked callback', function() {
+      const source = createEmitter();
+      const listener = createEmitter();
+      const callback = vi.fn();
+      source.on('direct', callback, listener);
+      listener.listenTo(source, 'tracked', callback);
+      listener.stopListening(source, { tracked: callback, direct: callback });
+      source.trigger('tracked');
+      source.trigger('direct');
+      expect(callback.mock.contexts).toEqual([listener]);
+    });
+
     it('retains direct off matching for native tracked and ordinary callbacks', function() {
       const source = createEmitter();
       const listener = createEmitter();
@@ -121,6 +133,33 @@ describe('Events owned iteration', function() {
         ['off', target, 'event', callback, listener]
       ]);
     });
+
+    for (const ownRegistry of [false, true]) {
+      it(`stops callbacks from a delegated native emitter with own registry: ${ownRegistry}`, function() {
+        const listener = createEmitter();
+        const bus = createEmitter();
+        const facade = ownRegistry ? createEmitter() : {};
+        const unrelated = vi.fn();
+        if (ownRegistry) { facade.on('event', unrelated, listener); }
+        facade.on = bus.on.bind(bus);
+        facade.off = vi.fn(bus.off.bind(bus));
+        const callback = vi.fn();
+        listener.listenTo(facade, 'event', callback);
+        listener.stopListening(facade, 'event', callback);
+        bus.trigger('event');
+        expect(callback).not.toHaveBeenCalled();
+        expect(facade.off).toHaveBeenCalledExactlyOnceWith('event', callback, listener);
+        listener.listenTo(facade, 'event', callback);
+        listener.stopListening(facade);
+        bus.trigger('event');
+        expect(callback).not.toHaveBeenCalled();
+        expect(facade.off).toHaveBeenCalledTimes(2);
+        if (ownRegistry) {
+          facade.trigger('event');
+          expect(unrelated).toHaveBeenCalledExactlyOnceWith();
+        }
+      });
+    }
 
     it('removes only the selected external event before final cleanup', function() {
       const listener = createEmitter();

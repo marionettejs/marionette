@@ -75,16 +75,20 @@ describe('@mnjs/data Marionette integration', function() {
     const collection = new Collection([{ id: 1, label: 'first' }]);
     const view = new runtime.CollectionView({
       collection, childView: runtime.View.extend({ template: false })
-    }).render();
-    const callback = vi.fn();
-    view.listenTo(collection, 'change:label', callback);
-    view.stopListening(collection);
-    collection.get(1).set('label', 'updated');
-    expect(callback).not.toHaveBeenCalled();
-    collection.add({ id: 2, label: 'second' });
-    expect(view.children.map(child => child.model.id)).toEqual([1, 2]);
-    view.destroy();
-    collection.destroy();
+    });
+    try {
+      view.render();
+      const callback = vi.fn();
+      view.listenTo(collection, 'change:label', callback);
+      view.stopListening(collection);
+      collection.get(1).set('label', 'updated');
+      expect(callback).not.toHaveBeenCalled();
+      collection.add({ id: 2, label: 'second' });
+      expect(view.children.map(child => child.model.id)).toEqual([1, 2]);
+    } finally {
+      view.destroy();
+      collection.destroy();
+    }
   });
 
   it('updates both CollectionViews through successive collection mutations', function() {

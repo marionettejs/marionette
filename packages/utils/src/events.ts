@@ -360,15 +360,20 @@ const Events = {
       // listening to obj. Break out early.
       if (!listener) { break; }
 
+      const source = listener.obj;
+      // A facade may delegate to native Events without owning the registered handlers.
+      // Decide once, before removing any event in a map.
+      const ownsRelationship = source._rdListeners?.[listener.listenerId] === listener;
       for (let index = 0, length = eventArgs.length; index < length; index++) {
         const args = eventArgs[index];
-        if (listener.interop) {
-          listener.obj.off(args.name, args.callback as ((...args: unknown[]) => unknown) | null | undefined, this);
-          listener._rdEvents = offReducer(listener._rdEvents, args);
-          if (!getKeys(listener._rdEvents).length) { cleanupListener(listener); }
+        if (ownsRelationship) {
+          offReducer(source._rdEvents!, args, listener);
         } else {
-          // Native handlers carry the precise relationship, unlike a context-only off.
-          offReducer(listener.obj._rdEvents!, args, listener);
+          source.off(args.name, args.callback as ((...args: unknown[]) => unknown) | null | undefined, this);
+          if (listener.interop) {
+            listener._rdEvents = offReducer(listener._rdEvents, args);
+            if (!getKeys(listener._rdEvents).length) { cleanupListener(listener); }
+          }
         }
       }
     }
