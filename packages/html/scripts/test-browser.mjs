@@ -99,6 +99,11 @@ try {
                 return {...styleMapRegressions(), ...await keyedRegressions(), ...await syncAncestorRegressions(), ...commentCloseRegressions(), ...await propertyBoundaryRegressions(development)};
             }, development);
             results.push({browser: name, upstreamRegressions: regressions});
+            await page.evaluate(async () => {
+                const {asyncAppendCleanupRegressions, asyncAppendNothingRegressions} = await import('/test/async-append-cleanup.mjs');
+                await asyncAppendCleanupRegressions();
+                await asyncAppendNothingRegressions();
+            });
             const result = await page.evaluate(async development => {
                 const { html, svg, render, nothing } = await import('@mnjs/html');
                 const { repeat } = await import('@mnjs/html/directives/repeat.js');
