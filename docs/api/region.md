@@ -4,7 +4,7 @@
 
 A Region owns the placement and lifetime of one View or CollectionView. Showing another View destroys the current one. Detaching releases it for reuse. A View can own named Regions for composition; an Application can use a Region to display its root View.
 
-For a Region filled after first paint, reserve its space in application CSS or render the surrounding chrome with its content; Region does not reserve layout space.
+Keep template-defined Region placeholders empty (for example, `<div class="content"></div>`). Show a child loading or empty View rather than interpolating content into the Region’s owned element. For a Region filled after first paint, reserve its space in application CSS or render the surrounding chrome with its content; Region does not reserve layout space.
 
 ## Construction and options
 

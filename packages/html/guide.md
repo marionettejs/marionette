@@ -128,8 +128,9 @@ trusted author code; these restrictions are not a security sandbox.
 `setContents(element, result)` first replaces existing contents, without hydration.
 Subsequent calls update one bounded range; children appended after its end marker
 remain outside renderer ownership. This supports root-level CollectionView child
-Views. Keep Region placeholders under the correct owner, and let Regions own
-child View replacement rather than overwriting their DOM externally.
+Views. Keep template-defined Region placeholders empty; show a loading View
+in the Region instead of interpolating its contents. Let [Regions](https://marionettejs.com/docs/api/region/)
+own child View replacement rather than overwriting their DOM externally.
 
 Keep Marionette attachment monitoring enabled. `notifyAttach` and `notifyDetach`
 forward directive connection changes; direct adapter users must call them.

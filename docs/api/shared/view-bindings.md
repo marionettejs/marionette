@@ -62,7 +62,7 @@ Normalization uses the View's original selector map unless an explicit map is pr
 
 `events` maps `'event selector'` to a callback or View method name. For example, `events: { 'click .save': 'save' }` calls the View's `save` handler for a delegated click. Omit the selector to listen on the root. Callbacks run with the View as `this` and receive the DOM event.
 
-With the native delegator, `event.currentTarget` is the View's root element. `event.delegateTarget` is the nearest matching descendant on the event path: use it to read the control matched by the selector, even when a click originated inside that control. The root is not a selector match. `focus` and `blur` use capture.
+With the native delegator, `event.currentTarget` is the View's root element. `event.delegateTarget` is the nearest matching descendant on the event path: use it to read the control matched by the selector, even when a click originated inside that control. The root is not a selector match. Delegated descendant events must reach the root through native bubbling; `focus` and `blur` are exceptions using capture. For non-bubbling events such as `scroll`, listen directly on the emitting element (a root handler when that element is the View root), or use a suitable bubbling event.
 
 `triggers` maps the same DOM keys to a View event name or `{ event, preventDefault, stopPropagation }`. A trigger calls `view.triggerMethod(eventName, view, domEvent, ...extraArguments)`. Both prevention flags default to `true`; set either to `false` to allow that browser behavior. `events` handlers do not receive these automatic prevention calls.
 
@@ -81,7 +81,7 @@ Both methods are no-ops while destroying/destroyed. Construction delegates autom
 
 `delegateEntityEvents()` releases previous model/collection bindings, then binds current declarations, including Behaviors, and returns the View. `undelegateEntityEvents()` releases those subscriptions and returns the View. Construction binds them after `initialize`; destruction releases them.
 
-Replacing a View's model or collection after construction does not change its existing subscriptions. Assign the new source or event map, then call `delegateEntityEvents()` to release the old bindings and observe the current declarations. Repeated delegation replaces bindings rather than accumulating them. Use `undelegateEntityEvents()` when observation should stop without rebinding. Render explicitly if the new source should be displayed immediately.
+Replacing a View's model or collection after construction does not change its existing subscriptions. Assign the new source or event map, then call `delegateEntityEvents()` to release the old bindings and observe the current declarations. Repeated delegation replaces bindings rather than accumulating them. Use `undelegateEntityEvents()` when observation should stop without rebinding. Render explicitly if the new source should be displayed immediately. These methods only rebind declared entity events; to replace a CollectionView’s structurally observed collection, [create a new CollectionView](../collection-view.md#rendering-and-collection-updates).
 
 With callback-matching providers, entity and state bindings on the same source/event need distinct callback functions: undelegation or rebinding can otherwise also remove the state binding. See the [cleanup limitation and forwarding-method example](../providers/data.md#subscription-cleanup). This applies to View and CollectionView entity bindings.
 
