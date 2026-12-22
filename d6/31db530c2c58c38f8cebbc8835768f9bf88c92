@@ -1,0 +1,22 @@
+config/api-contracts/inventory.json
+  h_0f06c286dda36f 4,12634,12673,12694
+config/api-contracts/semantics.json
+  h_0f06c286dda36f 2388-2395
+src/modules/collection-view.ts
+  h_0f06c286dda36f 615-617,947,1174-1181
+test/browser/collection-deferred-lifecycle.spec.mjs
+  h_0f06c286dda36f 75-101,117
+test/unit/collection-view/collection-view-deferred-lifecycle.spec.js
+  h_0f06c286dda36f 135-160,167-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d631db530c2c58c38f8cebbc8835768f9bf88c92",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
