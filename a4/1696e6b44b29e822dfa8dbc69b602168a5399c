@@ -1,0 +1,20 @@
+packages/formkit/guide.md
+  h_0f06c286dda36f 144-145
+packages/formkit/src/forms/attach-form-kit.mjs
+  h_0f06c286dda36f 7-24,41-45,153-156
+packages/formkit/test/duplicate-diagnostics.spec.mjs
+  h_0f06c286dda36f 1-74
+packages/formkit/test/observed-work.spec.mjs
+  h_0f06c286dda36f 79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a41696e6b44b29e822dfa8dbc69b602168a5399c",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
