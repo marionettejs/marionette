@@ -253,3 +253,211 @@ export function attachStatusForm(view, { proLicenseKey, onSubmit }) {
 Call the helper during the form View's setup with your app's license configuration. In `onRender`, show `this.form.field({ type: 'dropdown', name: 'status', options })` in a named Region. Use the same `dropdown` type in a schema fragment. Follow the upstream guide for license setup; the Marionette package ships neither Pro nor a license key.
 
 The earlier FormKit 2.9.0 / Pro 0.131.0 preview had representative licensed checks for `autocomplete`, `colorpicker`, `currency`, `datepicker`, `dropdown`, `mask`, `rating`, `repeater`, `slider`, `taglist`, `toggle`, `togglebuttons`, `transferlist`, and `unit`. The direct Region-owned Dropdown was also checked through update and replacement. Those results are specific to the earlier versions and do not establish the same coverage for FormKit 2.10.0 / Pro 0.134.1.
+
+## Synchronize a form with an application store
+
+The form View owns one FormKit tree. The store owns record identity and values.
+Use field commits for outgoing edits and a value projection for incoming state.
+For repeatable rows, let a CollectionView own the row Views and call
+`list.follow(collectionView)` before showing it.
+
+This example uses a tiny in-memory store to make ordering and ownership
+explicit. It batches local store writes briefly; a real application can use
+its existing store and queue instead. Here a pending local edit wins over an
+incoming value for the same field. Other conflict policies belong in the app.
+The store delivers structural changes synchronously before notifying the
+projection; its records keep their identity as they move. No extra FormKit
+binding or row reconciler is needed.
+
+```js
+import { createMarionette } from 'marionette';
+import { attachFormKit } from '@mnjs/formkit';
+
+// A small application store, not a FormKit binding API.
+export function createStore() {
+  const rows = [{ id: 'a', name: 'Ada' }, { id: 'b', name: 'Ben' }];
+  const details = { note: 'Call first' };
+  const changes = new Set();
+  const rowChanges = new Set();
+  const emit = () => changes.forEach(callback => callback());
+  const subscribe = (listeners, callback) => {
+    listeners.add(callback);
+    return () => listeners.delete(callback);
+  };
+  return {
+    rows, details, showNote: true,
+    subscribe: callback => subscribe(changes, callback),
+    subscribeRows: callback => subscribe(rowChanges, callback),
+    update(record, name, value) {
+      record[name] = value;
+      emit();
+    },
+    reverse() {
+      rows.reverse();
+      rowChanges.forEach(callback => callback({ kind: 'reorder' }));
+      emit(); // Core row order is now current before value projection.
+    },
+    setShowNote(show) {
+      this.showNote = show;
+      emit();
+    },
+  };
+}
+
+export function mountEditor(host, store, onSave, onError = console.error) {
+  const runtime = createMarionette();
+  const { Region, View, CollectionView } = runtime;
+  // Use the store's structural subscription. Real stores provide their own DataApi.
+  runtime.setDataApi({
+    key: record => record.id,
+    observeCollection: (collection, callback, context) =>
+      store.subscribeRows(change => callback.call(context, change)),
+  });
+
+  const Editor = View.extend({
+    tagName: 'form',
+    attributes: { novalidate: '' },
+    template: () => '<div class="rows"></div><div class="note"></div><button>Save</button>',
+    regions: { rows: '.rows', note: '.note' },
+    events: { submit: 'save' },
+
+    initialize() {
+      this.form = attachFormKit(this, { runtime, onSubmit: onSave });
+      this.list = this.form.list('people');
+      this.details = this.form.group('details');
+      this.records = new Map();
+      this.pending = new Map();
+      this.stopCommits = this.form.observeFieldCommits(fact => {
+        // Unknown is not proof of user origin. This app accepts it for these
+        // ordinary inputs and ignores reset, projected writes and no-op commits.
+        if (!fact.changed || fact.source !== 'unknown') { return; }
+        const record = this.records.get(fact.node.parent);
+        if (record) {
+          this.pending.set(record, fact.value);
+        } else if (fact.node.parent === this.details.node && store.showNote) {
+          this.pending.set(store.details, fact.value);
+        }
+        // Example of an app-owned deferred store write.
+        if (this.pending.size && this.timer === undefined) {
+          this.timer = setTimeout(() => this.flushEdits(), 20);
+        }
+      });
+      this.projection = this.form.createValueProjection({
+        merge: false,
+        read: () => {
+          this.flushEdits();
+          return {
+            people: store.rows.map(({ name }) => ({ name })),
+            details: store.showNote ? { note: store.details.note } : {},
+          };
+        },
+        onError,
+      });
+    },
+
+    onRender() {
+      const editor = this;
+      const Row = View.extend({
+        template: () => '<div class="name"></div>',
+        regions: { name: '.name' },
+        initialize() {
+          this.row = editor.list.row(this, this.model.id);
+          editor.records.set(this.row.node, this.model);
+        },
+        onRender() {
+          this.showChildView('name', this.row.field({
+            name: 'name', label: 'Name', validation: 'required',
+            defaultValue: this.model.name,
+          }));
+        },
+        onBeforeDestroy() {
+          editor.records.delete(this.row.node);
+        },
+      });
+      const rows = new CollectionView({ collection: store.rows, childView: Row });
+      this.list.follow(rows);
+      this.showChildView('rows', rows);
+      this.syncNote();
+      this.stopStore = store.subscribe(() => {
+        this.syncNote();
+        void this.projection.request();
+      });
+    },
+
+    syncNote() {
+      const region = this.getRegion('note');
+      if (store.showNote && !region.hasView()) {
+        region.show(this.details.field({
+          name: 'note', label: 'Note', defaultValue: store.details.note,
+        }));
+      } else if (!store.showNote && region.hasView()) {
+        region.empty();
+        this.pending.delete(store.details);
+      }
+    },
+
+    flushEdits() {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+      const edits = [...this.pending];
+      this.pending.clear();
+      for (const [record, value] of edits) {
+        store.update(record, record === store.details ? 'note' : 'name', value);
+      }
+    },
+
+    async save(event) {
+      event.preventDefault();
+      // Wait for Core facts, flush the app queue in read(), then validate and submit.
+      await this.projection.flush();
+      await this.form.whenPendingEditsSettled();
+      return this.form.submit(event);
+    },
+
+    onBeforeDestroy() {
+      this.stopStore?.();
+      this.stopCommits();
+      this.projection.dispose();
+      clearTimeout(this.timer);
+      this.pending.clear();
+    },
+  });
+
+  const region = new Region({ el: host });
+  region.show(new Editor());
+  return region;
+}
+```
+
+Try it in a browser with an empty `<main id="app"></main>` and the example above
+in a module. In that module (or from an app that imports these functions):
+
+```js
+const store = createStore();
+const editor = mountEditor(document.querySelector('#app'), store, values => {
+  console.log('Save', values);
+});
+store.reverse();
+store.update(store.rows[0], 'name', 'Bennett');
+store.setShowNote(false);
+// When leaving the screen:
+editor.destroy();
+```
+
+- Never send a positional field path back to the store after a reorder. The
+  fact's parent Core node identifies the retained row, even if its index has
+  changed. Retire the mapping with the row View.
+- Do not project the entire store: the hidden note stays in application state
+  but is omitted from the replaced `details` branch. Mount/unmount the field
+  before requesting projection; a projection does not change declarations.
+- Projected commits can still reach observers with `source: 'programmatic'`
+  despite `notify:false`. Reset also has its own source. Treat `unknown` as
+  an app policy, not a claim that the origin was a human.
+- Before submit, await the projection (which first settles Core input);
+  drain any app-owned deferred queue before reading store values. Validate
+  with the normal form submit path. A Core fence does not itself drain an
+  application timer or await asynchronous validation.
+- On destruction, stop the store subscription, commit observer, projection,
+  and any app-owned pending work. The Region and CollectionView own their children.
+
+The executable reference is exercised by the FormKit package tests.
