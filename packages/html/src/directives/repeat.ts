@@ -28,6 +28,18 @@ const generateMap = (list: unknown[], start: number, end: number) => {
   return map;
 };
 
+// Repeat's iterable item parts own both markers. Clearing their rendered values
+// does not also disconnect directives bound directly to the item part.
+const removeRepeatedPart = (part: ChildPart) => {
+  const directive = part.__directive;
+  if (directive !== undefined) {
+    directive['_$notifyDirectiveConnectionChanged']?.(false);
+    part.__directive = undefined;
+  }
+  removePart(part);
+  part._$endNode?.remove();
+};
+
 class RepeatDirective extends Directive {
   private _itemKeys?: unknown[];
 
@@ -379,11 +391,11 @@ class RepeatDirective extends Directive {
         }
         if (!newKeyToIndexMap.has(oldKeys[oldHead])) {
           // Old head is no longer in new list; remove
-          removePart(oldParts[oldHead]!);
+          removeRepeatedPart(oldParts[oldHead]!);
           oldHead++;
         } else if (!newKeyToIndexMap.has(oldKeys[oldTail])) {
           // Old tail is no longer in new list; remove
-          removePart(oldParts[oldTail]!);
+          removeRepeatedPart(oldParts[oldTail]!);
           oldTail--;
         } else {
           // Any mismatches at this point are due to additions or
@@ -421,7 +433,7 @@ class RepeatDirective extends Directive {
     while (oldHead <= oldTail) {
       const oldPart = oldParts[oldHead++];
       if (oldPart !== null) {
-        removePart(oldPart);
+        removeRepeatedPart(oldPart);
       }
     }
 

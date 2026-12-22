@@ -112,6 +112,9 @@ try {
             const result = await page.evaluate(async development => {
                 const { html, svg, render, nothing } = await import('@mnjs/html');
                 const { repeat } = await import('@mnjs/html/directives/repeat.js');
+                const {repeatMarkerOwnershipRegressions, repeatAsyncDisposalRegressions} = await import('/test/repeat-permanent-removal.mjs');
+                repeatMarkerOwnershipRegressions();
+                await repeatAsyncDisposalRegressions();
                 const root = document.createElement('div');
                 document.body.append(root);
                 const assert = (ok, message) => { if (!ok)
