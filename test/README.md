@@ -137,11 +137,11 @@ does not pass the aggregate check. macOS package smoke
 runs alongside these jobs. Windows package smoke runs on pull requests and master
 pushes, including GNU tar archive portability tests under Git Bash before exact
 candidate restoration and the package fixtures.
-On PRs, Linux and macOS run `bash test/fixtures/smoke.sh` after `npm ci`: it packs
-the built outputs once without lifecycle scripts and supplies those same five
-tarballs to `cjs-node`, `standalone-packages`, `core-types`, `vite`,
-`cjs-adapters`, and `collection-removal-survivors`. Every selected fixture runs
-even when an earlier fixture fails; any failure fails the smoke job.
+On PRs, Linux, macOS and Windows run `bash test/fixtures/smoke.sh` after restoring
+the exact candidate (using Git Bash on Windows). The smoke script supplies the
+candidate tarballs to `cjs-node`, `standalone-packages`, `core-types`, `vite`,
+`cjs-adapters`, `collection-removal-survivors`, and `docs-quick-start`. Every selected
+fixture runs even when an earlier fixture fails; any failure fails the smoke job.
 Reports are written to `test/tmp/fixture-reports/smoke-*.json`.
 Master pushes retain the full fixture inventory. Smoke results do not certify a
 release; manual release candidates still require the complete exact-artifact gates.
