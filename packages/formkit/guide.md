@@ -426,8 +426,7 @@ const editor = mountEditor(document.querySelector('#app'), store, values => {
 store.reverse();
 store.update(store.rows[0], 'name', 'Bennett');
 store.setShowNote(false);
-// When leaving the screen:
-editor.destroy();
+// When leaving the screen, call editor.destroy().
 ```
 
 - Never send a positional field path back to the store after a reorder. The
