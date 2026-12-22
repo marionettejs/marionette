@@ -1402,12 +1402,12 @@ class AttributePart implements Disconnectable {
         v = resolveDirective(this, values[valueIndex! + i], directiveParent, i);
 
         if (v === noChange) {
-          // With one expression, noChange must leave the whole attribute alone.
-          if (strings.length === 2) {
+          // Reuse the previous value in interpolation, including initial static text.
+          v = (this._$committedValue as Array<unknown>)[i];
+          // A map directive invalidated its single slot and owns the current DOM value.
+          if (v === noChange) {
             return;
           }
-          // For multiple expressions, use the previous value in interpolation.
-          v = (this._$committedValue as Array<unknown>)[i];
         }
         change ||=
           !isPrimitive(v) || v !== (this._$committedValue as Array<unknown>)[i];

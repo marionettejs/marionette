@@ -200,17 +200,32 @@ test('required documentation check keeps its public name and rejects unsuccessfu
 });
 
 
-test('Windows candidate restoration runs on PRs with explicit GNU tar validation', async() => {
+test('Windows validates GNU tar and the exact candidate on PRs and master pushes', async() => {
   const workflow = parse(await readFile(resolve(import.meta.dirname, '../../.github/workflows/ci.yml'), 'utf8'));
   const windows = workflow.jobs['windows-package-smoke'];
+  assert.equal(windows.name, 'Package smoke (Windows x64)');
   assert.equal(windows.if, undefined);
   assert.equal(windows['runs-on'], 'windows-2025');
   assert.equal(windows.needs, 'candidate');
+  assert.deepEqual(workflow.on.push.branches, ['master']);
+  assert(Object.hasOwn(workflow.on, 'pull_request'));
   const portability = windows.steps.findIndex(step => step.run === 'node --test test/release/archive.test.mjs');
   const restore = windows.steps.findIndex(step => step.uses === './.github/actions/restore-candidate');
+  const smoke = windows.steps.findIndex(step => step.name === 'Test packed consumer smoke fixtures');
   const fixtures = windows.steps.findIndex(step => step.run === 'npm run test:fixtures -- --artifact-dir test/tmp/candidate');
-  assert(portability >= 0 && portability < restore && restore < fixtures);
+  assert(portability >= 0 && portability < restore && restore < smoke && restore < fixtures);
   assert.equal(windows.steps[portability].shell, 'bash');
   assert.equal(windows.steps[portability].env.MNJS_REQUIRE_GNU_TAR, '1');
-  assert.equal(windows.steps[fixtures].if, undefined);
+  assert.equal(windows.steps[portability].if, undefined);
+  assert.equal(windows.steps[restore].if, undefined);
+  assert.equal(windows.steps[smoke].shell, 'pwsh');
+  const bashSmoke = await readFile(resolve(import.meta.dirname, '../fixtures/smoke.sh'), 'utf8');
+  const bashFixtures = bashSmoke.match(/for fixture in (.+); do/)[1].split(' ');
+  const windowsFixtures = windows.steps[smoke].run.match(/\$fixtures = (.+)/)[1].match(/'[^']+'/g).map(name => name.slice(1, -1));
+  assert.deepEqual(windowsFixtures, bashFixtures);
+  assert(windows.steps[smoke].run.includes('npm run test:fixtures -- --artifact-dir test/tmp/candidate --fixture $fixture'));
+  assert(windows.steps[smoke].run.includes('if ($LASTEXITCODE -ne 0) { $failed = $true }'));
+  assert(windows.steps[smoke].run.includes('if ($failed) { exit 1 }'));
+  assert.equal(windows.steps[smoke].if, 'github.event_name == \'pull_request\'');
+  assert.equal(windows.steps[fixtures].if, 'github.event_name == \'push\'');
 });

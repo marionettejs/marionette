@@ -117,6 +117,43 @@ test('ref callbacks preserve host context and clear when replaced', () => {
   assert.deepEqual(calls, [[host, input], [host, undefined]]);
 });
 
+test('swapped ref objects point to their new elements', () => {
+  const el = fixture();
+  const first = createRef();
+  const second = createRef();
+  const template = (a, b) => html`<input ${ref(a)}><input ${ref(b)}>`;
+  render(template(first, second), el);
+  const [one, two] = el.children;
+  render(template(second, first), el);
+  assert.equal(first.value, two);
+  assert.equal(second.value, one);
+  render(template(first, second), el);
+  assert.equal(first.value, one);
+  assert.equal(second.value, two);
+  render(nothing, el);
+  assert.equal(first.value, undefined);
+  assert.equal(second.value, undefined);
+});
+
+test('swapped ref callbacks end with their new elements', () => {
+  const el = fixture();
+  const host = {};
+  const calls = [];
+  const first = value => calls.push(['first', value]);
+  const second = value => calls.push(['second', value]);
+  const template = (a, b) => html`<input ${ref(a)}><input ${ref(b)}>`;
+  render(template(first, second), el, {host});
+  const [one, two] = el.children;
+  calls.length = 0;
+  render(template(second, first), el, {host});
+  assert.deepEqual(calls, [
+    ['first', undefined], ['second', undefined], ['second', one], ['first', two],
+  ]);
+  calls.length = 0;
+  render(nothing, el, {host});
+  assert.deepEqual(calls, [['second', undefined], ['first', undefined]]);
+});
+
 test('trusted templateContent is cloned, cached and replaced', () => {
   const el = fixture();
   const source = document.createElement('template');

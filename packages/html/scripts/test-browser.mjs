@@ -75,8 +75,9 @@ try {
                 results.push({browser: name, packedSmoke: smoke});
             }
             await page.evaluate(async () => {
-                const {attributeMapTransitionRegressions} = await import('/test/attribute-map-transitions.mjs');
+                const {attributeMapTransitionRegressions, attributeNoChangeRegressions} = await import('/test/attribute-map-transitions.mjs');
                 attributeMapTransitionRegressions();
+                await attributeNoChangeRegressions();
             });
             const regressions = await page.evaluate(async development => {
                 const {keyedRegressions, styleMapRegressions, syncAncestorRegressions, commentCloseRegressions, propertyBoundaryRegressions} = await import('/test/public-regressions.mjs');
@@ -103,6 +104,11 @@ try {
                 return {...styleMapRegressions(), ...await keyedRegressions(), ...await syncAncestorRegressions(), ...commentCloseRegressions(), ...await propertyBoundaryRegressions(development)};
             }, development);
             results.push({browser: name, upstreamRegressions: regressions});
+            await page.evaluate(async () => {
+                const {asyncAppendCleanupRegressions, asyncAppendNothingRegressions} = await import('/test/async-append-cleanup.mjs');
+                await asyncAppendCleanupRegressions();
+                await asyncAppendNothingRegressions();
+            });
             const result = await page.evaluate(async development => {
                 const { html, svg, render, nothing } = await import('@mnjs/html');
                 const { repeat } = await import('@mnjs/html/directives/repeat.js');

@@ -1,6 +1,8 @@
 import {html, render, nothing, noChange} from '@mnjs/html';
 import {classMap} from '@mnjs/html/directives/class-map.js';
 import {styleMap} from '@mnjs/html/directives/style-map.js';
+import {keyed} from '@mnjs/html/directives/keyed.js';
+import {until} from '@mnjs/html/directives/until.js';
 
 export function attributeMapTransitionRegressions(only) {
   const root = document.createElement('div');
@@ -51,3 +53,39 @@ export function attributeMapTransitionRegressions(only) {
   }
 }
 
+export async function attributeNoChangeRegressions() {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const equal = (actual, expected, reason) => {
+    if (!Object.is(actual, expected)) throw new Error(reason);
+  };
+  let settle;
+  const pending = new Promise(resolve => { settle = resolve; });
+  const direct = value => html`<input class="static ${value}" .value="pre${value}">`;
+  const deferred = value => html`<a class="btn ${until(value)}" href="/users/${until(value)}"></a>`;
+  const key = (id, value) => html`<div class="static ${keyed(id, value)}"></div>`;
+  try {
+    render(direct(noChange), root);
+    equal(root.firstElementChild.getAttribute('class'), 'static ', 'first noChange writes static class text');
+    equal(root.firstElementChild.value, 'pre', 'first noChange writes static property text');
+    render(deferred(pending), root);
+    const link = root.firstElementChild;
+    equal(link.getAttribute('class'), 'btn ', 'pending until writes static class text');
+    equal(link.getAttribute('href'), '/users/', 'pending until writes static href text');
+    settle('loaded');
+    await pending;
+    await new Promise(resolve => setTimeout(resolve, 0));
+    equal(link.getAttribute('class'), 'btn loaded', 'resolved until updates class');
+    equal(link.getAttribute('href'), '/users/loaded', 'resolved until updates href');
+    render(key(1, 'old'), root);
+    const div = root.firstElementChild;
+    render(key(1, noChange), root);
+    equal(div.getAttribute('class'), 'static old', 'same-key noChange retains the value');
+    render(key(2, noChange), root);
+    equal(div.getAttribute('class'), 'static ', 'new-key noChange clears the old value');
+  } finally {
+    settle('loaded');
+    render(nothing, root).setConnected(false);
+    root.remove();
+  }
+}
