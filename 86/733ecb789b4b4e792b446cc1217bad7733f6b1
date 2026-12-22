@@ -1,0 +1,56 @@
+.github/workflows/ci.yml
+  h_0f06c286dda36f 668-682
+.github/workflows/codeql.yml
+  h_0f06c286dda36f 1-40
+config/api-contracts/inventory.json
+  h_0f06c286dda36f 12630,12723
+config/release-validation.json
+  h_0f06c286dda36f 240-243
+packages/formkit/src/forms/attach-form-kit.mjs
+  h_0f06c286dda36f 5,173-185
+packages/formkit/src/schema/section-renderer.mjs
+  h_0f06c286dda36f 18,38-42,133,135,304-306,309-314,316,324-326
+packages/formkit/test/schema-runtime-regressions.spec.mjs
+  h_0f06c286dda36f 80-169
+packages/html/LIT_DIFFERENCES.md
+  h_0f06c286dda36f 44-49,57-58
+packages/html/scripts/test-browser.mjs
+  h_0f06c286dda36f 78,80,107-111
+packages/html/src/directives/async-append.ts
+  h_0f06c286dda36f 18,21,47,49-50,52
+packages/html/src/directives/ref.ts
+  h_0f06c286dda36f 54-56
+packages/html/src/renderer.ts
+  h_0f06c286dda36f 1405-1408
+packages/html/test/async-append-cleanup.mjs
+  h_0f06c286dda36f 1-97
+packages/html/test/attribute-map-transitions.mjs
+  h_0f06c286dda36f 4-5,56-91
+packages/html/test/compatibility.test.mjs
+  h_0f06c286dda36f 120-156
+packages/html/test/issue-3908.test.mjs
+  h_0f06c286dda36f 1-5
+packages/html/test/issue-3917.test.mjs
+  h_0f06c286dda36f 3,8
+src/mixins/view.ts
+  h_0f06c286dda36f 196-198
+test/README.md
+  h_0f06c286dda36f 140-142,144-145
+test/browser/ownership-boundaries.spec.mjs
+  h_0f06c286dda36f 41-84
+test/tooling/workflows.test.mjs
+  h_0f06c286dda36f 203,206,210-211,214,216,219-230
+test/unit/region-lifecycle.spec.js
+  h_0f06c286dda36f 657-735
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86733ecb789b4b4e792b446cc1217bad7733f6b1",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
