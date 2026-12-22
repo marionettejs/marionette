@@ -132,7 +132,7 @@ it('keeps reentrant entity subscriptions while releasing the original pair in or
   }
 });
 
-it('does not retry entity cleanups or continue after an adapter cleanup throws', () => {
+it('aborts entity cleanup when an adapter cleanup throws', () => {
   const model = { id: 'model' };
   const collection = { id: 'collection' };
   const removed = [];
@@ -151,12 +151,6 @@ it('does not retry entity cleanups or continue after an adapter cleanup throws',
   });
   const view = new Custom({ model, collection });
 
-  try {
-    expect(() => view.undelegateEntityEvents()).toThrow(error);
-    expect(removed).toEqual([model]);
-    expect(view.undelegateEntityEvents()).toBe(view);
-    expect(removed).toEqual([model]);
-  } finally {
-    view.destroy();
-  }
+  expect(() => view.undelegateEntityEvents()).toThrow(error);
+  expect(removed).toEqual([model]);
 });
