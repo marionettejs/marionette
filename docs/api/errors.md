@@ -284,4 +284,10 @@ private-framework-member-access. Status: **active**. Applies to Application, Beh
 
 Use the documented public Marionette API instead of reading or calling this private framework member.
 
+## MN0041
+
+application-root-region-required. Status: **active**. Applies to Application.
+
+Configure the Application region before calling showView() with a root View.
+
 <!-- diagnostics:end -->

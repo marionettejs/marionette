@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "authority": "authored TypeScript and explicit public behavioral evidence",
-  "semanticsSha256": "573b0b28393d79418e0c4a4f44f0f9a295bfb3d92251c71396fc976fea6042c0",
+  "semanticsSha256": "a77da8775f42a37399219c2891d66fb39a30cb4d6e98e7369279b8b15709cdbe",
   "entrypoints": [
     {
       "name": "marionette",
@@ -11956,6 +11956,13 @@
         "Region",
         "View"
       ]
+    },
+    {
+      "code": "MN0041",
+      "slug": "application-root-region-required",
+      "objects": [
+        "Application"
+      ]
     }
   ],
   "toolingEntrypoints": [
@@ -12628,7 +12635,7 @@
     "src/mixins/ui.ts": "b0a10658b919b2e0af2ff4420f13c903b1f01c50f2dd63feeeaba7284264af18",
     "src/mixins/view-events.ts": "108a31ba7d0f74916848c5b2f85b422afe15703a8e9fa2dbca0b17b6a5ff0fb2",
     "src/mixins/view.ts": "ae8d2a413d8e50252e638656e8023dfada255d1a556f1399587ada9695568968",
-    "src/modules/application.ts": "b849627a22170d6b985f7647c219206fd51ec166c420127ef2fefdd540775a19",
+    "src/modules/application.ts": "536dacc9996210f1bb6fbcd143ca905a493ba37ceeac55105dcf247adcd109c3",
     "src/modules/behavior.ts": "94a30450a2aa414e4cdb2af263bb7e9be5acec55d170e268ee16abe2a62791c0",
     "src/modules/child-view-container.ts": "ab52685a0a4fd8861534b8e9784704791c3e72a15ee19547766293be4a030803",
     "src/modules/collection-view.ts": "0946d4212fa5fc2ff242425113ae1b1b1236427c390672d17019873908526b01",
@@ -12650,11 +12657,11 @@
     "src/utils/subscribe-bindings.ts": "4337d7226b96fa2af73ad96136eced7af866a6d8130ea860ab076f2a77b7e4df"
   },
   "evidence": {
-    "config/diagnostics/catalog.json": "89ca537fe5cacaef35d30f25aeb4d1ed4e1e8802c80c540f3672533c7b0145c4",
-    "docs/api/application.md": "4279a2d15bab25612463382ac0edfe046c3580c3b8741c1f09bb5a14deaade67",
+    "config/diagnostics/catalog.json": "036568d04bc9ceed5f77d592644f59ca1b0cddfe773f5992a3575e0a8f543608",
+    "docs/api/application.md": "c1703784a98336c8e0ab50ee2b7dde4a38a4efece2c9b1502cf5c715677c0e32",
     "docs/api/behavior.md": "e859cd22c1af3c7a9789b68274ae7679c58784418047d93c1199c90c7ea918be",
     "docs/api/collection-view.md": "b2ffa77ecd9b80deaf1b87c61705fa12d0dc899f977610d08ea8f433934dde71",
-    "docs/api/errors.md": "f4efcdd5da9dcf053b936fab32d6e200f8223f799e2517dee7753823b89946b2",
+    "docs/api/errors.md": "ba066f04ed774d2c8b2b162d2c2fdc646218204df5dcd04213d184b29ab0aa11",
     "docs/api/mnobject.md": "89cfe4ac212de4ac5fd966cb427c1391749a2be623ccc9b6f16bb4c3497313bc",
     "docs/api/providers/data.md": "da9d70dbbc9750b0187640ea84f4a0280cdcf13b718b2ca32fe76efd709b7d38",
     "docs/api/providers/dom.md": "71c4597df4cca59e9a76ec766a122980a2369f9199bb841c0660a73e00241639",
@@ -12682,7 +12689,7 @@
     "test/unit/application-preparation.spec.js": "068af40221f935c964ca14efcf2af2ef6309cef9bd6e275857f5213db45866de",
     "test/unit/application-prepared-view.spec.js": "5a294769aecac96918660ef5913a91926ea3fde472a1faaed879d4ec7659250d",
     "test/unit/application-retained-restart.spec.js": "011ae96caf3787bbc031291fc02fb2eabf9e817e437bbc7b8c7f548bc5e1182d",
-    "test/unit/application-root-view.spec.js": "bea4eca36c8f96201c7c03b38cad244d14b635ba59647d6a91635ef52dcfccd8",
+    "test/unit/application-root-view.spec.js": "fcbc1951df1b4157aeed3b33c807974e7a2e97da9a28941aff3a1d2738930d2e",
     "test/unit/application-start-region.spec.js": "e70a05637a271c759c0087e5f81157575b98cb97e49148c0956cf9d972fc3218",
     "test/unit/application-sync-destroy.spec.js": "d7ccb034c02dc70a756dc541401ee52d9437d41fa24f5ee667c05e143618725b",
     "test/unit/application-sync-stop.spec.js": "77513aaab2cada7a66d594d63a6b6c855a55f2a345c66a53b8f243defcc8b22e",

@@ -7,6 +7,7 @@ import _ from 'underscore';
 import { Application } from 'marionette';
 import { Region } from 'marionette';
 import { View } from 'marionette';
+import { MarionetteError } from '@mnjs/utils';
 
 const RootView = View.extend({
   template: _.template('<span>root</span>')
@@ -15,6 +16,25 @@ const RootView = View.extend({
 describe('Application root View ownership', function() {
   beforeEach(function() {
     setFixtures('<div id="application-root"></div>');
+  });
+
+  it('reports a missing root Region only when there is a View to show', async function() {
+    const app = new Application();
+    const view = new RootView();
+    try {
+      expect(app.showView()).toBeUndefined();
+      expect(() => app.showView(view)).toThrow(expect.objectContaining({
+        name: 'ApplicationError',
+        code: 'MN0041',
+        message: expect.stringContaining('Configure the Application region')
+      }));
+      expect(() => app.showView()).toThrow(MarionetteError);
+      expect(app.getView()).toBe(view);
+      expect(view.isRendered()).toBe(false);
+    } finally {
+      await app.destroy();
+    }
+    expect(view.isDestroyed()).toBe(true);
   });
 
   it('shows and reads its selected View', function() {
