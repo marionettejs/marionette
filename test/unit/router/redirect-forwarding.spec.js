@@ -54,6 +54,24 @@ for (const [label, target, expected] of [
   });
 }
 
+for (const [hash, expected] of [['#', '#'], ['', ''], ['#section#', '#section#']]) {
+  test(`a named redirect forwards ${ JSON.stringify(hash) } from the previous hop`, async t => {
+    const router = new Router({
+      driver: memoryDriver({ url: 'https://router.test/outside' }),
+      routes: {
+        '/source': { name: 'source', redirect: { name: 'renamed', hash } },
+        '/renamed': { name: 'renamed', redirect: { name: 'destination' } },
+        '/destination': { name: 'destination' },
+      },
+    });
+    t.onTestFinished(() => router.destroy());
+    await router.start();
+    await router.getInitialDispatch();
+    assert.equal(await router.navigate('/source?old=1').finished, true);
+    assert.equal(router.getCurrent().url.href, `https://router.test/destination?old=1${ expected }`);
+  });
+}
+
 test('a named fragment redirect waits for destination presentation', async t => {
   const presentation = Promise.withResolvers();
   const entered = Promise.withResolvers();

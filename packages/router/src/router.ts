@@ -515,7 +515,8 @@ function targetHref(router: RouterInstance, target: RedirectTarget, source: Base
     const params = { ...source.params, ...target.params };
     const query = target.query === undefined ? base.search : target.query;
     const url = new URL(getMatcher(router).url(target.name, params, { query }), base);
-    url.hash = target.hash === undefined ? base.hash : target.hash;
+    // URL.hash is empty for both a missing fragment and a bare '#'.
+    url.hash = target.hash === undefined ? base.hash || (base.href.endsWith('#') ? '#' : '') : target.hash;
     return url.href;
   }
   if (!URL_TARGET.test(target)) {throw new TypeError(`Redirect target "${ target }" is not a URL; use { name: "${ target }" } for a named route`);}
