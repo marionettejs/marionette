@@ -1,0 +1,24 @@
+docs/api/shared/events.md
+  h_0f06c286dda36f 59
+packages/utils/src/events.ts
+  h_0f06c286dda36f 65,146,163-164,366,369-371
+test/unit/application-root-view.spec.js
+  h_0f06c286dda36f 209-230
+test/unit/data-package/api-integration.spec.js
+  h_0f06c286dda36f 72-89
+test/unit/events-iteration.spec.js
+  h_0f06c286dda36f 31-90
+test/unit/radio.spec.js
+  h_0f06c286dda36f 10-23
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "d8fb7c6caac5bfeac7ecaeb0627407dcfc89a11c",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
