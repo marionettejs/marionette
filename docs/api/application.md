@@ -176,7 +176,7 @@ Do not unconditionally call the same Application's `restart()` from its `before:
 | `getRegion()` | Returns the current destination or `undefined`. |
 | `setView(view)` | Owns a prepared root without rendering/mounting it and returns it. Replacing a prepared root destroys that root. |
 | `getView()` | Returns this Application's prepared root, otherwise its displayed root, or `undefined`. |
-| `showView(view?, options?)` | Selects a supplied root and shows it through the destination with Region `ShowOptions`. Returns the root, or `undefined` if none exists. A destination is required when a root exists. If the root is already displayed, returns it without showing again; supplied options have no effect. |
+| `showView(view?, options?)` | Selects a supplied root and shows it through the destination with Region `ShowOptions`. Returns the root, or `undefined` if none exists. If a root exists but no Region is configured, throws [MN0041](errors.md#mn0041) and leaves the root prepared. If the root is already displayed, returns it without showing again; supplied options have no effect. |
 
 `setView` → the root's `showChildView` → `showView` allows composition before attachment. A prepared replacement leaves the displayed root in place until shown. Display transfers ownership to Region; Application tracks its displayed root. Stop/destroy clean prepared and displayed roots. Restart does neither automatically. `Region.empty()` clears displayed content and its Application association; it does not stop the Application or destroy a separate prepared root.
 

@@ -742,6 +742,23 @@
       ],
       "benchmarkCategory": "lifecycle",
       "docsSection": "docs/api/errors.md#mn0040"
+    },
+    {
+      "code": "MN0041",
+      "slug": "application-root-region-required",
+      "status": "active",
+      "category": "configuration",
+      "severity": "error",
+      "objects": [
+        "Application"
+      ],
+      "remediation": "Configure the Application region before calling showView() with a root View.",
+      "docsAnchor": "/errors/MN0041/",
+      "surfaces": [
+        "runtime"
+      ],
+      "benchmarkCategory": "lifecycle",
+      "docsSection": "docs/api/errors.md#mn0041"
     }
   ]
 }

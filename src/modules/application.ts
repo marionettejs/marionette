@@ -544,7 +544,14 @@ export default /* @__PURE__ */ ((methods: object) => {
 
     // The Region becomes the sole owner after adoption. An allowed missing
     // mount leaves the prepared View with the Application for later cleanup.
-    const region = this.getRegion()!;
+    const region = this.getRegion();
+    if (!region) {
+      throw new MarionetteError({
+        code: 'MN0041',
+        name: 'ApplicationError',
+        message: 'Configure the Application region before calling showView() with a root View.'
+      });
+    }
     if (root === region.currentView) { return root; }
     delete root._parent;
     region.show(root, ...args);
