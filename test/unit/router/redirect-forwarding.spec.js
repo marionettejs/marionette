@@ -2,10 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'vitest';
 import { Router, memoryDriver } from '@mnjs/router';
 
-for (const [label, target, expected] of [
+for (const [label, target, expected, source = '/source?old=1#old'] of [
   ['omitted', {
     name: 'destination',
   }, '/destination?old=1#old'],
+  ['omitted (bare source fragment)', {
+    name: 'destination',
+  }, '/destination?old=1#', '/source?old=1#'],
   ['cleared', {
     name: 'destination',
     query: {},
@@ -49,8 +52,26 @@ for (const [label, target, expected] of [
     t.onTestFinished(() => router.destroy());
     await router.start();
     await router.getInitialDispatch();
-    assert.equal(await router.navigate('/source?old=1#old').finished, true);
+    assert.equal(await router.navigate(source).finished, true);
     assert.equal(router.getCurrent().url.href, `https://router.test${ expected }`);
+  });
+}
+
+for (const [hash, expected] of [['#', '#'], ['', ''], ['#section#', '#section#']]) {
+  test(`a named redirect forwards ${ JSON.stringify(hash) } from the previous hop`, async t => {
+    const router = new Router({
+      driver: memoryDriver({ url: 'https://router.test/outside' }),
+      routes: {
+        '/source': { name: 'source', redirect: { name: 'renamed', hash } },
+        '/renamed': { name: 'renamed', redirect: { name: 'destination' } },
+        '/destination': { name: 'destination' },
+      },
+    });
+    t.onTestFinished(() => router.destroy());
+    await router.start();
+    await router.getInitialDispatch();
+    assert.equal(await router.navigate('/source?old=1').finished, true);
+    assert.equal(router.getCurrent().url.href, `https://router.test/destination?old=1${ expected }`);
   });
 }
 
