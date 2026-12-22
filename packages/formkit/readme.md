@@ -301,6 +301,8 @@ a form that never creates it.
 
 ## Read form state
 
+For practical recipes on validation versus payload, error summaries and UI tests, see [the FormKit guide](guide.md#validate-fields-project-the-submission-payload).
+
 `getFormState()` returns `{ submitted, submitting, valid, errors }`. `valid` means
 Core's blocking ledger is empty; `errors` contains form-level error messages.
 Field errors remain on their Core nodes. This snapshot does not wait for pending
