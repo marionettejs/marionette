@@ -1,0 +1,29 @@
+config/api-contracts/inventory.json
+  s_76dd1d60beb3bf::t_0e1929d1be584d 4,12607,12664,12685,12709,12714
+config/api-contracts/semantics.json
+  s_76dd1d60beb3bf::t_09d6d75994b957 2681,2729-2736,4532,4579-4586
+docs/api/shared/events.md
+  s_76dd1d60beb3bf::t_38ee946d3f787a 59
+packages/utils/src/events.ts
+  s_76dd1d60beb3bf::t_7d1c49c11a2162 363-366,369-370,372-376
+test/unit/data-package/api-integration.spec.js
+  s_76dd1d60beb3bf::t_ac24b0038d67b2 78-91
+test/unit/events-iteration.spec.js
+  s_76dd1d60beb3bf::t_bf3974ecbee344 74-85,137-163
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "86ba1bac98cfdacc11c9ee10fb50022872dddc1d",
+  "prompts": {},
+  "sessions": {
+    "s_76dd1d60beb3bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa35d774-be51-490a-90cd-a41a9db4303e",
+        "model": "unknown"
+      },
+      "human_author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
