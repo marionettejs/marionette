@@ -15,8 +15,10 @@ import {
 import {AsyncReplaceDirective} from './async-replace.js';
 import {
   clearPart,
+  getCommittedValue,
   insertPart,
   setChildPartValue,
+  setCommittedValue,
 } from '../directive-helpers.js';
 
 class AsyncAppendDirective extends AsyncReplaceDirective {
@@ -42,9 +44,12 @@ class AsyncAppendDirective extends AsyncReplaceDirective {
     // previous value display until we can replace it.
     if (index === 0) {
       clearPart(this.__childPart);
+      setCommittedValue(this.__childPart, []);
     }
-    // Create and insert a new part and set its value to the next value
+    // Track appended parts as an iterable so clearing disconnects their directives.
+    const parts = getCommittedValue(this.__childPart) as ChildPart[];
     const newPart = insertPart(this.__childPart);
+    parts.push(newPart);
     setChildPartValue(newPart, value);
   }
 }

@@ -39,6 +39,10 @@ No routine browser directive was removed merely to reduce bundle size. SSR/polyf
 - `keyed` invalidates only its own slot in a compound binding, preserving sibling
   `noChange` values. Replacing template content with an iterable disposes the old
   template before replacing its committed-value record.
+- Clearing an `asyncAppend` binding removes its appended nodes and disconnects
+  their directives and refs. When switching streams, the old nodes and refs
+  remain until the replacement stream first yields; they are then removed and
+  disconnected. Late values from the old stream cannot restore its content.
 - Static template caches follow individual string segments with separate caches
   per tag wrapper, so HTML, SVG and MathML parsing cannot alias. `literal` checks
   the static-value brand before accepting nested content; a JSON-shaped object
