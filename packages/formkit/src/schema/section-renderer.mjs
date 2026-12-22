@@ -15,6 +15,7 @@ import { hasScopeProperty, assignScopeProperties } from '../utils/scope-properti
 const sectionSource = Symbol('sectionSource');
 export const destroyWithRemovalRoot = Symbol('destroy with removal root');
 export const authoredComponentSlots = Symbol('authored component slots');
+export const hostedViewFactories = new WeakSet();
 const disposeNothing = ()=>{};
 const helpSlot = '$slots.help';
 const helpTags = new Set(['div','p','span','small']);
@@ -300,10 +301,13 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       // Framework-neutral boundary: factories adapt Marionette Views (or DOM)
       // explicitly. React/Vue component objects are not interchangeable here.
       let explicit = {},bound = {},ready = false,lastProps;
-      const retainStaticFactory = childProps && (Object.values(authored ?? {}).some(content=>content != null) || locals[scopedEffects]);
+      const retainStaticFactory = hostedViewFactories.has(component) || (childProps && (Object.values(authored ?? {}).some(content=>content != null) || locals[scopedEffects]));
       const applyProps = ()=>{
         if (!ready) {return;} const props = {...(childProps?.() ?? {}),...(bound ?? {}),...(explicit ?? {})};
-        if (mounted && retainStaticFactory && typeof instance?.update !== 'function' && Object.keys(props).length === Object.keys(lastProps).length && Object.keys(props).every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]))) {return;}
+        if (mounted && retainStaticFactory && typeof instance?.update !== 'function') {
+          const keys = Object.keys(props);
+          if (keys.length === Object.keys(lastProps).length && keys.every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]))) {return;}
+        }
         if (mounted && Object.is(componentKey,props.key) && typeof instance?.update === 'function') {instance.update(props);return;}
         if (mounted) {dispose();}
         const current = generation;

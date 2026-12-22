@@ -77,6 +77,46 @@ it('retains hosted Views when an already rendered schema fragment renders again'
   expect(document.activeElement).toBe(input);expect(destroyed).not.toHaveBeenCalled();
 });
 
+it('preserves hosted View draft and focus when computed props stay unchanged', async() => {
+  const destroyed = vi.fn();
+  const Editor = View.extend({
+    template: ({label}) => `<input aria-label="${label}" value="Original">`,
+    templateContext() {return {label: this.getOption('label')};},
+    onDestroy: destroyed,
+  });
+  const {host, form, owner, show} = open({values: {answer: 'First'}});
+  const labelFor = vi.fn(value => value === 'Third' ? 'Changed' : 'Editor');
+  show(form.schema([
+    {$formkit: 'text', name: 'answer', id: 'hosted-view-answer'},
+    {$cmp: 'Editor', props: {label: '$labelFor($get("hosted-view-answer").value)'}},
+  ], {views: {Editor}, data: {labelFor}}));
+  await tick();
+  const input = host.querySelector('[aria-label="Editor"]');
+  expect(input).not.toBeNull();
+  input.value = 'Draft';
+  input.focus();
+  input.setSelectionRange(2, 2);
+  destroyed.mockClear();
+
+  await form.node.at('answer').input('Second', false);
+  await tick();
+  expect(labelFor).toHaveBeenCalledWith('Second');
+  expect(host.querySelector('[aria-label="Editor"]')).toBe(input);
+  expect(input.value).toBe('Draft');
+  expect(input.selectionStart).toBe(2);
+  expect(document.activeElement).toBe(input);
+  expect(destroyed).not.toHaveBeenCalled();
+
+  await form.node.at('answer').input('Third', false);
+  await tick();
+  const replacement = host.querySelector('[aria-label="Changed"]');
+  expect(replacement).not.toBeNull();
+  expect(replacement).not.toBe(input);
+  expect(destroyed).toHaveBeenCalledTimes(1);
+  owner.getRegion('fields').empty();
+  expect(destroyed).toHaveBeenCalledTimes(2);
+});
+
 it('uses FormKit value cloning consistently at initialization and replacement', () => {
   const format = value => String(value), date = new Date('2026-01-01');
   const values = {record: {format, date, nested: {label: 'Original'}}};
