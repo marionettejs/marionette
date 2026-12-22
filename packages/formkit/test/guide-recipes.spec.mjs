@@ -55,8 +55,8 @@ it('demonstrates why ignore is not validation without value contribution', async
   expect(summary.textContent).not.toContain('Confirmation');
 });
 
-it('keeps a service failure visible after correcting local validation', async() => {
-  const { host, view, email, confirmation, summary, save, submit } = setup(vi.fn().mockRejectedValue(new Error('Server error')));
+it('keeps a service failure through edits and clears it on a successful retry', async() => {
+  const { host, view, email, confirmation, summary, save, submit } = setup(vi.fn().mockRejectedValueOnce(new Error('Server error')));
   submit();
   await vi.waitFor(() => expect(summary.textContent).toContain('Confirmation is required.'));
   type(email, 'ada@example.test');
@@ -69,4 +69,8 @@ it('keeps a service failure visible after correcting local validation', async() 
   await view.form.whenPendingEditsSettled();
   expect(view.form.getValues().confirmation).toBe('Reviewed again');
   expect(host.textContent).toContain('Save failed.');
+
+  submit();
+  await vi.waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(host.textContent).not.toContain('Save failed.'));
 });

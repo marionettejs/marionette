@@ -477,6 +477,7 @@ export function mountReviewForm(host, onSave) {
     initialize() {
       this.form = attachFormKit(this, {
         onSubmit: async ({ email }) => {
+          this.form.setErrors([]);
           try {
             await onSave({ email });
           } catch {
