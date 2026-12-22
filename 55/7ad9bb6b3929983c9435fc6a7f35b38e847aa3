@@ -1,0 +1,14 @@
+test/unit/collection-view/collection-view-custom-empty.spec.js
+  h_0f06c286dda36f 13-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "557ad9bb6b3929983c9435fc6a7f35b38e847aa3",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
