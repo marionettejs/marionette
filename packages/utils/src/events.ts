@@ -361,9 +361,9 @@ const Events = {
       if (!listener) { break; }
 
       const source = listener.obj;
-      // A facade may delegate to native Events without owning the registered handlers.
+      // Custom off methods may translate callbacks; facades may delegate registration.
       // Decide once, before removing any event in a map.
-      const ownsRelationship = source._rdListeners?.[listener.listenerId] === listener;
+      const ownsRelationship = source.off === Events.off && source._rdListeners?.[listener.listenerId] === listener;
       for (let index = 0, length = eventArgs.length; index < length; index++) {
         const args = eventArgs[index];
         if (ownsRelationship) {

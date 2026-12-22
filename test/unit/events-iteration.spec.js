@@ -161,6 +161,32 @@ describe('Events owned iteration', function() {
       });
     }
 
+    it('uses a native source’s public off override to remove a wrapped callback', function() {
+      const listener = createEmitter();
+      const source = createEmitter();
+      const on = source.on;
+      const off = source.off;
+      const wrapped = new Map();
+      source.on = function(name, callback, context) {
+        const forward = function(...args) { return callback.apply(this, args); };
+        wrapped.set(callback, forward);
+        return on.call(this, name, forward, context);
+      };
+      source.off = vi.fn(function(name, callback, context) {
+        const forward = wrapped.get(callback);
+        wrapped.delete(callback);
+        return off.call(this, name, forward, context);
+      });
+      const callback = vi.fn();
+      listener.listenTo(source, 'event', callback);
+      source.trigger('event', 'before');
+      listener.stopListening(source, 'event', callback);
+      source.trigger('event', 'after');
+      expect(callback).toHaveBeenCalledExactlyOnceWith('before');
+      expect(source.off).toHaveBeenCalledExactlyOnceWith('event', callback, listener);
+      expect(wrapped.size).toBe(0);
+    });
+
     it('removes only the selected external event before final cleanup', function() {
       const listener = createEmitter();
       const target = { on: vi.fn(), off: vi.fn() };
