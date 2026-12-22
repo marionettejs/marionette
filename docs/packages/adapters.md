@@ -94,6 +94,52 @@ With `select`, the returned adapter also supplies `models(parentActor)` and `obs
 
 Observers are independent. Releasing one removes only its subscription. Supplied data and state actors are borrowed and remain active after consumer destruction. An actor returned by `createState()` is owned: subscriptions are released first, then `disposeOwned(actor)` calls `actor.stop()`. The application must stop borrowed actors when their own lifetime ends.
 
+### Update a selected actor value
+
+Use a focused update instead of rendering a parent View on every snapshot. This keeps the existing DOM and Region children in place.
+
+```js
+import { assign, createActor, createMachine } from 'xstate';
+import createXStateActorApi from '@mnjs/adapters/xstate';
+import { View } from 'marionette';
+
+const actor = createActor(createMachine({
+  context: { amount: 10 },
+  initial: 'ready',
+  states: {
+    ready: { on: { submit: 'submitting' } },
+    submitting: { on: { finish: 'ready' } }
+  },
+  on: { amount: { actions: assign({ amount: ({ event }) => event.amount }) } }
+})).start();
+
+const ActorApi = createXStateActorApi({ snapshotEvent: 'actor:snapshot' });
+const CheckoutView = View.extend({
+  template: () => '<button>Pay</button>',
+  ui: { pay: 'button' },
+  stateEvents: { 'actor:snapshot': 'syncSubmitting' },
+  onRender() {
+    this.submitting = undefined;
+    this.syncSubmitting(this.getState().getSnapshot());
+  },
+  syncSubmitting(snapshot) {
+    const submitting = snapshot.matches('submitting');
+    if (!this.isRendered() || Object.is(submitting, this.submitting)) return;
+    this.submitting = submitting;
+    this.getUI('pay')[0].disabled = submitting;
+  }
+});
+CheckoutView.setStateApi(ActorApi);
+actor.send({ type: 'submit' });
+const view = new CheckoutView({ state: actor }).render();
+```
+
+An already-started actor does not replay its state to new subscribers. Read its current snapshot in `onRender` and reset the cached selection there because a new template creates a new button. Compare selected values with `Object.is`; a selector that allocates a fresh object or array needs an appropriate equality comparison.
+
+Here the supplied actor is borrowed: destroying the View releases its subscription, not the actor. Factory-owned state is stopped as described above. At the end of the application's actor lifetime, call `actor.stop()`.
+
+`stateEvents` observes one state source. To combine values from several actors, subscribe to each once in `initialize` and unsubscribe in `onDestroy`. Use one update function that reads all current snapshots, and call it from `onRender` too. Keep the `isRendered()` guard, equality check and targeted update in that function. The adapter's collection `select` option is unrelated.
+
 ## DOM contents
 
 Lit and Morphdom update contents synchronously and preserve the View's root element. They do not change template evaluation; [Renderer](../api/providers/dom.md#renderer) produces the value that `setContents` receives. Root attributes remain under View control; use `renderAttributes()` to refresh them.
