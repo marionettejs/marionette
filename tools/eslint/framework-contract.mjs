@@ -11,18 +11,18 @@ const objectPrivate = ['_channel', '_destroyRadio', '_destroyState', '_initRadio
   '_initStateEvents', '_isDestroyed', '_isDestroying', '_ownsState', '_setOptions', '_state',
   '_stateEventCleanup', '_stateOptions', '_stateReleased'];
 const visualPrivate = ['_behaviors', '_bindUIElements', '_buildEventProxies', '_collectionEventCleanup',
-  '_collectionEvents', '_dataObserverCleanup', '_delegate', '_delegateEntityEvents', '_delegateEvents',
+  '_dataObserverCleanup', '_delegate', '_delegateEntityEvents', '_delegateEvents',
   '_delegateTriggers', '_delegateViewEvents', '_destroyBehaviors', '_destroyState', '_domEvents',
   '_getAttributes', '_getEl', '_getImmediateChildren', '_getUI', '_getUIBindings', '_initBehaviors',
   '_initState', '_initStateEvents', '_initViewEvents', '_isAttached', '_isDestroyed', '_isDestroying',
-  '_isElAttached', '_isRendered', '_modelEventCleanup', '_modelEvents', '_removeBehavior', '_renderTemplate',
+  '_isElAttached', '_isRendered', '_modelEventCleanup', '_removeBehavior', '_renderTemplate',
   '_ownsState', '_setOptions', '_state', '_stateEventCleanup', '_stateOptions', '_stateReleased',
   '_triggerEventOnBehaviors', '_ui', '_uiBindings', '_unbindUIElements',
   '_undelegateEntityEvents', '_undelegateViewEvents'];
-const behaviorPrivate = ['_bindUIElements', '_collectionEventCleanup', '_collectionEvents', '_delegate',
+const behaviorPrivate = ['_bindUIElements', '_collectionEventCleanup', '_delegate',
   '_delegateEntityEvents', '_delegateEvents', '_delegateTriggers', '_delegateViewEvents', '_destroyState',
   '_domEvents', '_getUI', '_getUIBindings', '_initState', '_initStateEvents', '_initViewEvents',
-  '_isDestroyed', '_modelEventCleanup', '_modelEvents', '_ownsState', '_setOptions', '_state',
+  '_isDestroyed', '_modelEventCleanup', '_ownsState', '_setOptions', '_state',
   '_stateEventCleanup', '_stateOptions', '_stateReleased', '_ui', '_uiBindings', '_unbindUIElements',
   '_undelegateEntityEvents', '_undelegateViewEvents'];
 

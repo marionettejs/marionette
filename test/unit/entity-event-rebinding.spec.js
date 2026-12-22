@@ -89,3 +89,68 @@ it('replaces Behavior handlers through host and direct delegation', () => {
     collection.off();
   }
 });
+
+it('keeps reentrant entity subscriptions while releasing the original pair in order', () => {
+  const initialModel = { id: 'initialModel' };
+  const initialCollection = { id: 'initialCollection' };
+  const nextModel = { id: 'nextModel' };
+  const nextCollection = { id: 'nextCollection' };
+  const active = new Set();
+  const removed = [];
+  let view;
+  const Custom = View.extend({
+    modelEvents: { change() {} },
+    collectionEvents: { update() {} },
+  });
+  Custom.setDataApi({
+    subscribe(entity) {
+      const subscription = { entity };
+      active.add(subscription);
+      return () => {
+        expect(active.delete(subscription)).toBe(true);
+        removed.push(entity);
+        if (entity === initialModel) {
+          view.undelegateEntityEvents();
+          view.model = nextModel;
+          view.collection = nextCollection;
+          view.delegateEntityEvents();
+        }
+      };
+    },
+  });
+  view = new Custom({ model: initialModel, collection: initialCollection });
+
+  try {
+    view.undelegateEntityEvents();
+    expect(removed).toEqual([initialModel, initialCollection]);
+    expect([...active].map(({ entity }) => entity)).toEqual([nextModel, nextCollection]);
+    view.undelegateEntityEvents();
+    expect(removed).toEqual([initialModel, initialCollection, nextModel, nextCollection]);
+    expect(active.size).toBe(0);
+  } finally {
+    view.destroy();
+  }
+});
+
+it('aborts entity cleanup when an adapter cleanup throws', () => {
+  const model = { id: 'model' };
+  const collection = { id: 'collection' };
+  const removed = [];
+  const error = new Error('adapter cleanup failed');
+  const Custom = View.extend({
+    modelEvents: { change() {} },
+    collectionEvents: { update() {} },
+  });
+  Custom.setDataApi({
+    subscribe(entity) {
+      return () => {
+        removed.push(entity);
+        if (entity === model) { throw error; }
+      };
+    },
+  });
+  const view = new Custom({ model, collection });
+
+  expect(() => view.undelegateEntityEvents()).toThrow(error);
+  expect(removed).toEqual([model]);
+});

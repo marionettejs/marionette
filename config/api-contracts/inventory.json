@@ -12620,7 +12620,7 @@
     "src/index.ts": "edc0027cf2f2c3cd24ce210cf38f8c3ad9db32d7164de2f67d8f344053acc1a1",
     "src/mixins/behaviors.ts": "720633138c31d36c3c9e9367c1cd9ef4a9b8514b2e5cfcb88e04bfdea7566991",
     "src/mixins/common.ts": "375340ed4f7c5db6c3bd9dc9d73c73b49e69347e3451c0db7dd646ae714f5156",
-    "src/mixins/delegate-entity-events.ts": "f89d5c75825ee525585f12aaff9028c8c7ff97c73fada081d32b2061dfc34701",
+    "src/mixins/delegate-entity-events.ts": "e92a6ff9cf5c5d58d33e08afc85ed48ad3525539a06bab4c70e80535900e8d77",
     "src/mixins/destroy.ts": "23e3f523677b1567469f206f911c3f425dc6604ff6fdb40055be1b1078b31418",
     "src/mixins/radio.ts": "ab9d427c6d8de5279bc89abb9299f7ff679052fc383ed29ee94fa5efc1e33726",
     "src/mixins/state.ts": "7a22d8fe4bd58378f75c540294cb02a46853e8df65daf5d24ea8d3a4f521757d",
