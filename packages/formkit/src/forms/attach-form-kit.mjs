@@ -5,9 +5,9 @@ import { createNativeSubmit } from './submit.mjs';
 import { hostedViewFactories } from '../schema/section-renderer.mjs';
 
 // Build diagnostic context only after an existing ownership check fails.
-function nodePath(structures, parent, name) {
+function nodePath(parent, name) {
   const path = name === undefined ? [] : [name];
-  for (let node = parent, owner; (owner = node.parent ?? structures.get(node)); node = owner) {path.push(node.name); }
+  for (let node = parent; node.parent; node = node.parent) {path.push(node.name); }
   return JSON.stringify(path.reverse().join('.'));
 }
 
@@ -37,7 +37,7 @@ function createNativeFormAdapter() {
         const existing = parent.children.find(node => String(node.name) === name);
         const kind = existing?.type === 'input' ? 'field' : existing?.type;
         const conflict = kind ? `already used by a ${kind}${kind === 'field' ? fieldDetails(existing) : ''}` : 'already in use';
-        throw new TypeError(`Duplicate name ${nodePath(structures,parent,name)}: ${conflict}. Reuse or release the first declaration, or choose another name.`);
+        throw new TypeError(`Duplicate name ${nodePath(parent,name)}: ${conflict}. Reuse or release the first declaration, or choose another name.`);
       }
       names.add(name);
       return () => names.delete(name);
@@ -149,7 +149,7 @@ function createNativeFormAdapter() {
             const existing = rows.get(key);
             if (existing) {
               const description = Object(key) === key ? '(model or object)' : typeof key === 'string' ? JSON.stringify(key) : String(key);
-              throw new Error(`Duplicate form row key ${description} in list ${nodePath(structures,list)}: already used at index ${existing.node.index}. Empty or destroy the first row owner, or use another key.`);
+              throw new Error(`Duplicate form row key ${description} in list ${nodePath(list)}: already used at index ${existing.node.index}. Empty or destroy the first row owner, or use another key.`);
             }
             if (key == null) {throw new Error('Form rows need a model or an explicit key');}
             const row = createStructure(list,{type: 'group',defaultValue,index,preserve},{});
