@@ -250,6 +250,8 @@ store and do not affect the default submit flow.
 
 ## Reuse projection lifecycle without a state-library dependency
 
+For a complete working example with an application store, keyed rows, pending edits and teardown, see [Synchronize a form with an application store](guide.md#synchronize-a-form-with-an-application-store).
+
 ```js
 const projection = editor.createValueProjection({
   read: () => applicationValues(),
