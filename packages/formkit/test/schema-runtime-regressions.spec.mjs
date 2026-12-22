@@ -77,6 +77,96 @@ it('retains hosted Views when an already rendered schema fragment renders again'
   expect(document.activeElement).toBe(input);expect(destroyed).not.toHaveBeenCalled();
 });
 
+it('preserves hosted View draft and focus when computed props stay unchanged', async() => {
+  const destroyed = vi.fn();
+  const Editor = View.extend({
+    template: ({label}) => `<input aria-label="${label}" value="Original">`,
+    templateContext() {return {label: this.getOption('label')};},
+    onDestroy: destroyed,
+  });
+  const {host, form, owner, show} = open({values: {answer: 'First'}});
+  const labelFor = vi.fn(value => value === 'Third' ? 'Changed' : 'Editor');
+  show(form.schema([
+    {$formkit: 'text', name: 'answer', id: 'hosted-view-answer'},
+    {$cmp: 'Editor', props: {label: '$labelFor($get("hosted-view-answer").value)'}},
+  ], {views: {Editor}, data: {labelFor}}));
+  await tick();
+  const input = host.querySelector('[aria-label="Editor"]');
+  expect(input).not.toBeNull();
+  input.value = 'Draft';
+  input.focus();
+  input.setSelectionRange(2, 2);
+  destroyed.mockClear();
+
+  await form.node.at('answer').input('Second', false);
+  await tick();
+  expect(labelFor).toHaveBeenCalledWith('Second');
+  expect(host.querySelector('[aria-label="Editor"]')).toBe(input);
+  expect(input.value).toBe('Draft');
+  expect(input.selectionStart).toBe(2);
+  expect(document.activeElement).toBe(input);
+  expect(destroyed).not.toHaveBeenCalled();
+
+  await form.node.at('answer').input('Third', false);
+  await tick();
+  const replacement = host.querySelector('[aria-label="Changed"]');
+  expect(replacement).not.toBeNull();
+  expect(replacement).not.toBe(input);
+  expect(destroyed).toHaveBeenCalledTimes(1);
+  owner.getRegion('fields').empty();
+  expect(destroyed).toHaveBeenCalledTimes(2);
+});
+
+it('updates hosted View props when a live form group changes', async() => {
+  const Show = View.extend({
+    template: ({answer}) => `<output>${answer}</output>`,
+    templateContext() {return {answer: this.getOption('bag').answer};},
+  });
+  const {host, form, show} = open({values: {g: {answer: 'First'}}});
+  show(form.schema([
+    {$formkit: 'group', name: 'g', children: [{$formkit: 'text', name: 'answer'}]},
+    {$cmp: 'Show', props: {bag: '$values.g'}},
+  ], {views: {Show}}));
+  await tick();
+  expect(host.querySelector('output').textContent).toBe('First');
+  for (const answer of ['Second', 'Third']) {
+    await form.node.at('g.answer').input(answer, false);
+    await tick();
+    expect(host.querySelector('output').textContent).toBe(answer);
+  }
+});
+
+it('updates hosted View props when a schema data object is mutated in place', () => {
+  const Show = View.extend({
+    template: ({label}) => `<output>${label}</output>`,
+    templateContext() {return {label: this.getOption('bag').label};},
+  });
+  const {host, form, show} = open();
+  const bag = {label: 'First'};
+  const panel = show(form.schema({$cmp: 'Show', props: {bag: '$bag'}}, {views: {Show}, data: {bag}}));
+  expect(host.querySelector('output').textContent).toBe('First');
+  bag.label = 'Second';
+  panel.updateData({bag});
+  expect(host.querySelector('output').textContent).toBe('Second');
+  const output = host.querySelector('output');
+  panel.updateData({bag});
+  expect(host.querySelector('output')).toBe(output);
+});
+
+it('tears down after a failed hosted View replacement', () => {
+  const {host, form, owner, show} = open();
+  const Editor = View.extend({
+    initialize({mode}) {if (mode === 'bad') {throw new Error('Rejected props');}},
+    template: () => '<input aria-label="Editor">',
+  });
+  const panel = show(form.schema({$cmp: 'Editor', props: {mode: '$mode'}}, {views: {Editor}, data: {mode: 'good'}}));
+  expect(host.querySelector('[aria-label="Editor"]')).not.toBeNull();
+  expect(() => panel.updateData({mode: 'bad'})).toThrow('Rejected props');
+  expect(host.querySelector('[aria-label="Editor"]')).toBeNull();
+  expect(() => owner.getRegion('fields').empty()).not.toThrow();
+  expect(host.querySelector('[aria-label="Editor"]')).toBeNull();
+});
+
 it('uses FormKit value cloning consistently at initialization and replacement', () => {
   const format = value => String(value), date = new Date('2026-01-01');
   const values = {record: {format, date, nested: {label: 'Original'}}};

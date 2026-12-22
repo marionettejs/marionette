@@ -38,6 +38,50 @@ test('replacement Regions release detached children without disturbing a later o
     destroyed: true, restoredAfterDestroy: true });
 });
 
+test('replacement Regions detach outgoing and self-destroyed children once while in the DOM', async({ page }) => {
+  const result = await page.evaluate(async() => {
+    const { Region, View } = await import('marionette');
+    const host = document.createElement('main');
+    const slot = document.createElement('section');
+    host.append(slot);
+    document.body.append(host);
+    const region = new Region({ el: slot, replaceElement: true });
+    const calls = [];
+    const createChild = name => {
+      const child = new View({ template: () => '<p>Content</p>' });
+      ['before:detach', 'detach', 'destroy'].forEach(event => {
+        child.on(event, () => calls.push(`${name} ${event}, connected: ${child.el.isConnected}`));
+      });
+      return child;
+    };
+    const outgoing = createChild('outgoing');
+    const current = createChild('current');
+    try {
+      region.show(outgoing);
+      region.show(current);
+      current.destroy();
+      return { calls, hasView: region.hasView(), restored: slot.parentNode === host };
+    } finally {
+      region.destroy();
+      outgoing.destroy();
+      current.destroy();
+      host.remove();
+    }
+  });
+  assert.deepEqual(result, {
+    calls: [
+      'outgoing before:detach, connected: true',
+      'outgoing detach, connected: false',
+      'outgoing destroy, connected: false',
+      'current before:detach, connected: true',
+      'current detach, connected: false',
+      'current destroy, connected: false'
+    ],
+    hasView: false,
+    restored: true
+  });
+});
+
 test('host and Behavior delegation survives rerender and releases independent ownership', async({ page }) => {
   const result = await page.evaluate(async() => {
     const { Behavior, Region, View } = await import('marionette');

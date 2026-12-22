@@ -191,9 +191,11 @@ const ViewMixin = {
   destroy(this: ViewMixinHost, options?: unknown) {
     if (this._isDestroyed || this._isDestroying) { return this; }
     this._isDestroying = true;
-    const shouldTriggerDetach = this._isAttached && !this._disableDetachEvents;
 
     this.triggerMethod('before:destroy', this, options);
+
+    // A Region using replaceElement detaches this view during before:destroy.
+    const shouldTriggerDetach = this._isAttached && !this._disableDetachEvents;
     if (shouldTriggerDetach) { this.triggerMethod('before:detach', this); }
     this.unbindUIElements();
     this._undelegateViewEvents();

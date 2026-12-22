@@ -39,9 +39,10 @@ No routine browser directive was removed merely to reduce bundle size. SSR/polyf
 - `keyed` invalidates only its own slot in a compound binding, preserving sibling
   `noChange` values. Replacing template content with an iterable disposes the old
   template before replacing its committed-value record.
-- `asyncAppend` records inserted parts as committed iterable children. Clearing
-  or replacing the stream disconnects its outgoing directives and refs; a new
-  stream still replaces the previous content only once it yields.
+- Clearing an `asyncAppend` binding removes its appended nodes and disconnects
+  their directives and refs. When switching streams, the old nodes and refs
+  remain until the replacement stream first yields; they are then removed and
+  disconnected. Late values from the old stream cannot restore its content.
 - Static template caches follow individual string segments with separate caches
   per tag wrapper, so HTML, SVG and MathML parsing cannot alias. `literal` checks
   the static-value brand before accepting nested content; a JSON-shaped object
@@ -49,6 +50,8 @@ No routine browser directive was removed merely to reduce bundle size. SSR/polyf
 - `styleMap` normalizes camelCase names for CSSOM `!important` updates. `classMap`
   consistently uses only own enumerable keys. `range` throws for a zero step
   rather than yielding indefinitely or silently producing an empty range.
+- `ref` clears a replaced ref only while it still holds that directive's element,
+  so swapping refs between elements in one render keeps the newer assignment.
 - Template preparation recognizes abrupt empty HTML comments (`<!-->` and
   `<!--->`) as closed comments. Runtime diagnostics provide package-specific
   guidance without linking users to Lit's diagnostic pages; upstream attribution

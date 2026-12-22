@@ -2,6 +2,7 @@ import { View } from 'marionette';
 import { createField, createFieldNode, createSchemaOwner, patchFieldSpec } from './field-renderer.mjs';
 import { createFormSession, hasViewEventObserver } from './form-session.mjs';
 import { createNativeSubmit } from './submit.mjs';
+import { hostedViewFactories } from '../schema/section-renderer.mjs';
 
 function createNativeFormAdapter() {
   const attached = new WeakSet(), fieldClasses = new WeakMap(), fragmentClasses = new WeakMap();
@@ -169,15 +170,19 @@ function createNativeFormAdapter() {
           fragmentClasses.set(RuntimeView,FragmentView);
         }
         let outlet = 0, owner;
-        const library = Object.fromEntries(Object.entries(views).map(([name, ViewClass]) => [name, ({host, props}) => {
-          if ((ViewClass !== RuntimeView && !(ViewClass.prototype instanceof RuntimeView)) || ViewClass.prototype.Dom !== RuntimeView.prototype.Dom) {
-            throw new TypeError('Schema View must use the form Marionette runtime');
-          }
-          const regionName = `schema-view-${++outlet}`;
-          const region = child.addRegion(regionName, {el: host});
-          region.show(new ViewClass(props));
-          return {destroy: () => child.removeRegion(regionName)};
-        }]));
+        const library = Object.fromEntries(Object.entries(views).map(([name, ViewClass]) => {
+          const factory = ({host, props}) => {
+            if ((ViewClass !== RuntimeView && !(ViewClass.prototype instanceof RuntimeView)) || ViewClass.prototype.Dom !== RuntimeView.prototype.Dom) {
+              throw new TypeError('Schema View must use the form Marionette runtime');
+            }
+            const regionName = `schema-view-${++outlet}`;
+            const region = child.addRegion(regionName, {el: host});
+            region.show(new ViewClass(props));
+            return {destroy: () => child.removeRegion(regionName)};
+          };
+          hostedViewFactories.add(factory);
+          return [name, factory];
+        }));
         const child = new FragmentView({
           renderFragment(fragmentView) {
             if (owner) {return;}

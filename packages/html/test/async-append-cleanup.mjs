@@ -7,12 +7,27 @@ const equal = (actual, expected, reason) => {
 };
 function source() {
   let resolve;
+  let closed = false;
+  const close = () => {
+    closed = true;
+    const pending = resolve;
+    resolve = undefined;
+    pending?.({done: true});
+    return {done: true};
+  };
   return {
     [Symbol.asyncIterator]() {
-      return {next: () => new Promise(next => { resolve = next; }), return: async () => ({done: true})};
+      return {
+        next: () => closed ? Promise.resolve({done: true}) : new Promise(next => { resolve = next; }),
+        return: async () => close(),
+      };
     },
+    close,
     async push(value) {
-      resolve({value, done: false});
+      const pending = resolve;
+      resolve = undefined;
+      if (!pending) throw new Error('Expected a pending iterator request');
+      pending({value, done: false});
       await new Promise(done => setTimeout(done, 0));
     },
   };
@@ -40,7 +55,9 @@ export async function asyncAppendCleanupRegressions() {
     equal(root.querySelectorAll('input').length, 1, 'new stream replaces previous nodes');
     equal(box.value, undefined, 'outgoing refs are disconnected');
     await old.push('stale');
-    equal(nextBox.value?.value, 'replacement', 'late old values are ignored');
+    equal(nextBox.value?.value, 'replacement', 'the replacement ref is preserved');
+    equal(Array.from(root.querySelectorAll('input'), node => node.value).join(','), 'replacement', 'late old values cannot append nodes');
+    equal(box.value, undefined, 'late old values cannot restore the outgoing ref');
     render(t(nothing), root);
     equal(root.querySelector('input'), null, 'rendering nothing removes appended nodes');
     equal(nextBox.value, undefined, 'rendering nothing releases refs');
@@ -50,7 +67,11 @@ export async function asyncAppendCleanupRegressions() {
     render(t(nothing), root);
     await late.push('too late');
     equal(root.querySelector('input'), null, 'late yielded values cannot restore hidden content');
+    equal(nextBox.value, undefined, 'late yielded values cannot restore hidden refs');
   } finally {
+    old.close();
+    next.close();
+    late.close();
     render(nothing, root).setConnected(false);
     root.remove();
   }
@@ -70,6 +91,7 @@ export async function asyncAppendNothingRegressions() {
     equal(root.querySelector('input'), null, 'clearing an initial stream removes its DOM');
     equal(box.value, undefined, 'clearing an initial stream releases its ref');
   } finally {
+    current.close();
     render(nothing, root).setConnected(false);
   }
 }
