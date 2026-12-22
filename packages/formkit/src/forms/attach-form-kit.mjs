@@ -4,6 +4,19 @@ import { createFormSession, hasViewEventObserver } from './form-session.mjs';
 import { createNativeSubmit } from './submit.mjs';
 import { hostedViewFactories } from '../schema/section-renderer.mjs';
 
+// Build diagnostic context only after an existing ownership check fails.
+function nodePath(parent, name) {
+  const path = name === undefined ? [] : [name];
+  for (let node = parent; node.parent; node = node.parent) {path.push(node.name); }
+  return JSON.stringify(path.reverse().join('.'));
+}
+
+function fieldDetails(node) {
+  const {label, id} = node.props;
+  return (typeof label === 'string' && label ? ` ${JSON.stringify(label)}` : '') +
+    (typeof id === 'string' && id ? ` (#${id})` : '');
+}
+
 function createNativeFormAdapter() {
   const attached = new WeakSet(), fieldClasses = new WeakMap(), fragmentClasses = new WeakMap();
 
@@ -20,7 +33,12 @@ function createNativeFormAdapter() {
     const claimFieldName = (parent, name) => {
       let names = namesByParent.get(parent);
       if (!names) {names = new Set();namesByParent.set(parent,names);}
-      if (names.has(name)) {throw new TypeError('Unique sibling field names required: ' + name);}
+      if (names.has(name)) {
+        const existing = parent.children.find(node => String(node.name) === name);
+        const kind = existing?.type === 'input' ? 'field' : existing?.type;
+        const conflict = kind ? `already used by a ${kind}${kind === 'field' ? fieldDetails(existing) : ''}` : 'already in use';
+        throw new TypeError(`Duplicate name ${nodePath(parent,name)}: ${conflict}. Reuse or release the first declaration, or choose another name.`);
+      }
       names.add(name);
       return () => names.delete(name);
     };
@@ -128,7 +146,11 @@ function createNativeFormAdapter() {
           row(owner, key = owner?.model, {defaultValue = {}, index, preserve} = {}) {
             if (!owner) {throw new TypeError('Form rows need a live Marionette child View');}
             validateOwner(owner);
-            if (rows.has(key)) {throw new Error('Duplicate form row key');}
+            const existing = rows.get(key);
+            if (existing) {
+              const description = Object(key) === key ? '(model or object)' : typeof key === 'string' ? JSON.stringify(key) : String(key);
+              throw new Error(`Duplicate form row key ${description} in list ${nodePath(list)}: already used at index ${existing.node.index}. Empty or destroy the first row owner, or use another key.`);
+            }
             if (key == null) {throw new Error('Form rows need a model or an explicit key');}
             const row = createStructure(list,{type: 'group',defaultValue,index,preserve},{});
             rows.set(key, {owner, node: row});

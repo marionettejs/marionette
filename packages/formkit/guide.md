@@ -141,6 +141,8 @@ Use the [FormKit schema guide](https://formkit.com/essentials/schema) for expres
 
 Put field settings such as `label`, `validation` and `help` in each field declaration. Pass form-wide settings such as `locale`, `rules` or `plugins` to `attachFormKit`; use `config` for inherited defaults and `formProps` for props on the root form node. The [FormKit configuration guide](https://formkit.com/essentials/configuration) explains which options Core inherits. The adapter manages Core nodes for you; use the form or scope's `node` only when you need a public Core API that the View helpers do not cover.
 
+Named fields and groups share a sibling namespace, and row keys must be unique within their list.
+
 Keep the default stock configuration unless your application already supplies the complete FormKit plugin pipeline. With `defaultConfig: false`, provide the input definitions and the plugins your form requires, including `bindings` for the adapter behavior. For shared defaults across forms, prepare the configuration once at Application startup and reuse it with `formOptionsForScope`.
 
 If your app already uses `@mnjs/html`, call `setDomApi(HtmlDomApi)` once at startup and write these View templates with the `html` tag. No separate View or Region subclass is needed for the default runtime.

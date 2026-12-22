@@ -547,6 +547,28 @@ describe('Router matching: escapes', () => {
 });
 
 describe('Router matching: leading brace groups', () => {
+  it('round trips relative children of an optional locale prefix', () => {
+    const matcher = routerFor([{
+      path: '{/:lang}?',
+      children: [
+        { name: 'about', path: 'about' },
+        { path: 'docs', children: [{ name: 'topic', path: ':topic' }] },
+      ],
+    }]);
+    for (const [name, params, path] of [
+      ['about', {}, '/about'],
+      ['about', { lang: 'en' }, '/en/about'],
+      ['topic', { topic: 'routing' }, '/docs/routing'],
+      ['topic', { lang: 'en', topic: 'routing' }, '/en/docs/routing'],
+    ]) {
+      const url = matcher.url(name, params);
+      assert.equal(url, path);
+      const match = matcher.match(url);
+      assert.equal(match.name, name);
+      assert.deepEqual(match.params, params);
+    }
+  });
+
   it('joins slash-owning groups at the root and under relative parents', () => {
     const matcher = routerFor([
       { name: 'root', path: '{/root/:id}' },

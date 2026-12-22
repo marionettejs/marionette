@@ -90,6 +90,8 @@ Test through the UI: invalid submit writes nothing, a corrected submit saves onc
 
 Default to Views/Regions and CollectionView child Views for data-driven lists; this is a design default, not a core API requirement. Simple/static owning templates remain valid. Native delegation can handle inserted descendants but insertion does not create managed child Views. See [architecture](architecture.md#let-views-and-regions-manage-presentation) for renderer ownership, supported integrations and cleanup.
 
+With [@mnjs/data](packages/data.md#collection-events), reserve `add`, `remove`, `update`, `reset`, `sort`, and `destroy` for data operations. Collections forward member events, so use domain-specific custom names to avoid triggering structural CollectionView updates. Pass the emitting Model as the first argument, for example `model.trigger('task:reset', model)`.
+
 Use Application for coordinated readiness/lifetime, not merely because a request or URL exists. [Architecture](architecture.md#choose-what-survives-an-operation) distinguishes stop, restart, destruction and later work; [local requests](guides/async-requests.md) covers ongoing races/retry. Keep local editing in its View when appropriate. Verify the changed interaction and teardown, distinguishing executed checks from source inspection.
 
 ## Local contract lookup

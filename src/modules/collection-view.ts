@@ -1056,6 +1056,11 @@ Object.assign(CollectionView.prototype, ViewMixin, {
   },
 
   _showEmptyView(this: CollectionViewInternals) {
+    // A custom isEmpty() can choose empty presentation while still owning rows.
+    for (const view of this.children._views) {
+      if (view._isShown) { this._detachChildView(view); }
+    }
+
     const EmptyView = this._getEmptyView();
 
     if (!EmptyView) {
