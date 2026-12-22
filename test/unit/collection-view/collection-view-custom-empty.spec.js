@@ -10,8 +10,11 @@ function setup(withEmptyView) {
   runtime.setDataApi(DataApi);
   runtime.setDomApi(LitHtmlDomApi);
   const host = document.body.appendChild(document.createElement('main'));
-  const region = new runtime.Region({ el: host });
-  onTestFinished(() => { region.destroy(); host.remove(); });
+  let region;
+  onTestFinished(() => {
+    try { region?.destroy(); } finally { host.remove(); }
+  });
+  region = new runtime.Region({ el: host });
 
   const rowRefs = { shown: createRef(), filtered: createRef() };
   const trace = [];
