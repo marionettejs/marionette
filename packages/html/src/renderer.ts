@@ -1281,6 +1281,18 @@ export interface RootPart extends ChildPart {
 }
 
 export type {AttributePart};
+
+// Only map directives use this, and their attribute has just one expression.
+// noChange is never an actual committed value, so the next real value is dirty.
+/** @internal */
+export const _invalidateAttributeValue = (part: AttributePart) => {
+  if (part.strings === undefined) {
+    part._$committedValue = noChange;
+  } else {
+    (part._$committedValue as Array<unknown>)[0] = noChange;
+  }
+};
+
 class AttributePart implements Disconnectable {
   readonly type:
     | typeof ATTRIBUTE_PART
@@ -1390,8 +1402,12 @@ class AttributePart implements Disconnectable {
         v = resolveDirective(this, values[valueIndex! + i], directiveParent, i);
 
         if (v === noChange) {
-          // If the user-provided value is `noChange`, use the previous value
+          // Reuse the previous value in interpolation, including initial static text.
           v = (this._$committedValue as Array<unknown>)[i];
+          // A map directive invalidated its single slot and owns the current DOM value.
+          if (v === noChange) {
+            return;
+          }
         }
         change ||=
           !isPrimitive(v) || v !== (this._$committedValue as Array<unknown>)[i];

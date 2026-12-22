@@ -39,6 +39,11 @@ No routine browser directive was removed merely to reduce bundle size. SSR/polyf
 - `keyed` invalidates only its own slot in a compound binding, preserving sibling
   `noChange` values. Replacing template content with an iterable disposes the old
   template before replacing its committed-value record.
+- Returning to the original primitive after incremental `classMap` or
+  `styleMap` updates restores the attribute, including when static text
+  surrounds its only expression. An explicit `noChange` preserves the
+  incrementally updated attribute; initial static text still renders. A new
+  keyed value wrapping an unchanged or reordered class map preserves its classes.
 - Clearing an `asyncAppend` binding removes its appended nodes and disconnects
   their directives and refs. When switching streams, the old nodes and refs
   remain until the replacement stream first yields; they are then removed and
