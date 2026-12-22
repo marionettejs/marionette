@@ -55,8 +55,15 @@ const disabledReplacement = view.getUI('pay')[0];
 assert.equal(disabledReplacement.disabled, true);
 observer.disconnect();
 view.destroy();
+let callsAfterDestroy = 0;
+const isRendered = view.isRendered;
+view.isRendered = function() {
+  callsAfterDestroy++;
+  return isRendered.call(this);
+};
 actor.send({ type: 'finish' });
 assert.equal(actor.getSnapshot().status, 'active');
+assert.equal(callsAfterDestroy, 0);
 assert.equal(disabledReplacement.disabled, true);
 actor.stop();
 `,

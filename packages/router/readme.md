@@ -144,7 +144,10 @@ Leaf entries are `{ name, handler?, meta?, redirect? }`; mount entries are
 `{ mount, namespace?, region?, meta? }`. Namespaces prefix descendant names with
 colons. A mount key contains only that node's own parameters, not all descendants.
 `childRouteOptions(match, mount)` supplies extra start options;
-`getMountRegion(region)` chooses the Region. Required start and handler work is
+`getMountRegion(region)` chooses the Region. Start options contain the entry’s own
+path params, then extra options, then the placement Region. `region` is reserved
+for that Region, not a route value; if a path uses `:region`, read it from
+`match.params.region` or pass it with a different option name. Required start and handler work is
 returned through `routeBranch`; notifications remain synchronous.
 
 Each owner may mount a registered child name only once. For two placements of the

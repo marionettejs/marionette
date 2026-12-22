@@ -138,7 +138,7 @@ An already-started actor does not replay its state to new subscribers. Read its 
 
 Here the supplied actor is borrowed: destroying the View releases its subscription, not the actor. Factory-owned state is stopped as described above. At the end of the application's actor lifetime, call `actor.stop()`.
 
-`stateEvents` observes one state source. To combine values from several actors, subscribe to each, read all current snapshots in the same update function (including once on initial render), and unsubscribe those explicit subscriptions in `onDestroy`. Keep the equality check and targeted update in that function. The adapter's collection `select` option is unrelated.
+`stateEvents` observes one state source. To combine values from several actors, subscribe to each once in `initialize` and unsubscribe in `onDestroy`. Use one update function that reads all current snapshots, and call it from `onRender` too. Keep the `isRendered()` guard, equality check and targeted update in that function. The adapter's collection `select` option is unrelated.
 
 ## DOM contents
 
