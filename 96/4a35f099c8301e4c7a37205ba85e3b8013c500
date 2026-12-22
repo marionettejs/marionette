@@ -1,0 +1,18 @@
+packages/html/LIT_DIFFERENCES.md
+  h_0f06c286dda36f 45-46
+packages/html/src/directives/class-map.ts
+  h_0f06c286dda36f 74
+packages/html/test/attribute-map-transitions.mjs
+  h_0f06c286dda36f 86-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "964a35f099c8301e4c7a37205ba85e3b8013c500",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
