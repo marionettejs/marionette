@@ -206,6 +206,28 @@ describe('Application root View ownership', function() {
     view.destroy();
   });
 
+  it('does not reclaim a transferred root after stopping unrelated Region listeners', async function() {
+    const region = new Region({ el: '#application-root' });
+    const other = new Region({ el: document.createElement('section') });
+    const app = new Application({ region });
+    const root = new RootView();
+    app.showView(root);
+    const show = vi.fn();
+    app.listenTo(region, 'show', show);
+    app.stopListening(region);
+    region.detachView();
+    other.show(root);
+    expect(app.getView()).toBeUndefined();
+    app.showView();
+    expect(region.currentView).toBeUndefined();
+    expect(other.currentView).toBe(root);
+    expect(show).not.toHaveBeenCalled();
+    await app.destroy();
+    expect(root.isDestroyed()).toBe(false);
+    other.destroy();
+    region.destroy();
+  });
+
   it('keeps a selected View prepared when the host Region cannot show it', async function() {
     const region = new Region({
       el: '#missing-application-root',

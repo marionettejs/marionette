@@ -28,6 +28,66 @@ describe('Events owned iteration', function() {
 
   });
 
+  describe('native relationship ownership', function() {
+    it('selectively stops tracked subscriptions without removing direct callbacks with identical filters', function() {
+      const source = createEmitter();
+      const listener = createEmitter();
+      const other = createEmitter();
+      const callback = vi.fn();
+      const direct = vi.fn();
+      source.on('change', callback, listener);
+      source.on('other', direct, listener);
+      listener.listenTo(source, { change: callback, other: callback });
+      other.listenTo(source, 'change', callback);
+      listener.stopListening(source, 'change', callback);
+      source.trigger('change');
+      expect(callback.mock.contexts).toEqual([listener, other]);
+      listener.stopListening(source);
+      source.trigger('other');
+      expect(direct).toHaveBeenCalledExactlyOnceWith();
+      expect(callback).toHaveBeenCalledTimes(2);
+      source.trigger('change');
+      expect(callback.mock.contexts).toEqual([listener, other, listener, other]);
+      source.off('change', callback, listener);
+      source.trigger('change');
+      expect(callback.mock.contexts.at(-1)).toBe(other);
+      expect(callback).toHaveBeenCalledTimes(5);
+      other.stopListening();
+    });
+
+    it('preserves direct once and tracked-once cancellation across sources', function() {
+      const listener = createEmitter();
+      const sources = [createEmitter(), createEmitter()];
+      const callback = vi.fn();
+      for (const source of sources) {
+        source.once('event', callback, listener);
+        listener.listenToOnce(source, 'event', callback);
+      }
+      listener.stopListening();
+      for (const source of sources) {
+        source.trigger('event');
+        source.trigger('event');
+      }
+      expect(callback.mock.contexts).toEqual([listener, listener]);
+    });
+
+    it('retains direct off matching for native tracked and ordinary callbacks', function() {
+      const source = createEmitter();
+      const listener = createEmitter();
+      const callback = vi.fn();
+      source.on('event', callback, listener);
+      listener.listenTo(source, 'event', callback);
+      source.off('event', callback, listener);
+      source.trigger('event');
+      expect(callback).not.toHaveBeenCalled();
+      listener.stopListening(source);
+      listener.listenTo(source, 'event', callback);
+      source.trigger('event');
+      expect(callback).toHaveBeenCalledTimes(1);
+      listener.stopListening(source);
+    });
+  });
+
   describe('interop ordering', function() {
     it('calls external on and off with documented arguments', function() {
       const calls = [];
