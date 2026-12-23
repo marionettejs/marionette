@@ -103,19 +103,23 @@ it('rejects a conditional duplicate during acquisition and cleans up before repl
   expect(form.node.at('later')).toBeUndefined();
 });
 
-it('applies a modeled amount before a reentrantly mounted sibling takes its default', async() => {
+it.each([false, true])('applies a modeled amount before a sibling mounted by onNode takes its default (grouped = %s)', async(grouped) => {
+  const payload = values => grouped ? { billing: values } : values;
+  const path = grouped ? '$values.billing' : '$values';
+  const isPlus = `${path}.plan == "plus"`;
   const save = vi.fn();
   const { form, host, show } = open({
-    values: { plan: 'basic', amount: '10' }, onSubmit: save,
+    values: payload({ plan: 'basic', amount: '10' }), onSubmit: save,
     template: () => '<div data-fields></div><div data-extra></div>',
     regions: { fields: '[data-fields]', extra: '[data-extra]' },
   });
-  show(form.schema([
+  const scope = grouped ? form.group('billing') : form;
+  show(scope.schema([
     { $formkit: 'text', name: 'plan' },
-    { $formkit: 'text', name: 'amount', modelValue: { if: '$values.plan == "plus"', then: '20', else: '10' },
+    { $formkit: 'text', name: 'amount', modelValue: { if: isPlus, then: '20', else: '10' },
       onNode() {
         show(form.schema([
-          { $formkit: 'text', name: 'deposit', if: '$values.plan == "plus"', defaultValue: '$values.amount' },
+          { $formkit: 'text', name: 'deposit', if: isPlus, defaultValue: `${path}.amount` },
         ]), 'extra');
       } },
   ]));
@@ -124,5 +128,5 @@ it('applies a modeled amount before a reentrantly mounted sibling takes its defa
   plan.value = 'plus';
   plan.dispatchEvent(new Event('input', { bubbles: true }));
   await form.submit(new Event('submit', { cancelable: true }));
-  expect(save).toHaveBeenCalledExactlyOnceWith({ plan: 'plus', amount: '20', deposit: '20' }, form.node);
+  expect(save).toHaveBeenCalledExactlyOnceWith({ ...payload({ plan: 'plus', amount: '20' }), deposit: '20' }, form.node);
 });
