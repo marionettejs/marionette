@@ -380,7 +380,7 @@ Object.assign(Region.prototype, CommonMixin, {
 
     this._restoreEl();
 
-    delete this.currentView;
+    this.currentView = undefined;
 
     if (!view._isDestroyed) {
       if (shouldDestroy) {
