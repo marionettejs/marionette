@@ -212,10 +212,13 @@ describe('@mnjs/data Collection', function() {
     const CustomModel = Model.extend({});
     const custom = new Collection(null, { model: CustomModel });
     const keyless = new CustomModel({ name: 'keyless' });
+    const otherKeyless = new CustomModel({ name: 'other' });
 
     expect(custom.add(null)).toBeUndefined();
     expect(custom.add([])).to.deep.equal([]);
     expect(custom.add([keyless, keyless])).to.deep.equal([keyless]);
+    expect(custom.add(otherKeyless)).to.equal(otherKeyless);
+    expect(custom.models).to.deep.equal([keyless, otherKeyless]);
     expect(custom.remove([keyless, keyless])).to.deep.equal([keyless]);
     expect(custom.remove([])).to.deep.equal([]);
     expect(custom.reset(null)).to.equal(custom);
