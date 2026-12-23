@@ -31,6 +31,72 @@ describe('@mnjs/data Model', function() {
     expect(fieldDefaults.defaults).to.deep.equal({ ignoredDuringConstruction: true });
   });
 
+  it('merges own enumerable properties before copying string keys into the original attribute bag', function() {
+    const trace = [];
+    const symbol = Symbol('extra');
+    const protoValue = { safe: true };
+    const options = { source: 'test' };
+    let bag;
+    function read(label, value) {
+      trace.push(label);
+      expect(Reflect.ownKeys(bag)).toEqual([]);
+      return value;
+    }
+    const defaults = {
+      2: 'default index',
+      get shared() { return read('defaults:shared', 'default'); },
+      get defaultOnly() { return read('defaults:only', true); },
+      get [symbol]() { return read('defaults:symbol', 'default symbol'); }
+    };
+    Object.setPrototypeOf(defaults, { inheritedDefault: true });
+    Object.defineProperty(defaults, 'hiddenDefault', { value: true });
+    Object.defineProperty(defaults, '__proto__', { enumerable: true, value: { default: true } });
+
+    const attributes = {
+      1: 'input index',
+      get shared() { return read('input:shared', undefined); },
+      get id() { return read('input:id', 7); },
+      get [symbol]() { return read('input:symbol', 'input symbol'); }
+    };
+    Object.setPrototypeOf(attributes, { inheritedInput: true });
+    Object.defineProperty(attributes, 'hiddenInput', { value: true });
+    Object.defineProperty(attributes, '__proto__', { enumerable: true, value: protoValue });
+
+    const Custom = Model.extend({
+      defaults() {
+        trace.push('defaults');
+        bag = this.attributes;
+        return defaults;
+      },
+      initialize(input, initializationOptions) {
+        trace.push('initialize');
+        expect(this.attributes).toBe(bag);
+        expect(this.id).toBe(7);
+        expect(this.changed).toEqual({});
+        expect(input).toBe(attributes);
+        expect(initializationOptions).toBe(options);
+      }
+    });
+    const model = new Custom(attributes, options);
+
+    expect(trace).toEqual([
+      'defaults', 'defaults:shared', 'defaults:only', 'defaults:symbol',
+      'input:shared', 'input:id', 'input:symbol', 'initialize'
+    ]);
+    expect(Reflect.ownKeys(model.attributes)).toEqual(['1', '2', 'shared', 'defaultOnly', '__proto__', 'id']);
+    expect(model.get('1')).toBe('input index');
+    expect(model.get('2')).toBe('default index');
+    expect(model.has('shared')).toBe(true);
+    expect(model.get('shared')).toBeUndefined();
+    expect(model.get('defaultOnly')).toBe(true);
+    expect(model.get('__proto__')).toBe(protoValue);
+    expect(Object.getPrototypeOf(model.attributes)).toBe(Object.prototype);
+    expect(Object.getOwnPropertyDescriptor(model.attributes, '__proto__')).toEqual({
+      value: protoValue, enumerable: true, configurable: true, writable: true
+    });
+    model.destroy();
+  });
+
   it('seeds construction without invoking change hooks but notifies initialization writes', function() {
     const changed = vi.fn();
     const Seeded = Model.extend({ defaults: { enabled: true }, onChange: changed });
