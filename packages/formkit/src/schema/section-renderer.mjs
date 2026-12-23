@@ -39,17 +39,43 @@ export function projectSchema(entry,omit = [],overrides = {}) {
 // not just bag identity. No cloning of aggregate form values occurs here.
 const snapshotEntries = currentValue=>currentValue && typeof currentValue === 'object' ? Object.entries(currentValue) : currentValue;
 const equalSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && Object.is(v,b[i][1])) : Object.is(a,b);
-// Plain form data can mutate below a shallow snapshot; class instances and
-// explicitly opaque FormKit objects belong to the View that observes them.
+// Hosted prop data can mutate in place. Class instances and explicitly opaque
+// FormKit objects are references the View is responsible for observing.
 function isHostedData(value) {
   if (Array.isArray(value)) {return true;}
   if (value === null || typeof value !== 'object') {return false;}
   const prototype = Object.getPrototypeOf(value);
   return (prototype === null || Object.getPrototypeOf(prototype) === null) && !isNode(value) && value.__POJO__ !== false;
 }
-const snapshotHostedEntries = value=>isHostedData(value) ? Object.entries(value) : value;
+const hostedAggregate = Symbol('hosted aggregate'),hostedReference = Symbol('hosted reference');
+// A flat structural snapshot preserves graph shape without cloning prop
+// objects, invoking their constructors or walking opaque instance state.
+function walkHostedEntries(value,write) {
+  const seen = new Map();
+  function append(object) {
+    const reference = seen.get(object);
+    if (reference !== undefined) {return write(hostedReference) && write(reference);}
+    seen.set(object,seen.size);
+    const entries = Object.entries(object);
+    if (!write(hostedAggregate) || !write(Array.isArray(object) ? object.length : Object.getPrototypeOf(object)) || !write(entries.length)) {return false;}
+    for (const [key,part] of entries) {
+      if (!write(key) || !(isHostedData(part) ? append(part) : write(part))) {return false;}
+    }
+    return true;
+  }
+  return append(value);
+}
+function snapshotHostedEntries(value,bag = false) {
+  if (!bag && !isHostedData(value)) {return value;}
+  const snapshot = [];
+  walkHostedEntries(value,part=>{snapshot.push(part);return true;});return snapshot;
+}
 const equalHostedPropSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ?
-  a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && !isHostedData(v) && Object.is(v,b[i][1])) : Object.is(a,b);
+  a.length === b.length && a.every((part,i)=>Object.is(part,b[i])) : Object.is(a,b);
+function equalHostedProps(props,snapshot) {
+  let index = 0;
+  return walkHostedEntries(props,part=>Object.is(part,snapshot[index++])) && index === snapshot.length;
+}
 
 const sectionProgramLimit = 64;
 function sectionProgram(programs,source) {
@@ -313,16 +339,18 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       owner.add(()=>{dispose();if (removeDom) {removeNode(Dom,container);}});
       // Framework-neutral boundary: factories adapt Marionette Views (or DOM)
       // explicitly. React/Vue component objects are not interchangeable here.
-      let explicit = {},bound = {},ready = false,lastProps,lastPropEntries;
+      let explicit = {},bound = {},ready = false,lastProps;
       const hostedView = hostedViewFactories.has(component);
       const retainStaticFactory = hostedView || (childProps && (Object.values(authored ?? {}).some(content=>content != null) || locals[scopedEffects]));
       const applyProps = ()=>{
         if (!ready) {return;} const props = {...(childProps?.() ?? {}),...(bound ?? {}),...(explicit ?? {})};
         if (mounted && retainStaticFactory && typeof instance?.update !== 'function') {
-          const keys = Object.keys(props);
-          const sameProps = keys.length === Object.keys(lastProps).length && keys.every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]));
-          // FormKit can mutate a prop object without replacing its reference.
-          if (sameProps && (!hostedView || keys.every(key=>equalHostedPropSnapshots(snapshotHostedEntries(props[key]),lastPropEntries[key])))) {return;}
+          if (hostedView) {
+            if (Object.is(componentKey,props.key) && equalHostedProps(props,lastProps)) {return;}
+          } else {
+            const keys = Object.keys(props);
+            if (keys.length === Object.keys(lastProps).length && keys.every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]))) {return;}
+          }
         }
         if (mounted && Object.is(componentKey,props.key) && typeof instance?.update === 'function') {instance.update(props);return;}
         if (mounted) {dispose();instance = undefined;mounted = false;}
@@ -333,8 +361,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           if (content == null || current !== generation) {return undefined;}
           return mountOutlet(content,target,beforeChild,slotData,undefined,true);
         };
-        instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;lastProps = props;
-        if (hostedView) {lastPropEntries = Object.fromEntries(Object.entries(props).map(([key,value])=>[key,snapshotHostedEntries(value)]));}
+        instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;lastProps = hostedView ? snapshotHostedEntries(props,true) : props;
         mounted = true;
       };
       if (entry.bind) {binding(entry.bind,locals,owner,next=>{bound = next;applyProps();},false,false,hostedView);}
