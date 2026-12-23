@@ -13,10 +13,11 @@ at the time it shipped; older prerelease APIs may have been superseded.
 
 > A suspicious number of fixes appeared under the tree this year. Looks like Santa dropped off a new model.
 
-* On native event sources, `view.stopListening()` and `view.destroy()` now leave
-  direct `source.on(name, callback, view)` handlers intact. Use
-  `source.off(name, callback, view)` to remove them, or use `view.listenTo()`
-  for automatic cleanup.
+* On native sources that manage their own subscriptions with the built-in
+  `off`, `view.stopListening()` now preserves direct `.on()` handlers.
+  These can outlive the View. Use `listenTo()` for automatic cleanup.
+  `view.destroy()` still removes direct handlers that match a `modelEvents`
+  or `collectionEvents` binding by event, callback and context.
 * Prevent duplicate CollectionView rows when an earlier collection handler
   renders the list during an add. On incremental adds, the list reuses a
   manual child for the **same model object** and destroys it on removal.
