@@ -50,31 +50,41 @@ function isHostedData(value) {
 const hostedAggregate = Symbol('hosted aggregate'),hostedReference = Symbol('hosted reference');
 // A flat structural snapshot preserves graph shape without cloning prop
 // objects, invoking their constructors or walking opaque instance state.
-function walkHostedEntries(value,write) {
+function walkHostedEntries(value,write,rootKeys) {
   const seen = new Map();
-  function append(object) {
+  function append(object,keys) {
     const reference = seen.get(object);
     if (reference !== undefined) {return write(hostedReference) && write(reference);}
     seen.set(object,seen.size);
-    const entries = Object.entries(object);
-    if (!write(hostedAggregate) || !write(Array.isArray(object) ? object.length : Object.getPrototypeOf(object)) || !write(entries.length)) {return false;}
-    for (const [key,part] of entries) {
-      if (!write(key) || !(isHostedData(part) ? append(part) : write(part))) {return false;}
+    const entries = keys ? undefined : Object.entries(object);
+    if (!write(hostedAggregate) || !write(Array.isArray(object) ? object.length : Object.getPrototypeOf(object)) || !write(keys ? keys.length : entries.length)) {return false;}
+    if (keys) {
+      // Top-level prop names are unordered; nested enumeration is observable.
+      for (const key of keys) {
+        if (!Object.hasOwn(object,key) || !write(key)) {return false;}
+        const part = object[key];
+        if (!(isHostedData(part) ? append(part) : write(part))) {return false;}
+      }
+    } else {
+      for (const [key,part] of entries) {
+        if (!write(key) || !(isHostedData(part) ? append(part) : write(part))) {return false;}
+      }
     }
     return true;
   }
-  return append(value);
+  return append(value,rootKeys);
 }
-function snapshotHostedEntries(value,bag = false) {
-  if (!bag && !isHostedData(value)) {return value;}
+function snapshotHostedEntries(value,keys) {
+  if (!keys && !isHostedData(value)) {return value;}
   const snapshot = [];
-  walkHostedEntries(value,part=>{snapshot.push(part);return true;});return snapshot;
+  walkHostedEntries(value,part=>{snapshot.push(part);return true;},keys);return snapshot;
 }
 const equalHostedPropSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ?
   a.length === b.length && a.every((part,i)=>Object.is(part,b[i])) : Object.is(a,b);
-function equalHostedProps(props,snapshot) {
+function equalHostedProps(props,snapshot,keys) {
+  if (Object.keys(props).length !== keys.length) {return false;}
   let index = 0;
-  return walkHostedEntries(props,part=>Object.is(part,snapshot[index++])) && index === snapshot.length;
+  return walkHostedEntries(props,part=>Object.is(part,snapshot[index++]),keys) && index === snapshot.length;
 }
 
 const sectionProgramLimit = 64;
@@ -339,14 +349,14 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       owner.add(()=>{dispose();if (removeDom) {removeNode(Dom,container);}});
       // Framework-neutral boundary: factories adapt Marionette Views (or DOM)
       // explicitly. React/Vue component objects are not interchangeable here.
-      let explicit = {},bound = {},ready = false,lastProps;
+      let explicit = {},bound = {},ready = false,lastProps,lastPropKeys;
       const hostedView = hostedViewFactories.has(component);
       const retainStaticFactory = hostedView || (childProps && (Object.values(authored ?? {}).some(content=>content != null) || locals[scopedEffects]));
       const applyProps = ()=>{
         if (!ready) {return;} const props = {...(childProps?.() ?? {}),...(bound ?? {}),...(explicit ?? {})};
         if (mounted && retainStaticFactory && typeof instance?.update !== 'function') {
           if (hostedView) {
-            if (Object.is(componentKey,props.key) && equalHostedProps(props,lastProps)) {return;}
+            if (Object.is(componentKey,props.key) && equalHostedProps(props,lastProps,lastPropKeys)) {return;}
           } else {
             const keys = Object.keys(props);
             if (keys.length === Object.keys(lastProps).length && keys.every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]))) {return;}
@@ -361,7 +371,8 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           if (content == null || current !== generation) {return undefined;}
           return mountOutlet(content,target,beforeChild,slotData,undefined,true);
         };
-        instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;lastProps = hostedView ? snapshotHostedEntries(props,true) : props;
+        instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;
+        if (hostedView) {lastPropKeys = Object.keys(props);lastProps = snapshotHostedEntries(props,lastPropKeys);} else {lastProps = props;}
         mounted = true;
       };
       if (entry.bind) {binding(entry.bind,locals,owner,next=>{bound = next;applyProps();},false,false,hostedView);}

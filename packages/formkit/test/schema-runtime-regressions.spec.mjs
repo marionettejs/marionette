@@ -368,6 +368,46 @@ it('compares hosted data graphs by content without losing alias, array or opaque
   expect(created).toHaveBeenCalledTimes(6);
 });
 
+it('retains hosted Views when only flat bound prop order changes', () => {
+  const Editor = View.extend({template: () => '<input value="Original">'});
+  const {host, form, show} = open();
+  const panel = show(form.schema({$cmp: 'Editor', bind: '$bag'}, {
+    views: {Editor}, data: {bag: {first: 'One', second: 'Two'}},
+  }));
+  const input = host.querySelector('input');input.value = 'Draft';input.focus();
+  panel.updateData({bag: {second: 'Two', first: 'One'}});
+  expect(host.querySelector('input')).toBe(input);
+  expect(input.value).toBe('Draft');
+  expect(document.activeElement).toBe(input);
+  panel.updateData({bag: {second: 'Changed', first: 'One'}});
+  expect(host.querySelector('input')).not.toBe(input);
+});
+
+it('retains hosted Views when bound prop names reorder, but respects nested ordering and changed prop names', () => {
+  const Show = View.extend({
+    template: () => '<input aria-label="Editor" value="Original"><output></output>',
+    onRender() {this.el.querySelector('output').textContent = Object.keys(this.getOption('choices')).join(',');},
+  });
+  const {host, form, show} = open();
+  const choices = {first: 'One', second: 'Two'};
+  const panel = show(form.schema({$cmp: 'Show', bind: '$bag'}, {
+    views: {Show}, data: {bag: {label: 'Editor', choices}},
+  }));
+  const input = host.querySelector('input');
+  input.value = 'Draft';input.focus();input.setSelectionRange(2, 2);
+  panel.updateData({bag: {choices, label: 'Editor'}});
+  expect(host.querySelector('input')).toBe(input);
+  expect(input.value).toBe('Draft');
+  expect(input.selectionStart).toBe(2);
+  expect(document.activeElement).toBe(input);
+  panel.updateData({bag: {choices: {second: 'Two', first: 'One'}, label: 'Editor'}});
+  const reordered = host.querySelector('input');
+  expect(reordered).not.toBe(input);
+  expect(host.querySelector('output').textContent).toBe('second,first');
+  panel.updateData({bag: {choices, title: 'Editor'}});
+  expect(host.querySelector('input')).not.toBe(reordered);
+});
+
 it('retains explicit component key identity when comparing hosted data', () => {
   const Show = View.extend({template: () => '<output>Editor</output>'});
   const {host, form, show} = open();
