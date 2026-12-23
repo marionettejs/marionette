@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { marked } from 'marked';
+import renderer from '../../config/docs-html.json' with { type: 'json' };
 import { textFromHeading } from '../../scripts/docs/headings.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
@@ -69,8 +70,7 @@ test('README installation pins match each package version', async() => {
     .filter(Boolean);
   assert(specs.length, 'README must include Marionette installation commands');
   for (const [, name, pinned] of specs) {
-    const expected = name === '@mnjs/html' ?
-      JSON.parse(await readFile(resolve(root, 'packages/html/package.json'), 'utf8')).version : version;
+    const expected = name === '@mnjs/html' ? renderer.version : version;
     assert.equal(pinned, expected, `${name} must install the exact version described by this README`);
   }
 });

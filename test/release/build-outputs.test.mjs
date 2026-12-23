@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -67,9 +68,11 @@ test('restored renderer is explicitly selected for downstream browser and fixtur
   await mkdir(renderer, { recursive: true });
   const manifest = { name: '@mnjs/html', version: '0.1.0', exports: { '.': './index.js', './marionette': './marionette.js' } };
   await writeFile(resolve(renderer, 'package.json'), JSON.stringify(manifest));
-  await writeFile(resolve(candidate.root, 'packages/html/package.json'), JSON.stringify(manifest));
   const artifact = resolve(candidate.root, 'packages/html/artifacts/mnjs-html-0.1.0.tgz');
   assert.equal(spawnSync('tar', ['-czf', artifact, '-C', dirname(renderer), 'package']).status, 0);
+  await writeFile(resolve(candidate.root, 'config/docs-html.json'), JSON.stringify({
+    version: manifest.version, integrity: `sha512-${createHash('sha512').update(await readFile(artifact)).digest('base64')}`,
+  }));
   const capture = candidate.run('build-outputs', ['--mode', 'capture', '--directory', candidate.directory]);
   assert.equal(capture.status, 0, capture.stderr);
   const environment = resolve(candidate.directory, 'github-env');

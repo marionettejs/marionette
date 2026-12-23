@@ -18,11 +18,17 @@ async function browserSetup(t) {
   const manifest = { name: '@mnjs/html', version: '0.1.0', exports: { '.': './index.js', './marionette': './marionette.js' } };
   const input = resolve(candidate.root, 'renderer/package');
   await mkdir(input, { recursive: true });
-  await writeFile(resolve(input, 'package.json'), JSON.stringify(manifest));
-  await writeFile(resolve(candidate.root, 'packages/html/package.json'), JSON.stringify(manifest));
   const renderer = resolve(candidate.artifacts, 'html.tgz');
-  const packed = spawnSync('tar', ['-czf', renderer, '-C', resolve(input, '..'), 'package'], { encoding: 'utf8' });
-  assert.equal(packed.status, 0, packed.stderr);
+  async function packRenderer(overrides = {}) {
+    await writeFile(resolve(input, 'package.json'), JSON.stringify({ ...manifest, ...overrides }));
+    const packed = spawnSync('tar', ['-czf', renderer, '-C', resolve(input, '..'), 'package'], { encoding: 'utf8' });
+    assert.equal(packed.status, 0, packed.stderr);
+  }
+  await packRenderer();
+  await writeFile(resolve(candidate.root, 'config/docs-html.json'), JSON.stringify({
+    version: manifest.version, integrity: `sha512-${createHash('sha512').update(await readFile(renderer)).digest('base64')}`,
+  }));
+  await writeFile(resolve(candidate.root, 'packages/html/package.json'), JSON.stringify({ ...manifest, version: '0.1.1' }));
 
   function run(environment = {}) {
     return spawnSync(process.execPath, ['--input-type=module', '--eval', `
@@ -34,7 +40,7 @@ async function browserSetup(t) {
       env: { ...process.env, MNJS_HTML_TARBALL: renderer, MARIONETTE_BROWSER_ARTIFACT_MANIFEST: resolve(candidate.artifacts, 'release-evidence.json'), ...environment },
     });
   }
-  return { ...candidate, setup: run };
+  return { ...candidate, setup: run, packRenderer };
 }
 
 test('browser setup records exact supplied package identities and hashes', async t => {
@@ -50,6 +56,18 @@ test('browser setup records exact supplied package identities and hashes', async
     source: candidate.evidence.source,
     packages: candidate.evidence.packages.map(({ manifest, ...entry }) => entry),
   });
+});
+
+test('a renderer override cannot substitute the checkout version or a repack of the published version', async t => {
+  const candidate = await browserSetup(t);
+  await candidate.packRenderer({ version: '0.1.1' });
+  const checkout = candidate.setup();
+  assert.equal(checkout.status, 1);
+  assert.match(checkout.stderr, /Expected the pinned @mnjs\/html version/);
+  await candidate.packRenderer({ description: 'repack' });
+  const repack = candidate.setup();
+  assert.equal(repack.status, 1);
+  assert.match(repack.stderr, /Expected the published @mnjs\/html archive/);
 });
 
 test('browser setup rejects special and escaping filenames before reading a tarball', async t => {

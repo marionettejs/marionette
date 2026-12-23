@@ -223,8 +223,7 @@ try {
   }
   if (selected.includes('docs-quick-start')) {
     // This fixture's renderer is independent of the five coordinated artifacts.
-    // Prefer an explicitly supplied archive; otherwise fetch the published renderer
-    // matching the source manifest version, not a build of this checkout.
+    // Fetch the pinned published renderer unless an exact copy was supplied.
     if (!process.env.MNJS_HTML_TARBALL) { npm(['run', 'docs:prepare-html']); }
     const { htmlCandidate } = await import('../docs/html-candidate.mjs');
     const renderer = htmlCandidate();
