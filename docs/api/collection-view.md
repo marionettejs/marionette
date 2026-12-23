@@ -59,7 +59,7 @@ CollectionView accepts View's root, template, data, UI/DOM, entity-event, state,
 | --- | --- |
 | `collection` | Source understood by the configured DataApi. The default accepts a plain array; the native DataApi accepts a `Collection`. May be omitted for manually managed children. |
 | `childView` | View/CollectionView class, or `function(model)` returning a class. Required when collection models need children; no default. |
-| `childViewOptions` | Options object or `function(model)` returning one. Default construction uses `{ model, ...childViewOptions }`, so an explicit `model` option overrides the source model. Normally retain the supplied model. |
+| `childViewOptions` | Options object or `function(model)` returning one. Default construction uses `{ model, ...childViewOptions }`, so an explicit `model` option overrides the source model. Keep the source model on collection rows because ordering, removal and replacement depend on it. Pass display or draft data through separate options. |
 | `childViewContainer` | Descendant selector or function returning one; defaults to the root. Resolved after template rendering. A selector with no match throws `MN0013`. |
 | `emptyView` | View/CollectionView class, or function returning a class, `null`, `undefined`, or `false`. Defaults to no empty View. |
 | `emptyViewOptions` | Options object or function called without arguments. Falls back to `childViewOptions`, also called without a model. |
@@ -181,7 +181,11 @@ With monitoring enabled, a deferred child outside the list's markup receives no 
 
 With monitoring enabled, when the markup was mounted before the child acquired an owner, adoption catches up its missing attachment after `add:child` and before `addChildView()` returns, provided the list is still attached and the child remains owned and presented after the callbacks. During this adoption catch-up, `before:attach` sees already-connected markup and `attach` sees `isAttached()` true. If an `add:child` handler first presents the child through `sort()` or `filter()`, normal presentation lifecycle applies instead: `before:attach` runs before insertion and `attach` after insertion. Later flushing does not repeat attachment. A child constructed against already-connected markup starts attached and receives no synthetic attachment during adoption. Filtering out or removing the child in `add:child` prevents this catch-up; an unattached list waits for its normal mounting lifecycle.
 
-A child that destroys itself is removed from the list automatically. Full `render()` destroys manual children too and rebuilds only collection rows.
+A child that destroys itself is removed from the list automatically. A full `render()` or source reset destroys all children and rebuilds only collection rows.
+
+When an incremental update adds the same model object a manual child already uses, the list reuses that child and destroys it when the model is removed.
+
+Keep keys unique across manual children and collection rows. When replacing a manual draft with a different saved model that shares its key, remove the draft by View reference with `list.removeChildView(draftView)` before adding the saved model whenever possible. Overlapping keys can disrupt lookup, removal and replacement even after either row is removed.
 
 A same-key source update inserts its replacement View at the old child's position before sorting. Unaffected manual children retain identity; their placement follows the [sorting rules](#sorting), including preceding collection rows under the default source-order comparator.
 
