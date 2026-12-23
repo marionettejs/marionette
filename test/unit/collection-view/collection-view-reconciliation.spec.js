@@ -399,6 +399,52 @@ describe('CollectionView normalized reconciliation', function() {
     });
   });
 
+  ['render', 'reset'].forEach(operation => {
+    it(`constructs and inserts each child in order on ${operation}`, function() {
+      const models = [
+        { id: 1, name: 'one' },
+        { id: 2, name: 'two' },
+        { id: 3, name: 'three' }
+      ];
+      const trace = [];
+      const TracedChild = ChildView.extend({
+        initialize() {
+          trace.push(`construct:${this.model.id}`);
+        }
+      });
+      const source = { models: operation === 'render' ? models : [] };
+      const view = new ListView({
+        collection: source,
+        childView: TracedChild,
+        viewFilter: child => child.model.id !== 2
+      });
+      view.on('before:add:child', (owner, child) => {
+        trace.push(`before:${child.model.id}:${owner.children.length}`);
+      });
+      view.on('add:child', (owner, child) => {
+        trace.push(`add:${child.model.id}:${owner.children.length}`);
+      });
+      try {
+        if (operation === 'reset') {
+          view.render();
+          source.models = models;
+        }
+        const rebuild = () => operation === 'render' ? view.render() : source.notify({ kind: 'reset' });
+
+        rebuild();
+        expect(trace).to.deep.equal([
+          'construct:1', 'before:1:0', 'add:1:1',
+          'construct:2', 'before:2:1', 'add:2:2',
+          'construct:3', 'before:3:2', 'add:3:3'
+        ]);
+        expect(view.children.map(child => child.model)).to.deep.equal([models[0], models[2]]);
+        expect(view.el.textContent).to.equal('onethree');
+      } finally {
+        view.destroy();
+      }
+    });
+  });
+
   it('treats reset as destructive whole-list replacement', function() {
     const first = { id: 1, name: 'one' };
     const source = { models: [first] };
