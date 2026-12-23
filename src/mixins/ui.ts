@@ -134,8 +134,8 @@ export default {
 
     // reset the ui element to the original bindings configuration
     this.ui = this._uiBindings;
-    delete this._uiBindings;
-    delete this._ui;
+    this._uiBindings = undefined;
+    this._ui = undefined;
   },
 
   _getUI<Query extends ArrayLike<Element>>(this: UIHost<Query>, name: string): Query | undefined {
