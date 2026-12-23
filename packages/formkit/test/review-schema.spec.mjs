@@ -55,14 +55,31 @@ it('preserves non-enumerable loop children', () => {
   expect([...host.querySelectorAll('p')].map(el => el.textContent)).toEqual(['x', 'y']);
 });
 it('does not replay a synchronously rejected duplicate-key projection', async() => {
-  const { fragment, kit } = show([
-    { $formkit: 'text', key: '$left' }, { $formkit: 'text', key: '$right' },
-  ], { left: 'a', right: 'b' });
+  const { fragment, kit, host } = show([
+    { $formkit: '$kind', key: '$left' }, { $formkit: 'text', key: '$right' },
+    { $formkit: 'text', name: 'retained' },
+  ], { left: 'a', right: 'b', kind: 'text' });
   await Promise.resolve();
-  expect(() => fragment.updateData({ left: 'a', right: 'a' })).toThrow(/Unique sibling field keys/);
+  const inputs = () => [...host.querySelectorAll('input')];
+  const [left, right, retained] = inputs();
+  const nodes = [...kit.node.children];
+  expect(() => fragment.updateData({ left: 'a', right: 'a', kind: 'email' })).toThrow(/Unique sibling field keys/);
+  expect(inputs()[0]).toBe(left);
+  expect(inputs()[1]).toBe(right);
+  expect(inputs()[2]).toBe(retained);
+  nodes.forEach((node, index) => expect(kit.node.children[index]).toBe(node));
   await Promise.resolve();
-  fragment.updateData({ left: 'a', right: 'b' });
-  expect(kit.node.children).toHaveLength(2);
+  fragment.updateData({ left: 'a', right: 'b', kind: 'text' });
+  expect(kit.node.children).toHaveLength(3);
+  fragment.updateData({ left: 'b', right: 'a', kind: 'text' });
+  expect(inputs()[0]).toBe(right);
+  expect(inputs()[1]).toBe(left);
+  expect(inputs()[2]).toBe(retained);
+  fragment.updateData({ left: 'b', right: 'a', kind: 'email' });
+  expect(inputs()[0]).not.toBe(right);
+  expect(inputs()[0].type).toBe('email');
+  expect(inputs()[1]).toBe(left);
+  expect(inputs()[2]).toBe(retained);
 });
 it('keeps a newly read Core dependency after an invalid projection is corrected', async() => {
   const { kit, fragment, host } = show({ if: '$enabled', then: {

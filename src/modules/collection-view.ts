@@ -213,8 +213,7 @@ type CollectionViewInternals = CollectionViewInstance & ViewMixinHost & {
   _onCollectionUpdate(changes: Update): void;
   _setChildrenFromSnapshot(snapshot: Snapshot): void;
   _removeChild(view: CollectionChild): void;
-  _addChildModels(models: unknown[]): CollectionChild[];
-  _addChildModel(model: unknown): CollectionChild;
+  _addChildModels(entries: SnapshotEntry[]): void;
   _createChildView(model: unknown): CollectionChild;
   _addChild(view: CollectionChild, index?: number | null, deferred?: boolean): void;
   _getChildView(model: unknown): ChildClass;
@@ -510,7 +509,7 @@ Object.assign(CollectionView.prototype, ViewMixin, {
 
     this._destroyChildren();
 
-    this._addChildModels(snapshot.entries.map(entry => entry.model));
+    this._addChildModels(snapshot.entries);
 
     this.sort();
   },
@@ -581,21 +580,10 @@ Object.assign(CollectionView.prototype, ViewMixin, {
     this.triggerMethod('remove:child', this, view);
   },
 
-  _addChildModels(this: CollectionViewInternals, models: unknown[]) {
-    const length = models.length;
-    const views: CollectionChild[] = Array(length);
-    for (let index = 0; index < length; index++) {
-      views[index] = this._addChildModel(models[index]);
+  _addChildModels(this: CollectionViewInternals, entries: SnapshotEntry[]) {
+    for (const { model } of entries) {
+      this._addChild(this._createChildView(model));
     }
-    return views;
-  },
-
-  _addChildModel(this: CollectionViewInternals, model: unknown) {
-    const view = this._createChildView(model);
-
-    this._addChild(view);
-
-    return view;
   },
 
   _createChildView(this: CollectionViewInternals, model: unknown) {
@@ -693,7 +681,7 @@ Object.assign(CollectionView.prototype, ViewMixin, {
 
     if (this.collection != null) {
       this._collectionSnapshot = buildCollectionSnapshot(this.Data, this.collection);
-      this._addChildModels(this._collectionSnapshot.entries.map(entry => entry.model));
+      this._addChildModels(this._collectionSnapshot.entries);
       this._initialEvents();
     }
 

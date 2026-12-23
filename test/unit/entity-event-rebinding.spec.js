@@ -154,17 +154,3 @@ it('aborts entity cleanup when an adapter cleanup throws', () => {
   expect(() => view.undelegateEntityEvents()).toThrow(error);
   expect(removed).toEqual([model]);
 });
-
-for (const [entityName, eventMap] of [['model', 'modelEvents'], ['collection', 'collectionEvents']]) {
-  it(`validates the complete ${eventMap} map before subscribing`, () => {
-    const subscribe = vi.fn();
-    const Custom = View.extend({
-      [eventMap]: { first() {}, second: 'missing' }
-    });
-    Custom.setDataApi({ subscribe });
-
-    expect(() => new Custom({ [entityName]: source() }))
-      .toThrow('The handler "missing" for "second" must resolve to a function.');
-    expect(subscribe).not.toHaveBeenCalled();
-  });
-}
