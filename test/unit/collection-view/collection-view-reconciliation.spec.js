@@ -427,13 +427,13 @@ describe('CollectionView normalized reconciliation', function() {
         view.on('add:child', (owner, child) => {
           trace.push(`add:${child.model.id}:${owner.children.length}`);
         });
-        if (operation === 'reset') {
-          view.render();
-          source.models = models;
-        }
-        const rebuild = () => operation === 'render' ? view.render() : source.notify({ kind: 'reset' });
-
         try {
+          if (operation === 'reset') {
+            view.render();
+            source.models = models;
+          }
+          const rebuild = () => operation === 'render' ? view.render() : source.notify({ kind: 'reset' });
+
           if (fails) {
             expect(rebuild).to.throw(error);
             expect(trace).to.deep.equal(['construct:1', 'before:1:0', 'add:1:1', 'construct:2']);
