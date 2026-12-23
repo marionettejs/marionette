@@ -316,15 +316,11 @@ function fieldIdentity(view,parent,spec,index) {
   if (!keys.has(key)) {keys.set(key,Symbol('anonymous field'));}
   return keys.get(key);
 }
-function fieldEntries(view,parent,specs) {
-  const entries = specs.map((spec,index)=>[fieldIdentity(view,parent,spec,index),spec]);
-  if (new Set(entries.map(([key])=>key)).size !== entries.length) {throw new TypeError('Unique sibling field keys required');}
-  return entries;
-}
 export function reconcile(view,parent,map,specs,anchor,initial) {
-  const entries = fieldEntries(view,parent,specs);
-  for (const [key,spec] of entries) {const existing = map.get(key);if (existing && ((existing.spec.type ?? 'text') !== (spec.type ?? 'text') || !Object.is(existing.spec.key,spec.key))) {existing.destroy();map.delete(key);}}
+  const entries = specs.map((spec,index)=>[fieldIdentity(view,parent,spec,index),spec]);
   const names = new Set(entries.map(([key])=>key));
+  if (names.size !== entries.length) {throw new TypeError('Unique sibling field keys required');}
+  for (const [key,spec] of entries) {const existing = map.get(key);if (existing && ((existing.spec.type ?? 'text') !== (spec.type ?? 'text') || !Object.is(existing.spec.key,spec.key))) {existing.destroy();map.delete(key);}}
   for (const [name,field] of map) {if (!names.has(name)) {field.destroy();map.delete(name);}}
   for (const [key,spec] of entries) {
     let field = map.get(key);
