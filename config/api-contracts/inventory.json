@@ -12644,7 +12644,7 @@
     "src/modules/common/monitor-view-events.ts": "e4f221ca598e2ce63c1cff766edbb2221d7cc7d1cb527086689e08b622a4f655",
     "src/modules/common/view.ts": "cd62997f30b7120e61f5067f876e612793dba629dfe942b46f156c861273c67e",
     "src/modules/object.ts": "23dacb7eacf2448ccbb690caa92195b49b992def43e4ef7cb598b50c03224100",
-    "src/modules/region.ts": "8687d4b2189c60a6a406e3f8e66914adcef461979ca7746b6ff83cda9d73e149",
+    "src/modules/region.ts": "aa914f3da1576cbaf8cc7ab69fc5f386cbc6affa0db5e59ca3c6869a394a2c3e",
     "src/modules/view.ts": "a66e96f1ff66b863bf20ea1a8301d5b2115a5f508772cd0a5e8b1dafc0a742a9",
     "src/runtime-id.ts": "3636769dee054da16eaa2171f2badc2a71a528dedb41ea1d4ac3342e09060087",
     "src/runtime/data-api.ts": "f962aeba9bc33e10a1db3fc0c098d05a23bc54250d781f5df371bd11da419b66",
