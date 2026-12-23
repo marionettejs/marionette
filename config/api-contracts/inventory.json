@@ -12654,7 +12654,7 @@
     "src/runtime/state-api.ts": "109cad5a2d2aebda1d50c907009e62ee40c816983e9a5f09b59197d392ca4f31",
     "src/utils/extend.ts": "1df6dc34448491ad1e3254da1106d9c73108f2f17f6e8b77f9bc2691a0c8ba61",
     "src/utils/is-el-attached.ts": "1586d5c27539e8c2d6662b3f45eaf5bf15dff3725b5458573c7461b2ee1917b6",
-    "src/utils/subscribe-bindings.ts": "4337d7226b96fa2af73ad96136eced7af866a6d8130ea860ab076f2a77b7e4df"
+    "src/utils/subscribe-bindings.ts": "1eac26d586ea24829b6d534a20feca92905d6222240c36dd778a7f8ae89adca8"
   },
   "evidence": {
     "config/diagnostics/catalog.json": "036568d04bc9ceed5f77d592644f59ca1b0cddfe773f5992a3575e0a8f543608",
