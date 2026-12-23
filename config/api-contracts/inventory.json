@@ -12577,7 +12577,7 @@
     "packages/data/src/api.ts": "8f8f6343b256fc15b23a2c57b61d210c068dd9ae1a7d45de2850be266808ccac",
     "packages/data/src/collection.ts": "50bc8447244f23e8888a277351cce57560d987db758e12ac3d80915f32314209",
     "packages/data/src/index.ts": "69c337a8029e46835a923b38c5eb190de2f715137bae64fade4a6e37bb1e7a1b",
-    "packages/data/src/model.ts": "1683287903de89258c304d9f6a3d7c13f3772ded1d955fe64283322b368fd937",
+    "packages/data/src/model.ts": "a5c134c173402020703d83d1a045e0b590bc50bb90b84b9e8c9da9d89b96fa9c",
     "packages/radio/src/debug.ts": "069c7aab08d8a48eff7a6cc5efe4ff09bac80f12acaa6ddc5721ed18e8065eb6",
     "packages/radio/src/index.ts": "24171247f65ecb3697629883abe9d248395b090d566ea70ac7c1b856d1cd7940",
     "packages/radio/src/radio.ts": "42a799d58d602c0fbbb4fcbc16170e1a89dad55c47d5f00ffaed69c8ee3d877f",
