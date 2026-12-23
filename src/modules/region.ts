@@ -394,7 +394,7 @@ Object.assign(Region.prototype, CommonMixin, {
     view._isShown = false;
     this._stopChildViewEvents(view);
 
-    delete view._parent;
+    view._parent = undefined;
     this.triggerMethod('empty', this, view);
   },
 

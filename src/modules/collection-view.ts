@@ -489,8 +489,8 @@ Object.assign(CollectionView.prototype, ViewMixin, {
         queue.shift();
       }
     } finally {
-      delete this._collectionChangeQueue;
-      delete this._collectionObservedSnapshot;
+      this._collectionChangeQueue = undefined;
+      this._collectionObservedSnapshot = undefined;
     }
   },
 

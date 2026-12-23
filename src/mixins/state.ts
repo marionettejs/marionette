@@ -54,7 +54,7 @@ const StateMixin = {
 
     const options = this._stateOptions;
     const state = this.createState(options);
-    delete this._stateOptions;
+    if (options !== undefined) { this._stateOptions = undefined; }
     this._state = state;
     this._ownsState = true;
 
@@ -74,8 +74,8 @@ const StateMixin = {
     const disposeOwned = this.State.disposeOwned;
 
     this._stateReleased = true;
-    delete this._stateEventCleanup;
-    delete this._ownsState;
+    if (cleanup) { this._stateEventCleanup = undefined; }
+    if (ownsState) { this._ownsState = undefined; }
 
     cleanup?.();
     if (ownsState && disposeOwned) {

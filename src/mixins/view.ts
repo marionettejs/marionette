@@ -209,8 +209,10 @@ const ViewMixin = {
     this._isDestroyed = true;
     this._isRendered = false;
     const dataObserverCleanup = this._dataObserverCleanup;
-    delete this._dataObserverCleanup;
-    dataObserverCleanup?.();
+    if (dataObserverCleanup) {
+      this._dataObserverCleanup = undefined;
+      dataObserverCleanup();
+    }
     this._undelegateEntityEvents();
     this._destroyBehaviors(options);
     this._destroyState();
