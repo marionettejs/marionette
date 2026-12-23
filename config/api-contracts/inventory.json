@@ -12702,7 +12702,7 @@
     "test/unit/collection-view/collection-view-empty-lifecycle.spec.js": "31db1c134794148f8b1714bce6bfd98f97786e9accc25e4c5bbb08e0f4036871",
     "test/unit/collection-view/collection-view-empty.spec.js": "c2f53e9e7fb3f8c147762db6c89d01e2411a3f77bfffe7b336303af9a4c8a2e5",
     "test/unit/collection-view/collection-view-lifecycle.spec.js": "6d331ff97770fcc755fc4f5ddaef20372ac000fa2948d53ead4670b7b56801ec",
-    "test/unit/collection-view/collection-view-reconciliation.spec.js": "b977c67baf194167a1641b8d63c185069558f2335111eb98bd22d02ae1a2c0ae",
+    "test/unit/collection-view/collection-view-reconciliation.spec.js": "22456e6b6485765a0af785c28a5044a3b6ea77384fcbfd7df87102dfb1e7e3b0",
     "test/unit/collection-view/collection-view-sorting.spec.js": "c20347ce2d7ef8352a5b5441a5a5b9d98537ca4ee5880ebb1d9b15740d9627df",
     "test/unit/common/bind-events.spec.js": "52704cfd2974216d9558751c7ba614e001a52a0606b1d3945d021988191c4f48",
     "test/unit/common/bind-request.spec.js": "44d59624cfd5cfd4899078b90cb700f3a175cdfb09f13191059d07909548a1e4",
