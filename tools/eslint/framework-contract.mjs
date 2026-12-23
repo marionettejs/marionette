@@ -33,7 +33,7 @@ export const PRIVATE_MEMBERS = {
     '_isStopping', '_name', '_ownsRegion', '_parentApp', '_pendingStart', '_preparedView', '_region',
     '_viewEventViews']),
   Behavior: new Set(behaviorPrivate),
-  CollectionView: new Set([...visualPrivate, '_addChild', '_addChildModel', '_addChildModels',
+  CollectionView: new Set([...visualPrivate, '_addChild', '_addChildModels',
     '_attachChildren', '_children', '_collectionChangeQueue', '_collectionObservedSnapshot',
     '_collectionSnapshot', '_createChildView', '_destroyChildView', '_destroyChildren', '_destroyEmptyView',
     '_detachChildView', '_detachChildren', '_emptyRegion', '_filterChildren', '_getBuffer', '_getChildView',
