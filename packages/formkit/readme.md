@@ -73,7 +73,17 @@ show the View returned by `form.schema(fragment)` in an ordinary Region.
 
 In an attached form's schema fragment, `$values` reads the whole form and
 `$value` reads the group or row that owns the fragment. Both follow committed
-edits on the shared FormKit node tree. For a View with a `questions` Region:
+edits on the shared FormKit node tree. Hosted Views retain unchanged plain
+data in `props` and `bind`, comparing nested plain object and array contents
+rather than their identities. Model, Collection and other opaque instances
+compare by identity; the View is responsible for observing their internal
+changes. A reevaluated explicit component key also compares by identity.
+Keep opaque props, such as callbacks and Dates, stable across unrelated edits.
+A freshly allocated opaque value counts as a changed prop. If nested reference
+identity across independently bound plain data matters, pass a single aggregate.
+Changed props can rebuild a hosted View and its child fields.
+Pass only the data the View needs to preserve its local state when unrelated
+fields change. For a View with a `questions` Region:
 
 ```js
 const clinical = profile.form.group('clinical');
