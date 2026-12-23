@@ -78,8 +78,8 @@ data in `props` and `bind`, comparing nested plain object and array contents
 rather than their identities. Model, Collection and other opaque instances
 compare by identity; the View is responsible for observing their internal
 changes. A reevaluated explicit component key also compares by identity.
-If reference identity across props matters, pass one aggregate or an opaque
-instance rather than independently bound equal plain objects.
+Keep opaque props, such as callbacks and Dates, stable across unrelated edits.
+A freshly allocated opaque value counts as a changed prop.
 Changed props can rebuild a hosted View and its child fields.
 Pass only the data the View needs to preserve its local state when unrelated
 fields change. For a View with a `questions` Region:

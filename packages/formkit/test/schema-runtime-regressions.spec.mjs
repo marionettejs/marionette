@@ -408,6 +408,84 @@ it('retains hosted Views when bound prop names reorder, but respects nested orde
   expect(host.querySelector('input')).not.toBe(reordered);
 });
 
+it.each([
+  {nested: false, mode: 'props'},
+  {nested: true, mode: 'props'},
+  {nested: false, mode: 'bind'},
+  {nested: true, mode: 'bind'},
+])('refreshes the source of equal hosted data without replacing the View ($nested/$mode)', ({nested, mode}) => {
+  const make = () => nested ? {group: {label: 'Current'}} : {label: 'Current'};
+  const original = make(), latest = make();
+  const Editor = View.extend({
+    template: ({text}) => `<input value="Original"><output>${text}</output>`,
+    templateContext() {
+      const bag = this.getOption('bag');
+      return {text: `${(nested ? bag.group : bag).label}/${this.getOption('other')}`};
+    },
+  });
+  const {host, form, show} = open();
+  const binding = mode === 'props' ? {props: {bag: '$bag', other: '$other'}} : {bind: '$bound', props: {other: '$other'}};
+  const data = (bag, other) => ({bag, bound: {bag}, other});
+  const panel = show(form.schema({$cmp: 'Editor', ...binding}, {views: {Editor}, data: data(original, 'One')}));
+  const input = host.querySelector('input');
+  input.value = 'Draft';input.focus();input.setSelectionRange(2, 2);
+  panel.updateData(data(latest, 'One'));
+  expect(host.querySelector('input')).toBe(input);
+  expect(input.value).toBe('Draft');
+  expect(input.selectionStart).toBe(2);
+  expect(document.activeElement).toBe(input);
+  (nested ? original.group : original).label = 'Old';
+  panel.updateData(data(latest, 'Two'));
+  expect(host.querySelector('output').textContent).toBe('Current/Two');
+  expect(host.querySelector('input')).not.toBe(input);
+});
+
+it('updates aliases when equal data sources change across independent hosted props', () => {
+  const Show = View.extend({
+    template: ({same}) => `<output>${same}</output>`,
+    templateContext() {return {same: this.getOption('left') === this.getOption('right')};},
+  });
+  const {host, form, show} = open();
+  const make = () => ({nested: {value: 1}});
+  const panel = show(form.schema({$cmp: 'Show', props: {left: '$left', right: '$right'}}, {
+    views: {Show}, data: {left: make(), right: make()},
+  }));
+  expect(host.querySelector('output').textContent).toBe('false');
+  const shared = make();
+  panel.updateData({left: shared, right: shared});
+  expect(host.querySelector('output').textContent).toBe('true');
+});
+
+it('retains real FormKit node props and opaque elements in plain arrays', async() => {
+  class Item {}
+  const item = new Item(), explicitlyOpaque = {__POJO__: false, data: {label: 'One'}};
+  const created = vi.fn();
+  const Editor = View.extend({
+    initialize({formNode, items}) {created(formNode, items);},
+    template: () => '<input aria-label="Editor" value="Original">',
+  });
+  const {host, form, show} = open({values: {answer: 'One'}});
+  const data = {formNode: form.node, items: [item, explicitlyOpaque]};
+  const panel = show(form.schema([
+    {$formkit: 'text', name: 'answer'},
+    {$cmp: 'Editor', props: {formNode: '$formNode', items: '$items'}},
+  ], {views: {Editor}, data}));
+  await tick();
+  expect(created).toHaveBeenCalledTimes(1);
+  const input = host.querySelector('[aria-label="Editor"]');
+  explicitlyOpaque.data.label = 'Two';
+  await form.node.at('answer').input('Two', false);
+  await tick();
+  panel.updateData({formNode: form.node, items: [item, explicitlyOpaque]});
+  expect(host.querySelector('[aria-label="Editor"]')).toBe(input);
+  expect(created).toHaveBeenCalledTimes(1);
+  const replacement = new Item();
+  panel.updateData({formNode: form.node, items: [replacement, explicitlyOpaque]});
+  expect(created).toHaveBeenCalledTimes(2);
+  expect(created.mock.lastCall[0]).toBe(form.node);
+  expect(created.mock.lastCall[1][0]).toBe(replacement);
+});
+
 it('retains explicit component key identity when comparing hosted data', () => {
   const Show = View.extend({template: () => '<output>Editor</output>'});
   const {host, form, show} = open();

@@ -76,7 +76,8 @@ function walkHostedEntries(value,write,rootKeys) {
 }
 function snapshotHostedEntries(value,keys) {
   if (!keys && !isHostedData(value)) {return value;}
-  const snapshot = [];
+  // Equal replacement data must update binding caches without remounting.
+  const snapshot = keys ? [] : [value];
   walkHostedEntries(value,part=>{snapshot.push(part);return true;},keys);return snapshot;
 }
 const equalHostedPropSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ?
