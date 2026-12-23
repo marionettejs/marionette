@@ -185,9 +185,7 @@ A child that destroys itself is removed from the list automatically. A full `ren
 
 When an incremental update adds the same model object a manual child already uses, the list reuses that child and destroys it when the model is removed.
 
-Keep keys unique across manual children and collection rows except during a brief handoff from a manual draft to a distinct saved model. If the draft came first and both share a key, call `list.removeChildView(draftView)` with the original draft View before adding the saved model or afterward, before the next source change. While both rows exist, lookup by key or model can return either row.
-
-Other overlaps, such as adding a manual copy of an existing collection row, can disrupt lookup, removal and replacement even after the copy is removed.
+Keep keys unique across manual children and collection rows. When replacing a manual draft with a different saved model that shares its key, remove the draft by View reference with `list.removeChildView(draftView)` before adding the saved model whenever possible. Overlapping keys can disrupt lookup, removal and replacement even after either row is removed.
 
 A same-key source update inserts its replacement View at the old child's position before sorting. Unaffected manual children retain identity; their placement follows the [sorting rules](#sorting), including preceding collection rows under the default source-order comparator.
 
