@@ -183,6 +183,8 @@ With monitoring enabled, when the markup was mounted before the child acquired a
 
 A child that destroys itself is removed from the list automatically. Full `render()` destroys manual children too and rebuilds only collection rows.
 
+When the same model object enters the collection, the list reuses its manually added child and destroys it when the model leaves. A different object with the same key gets its own row.
+
 A same-key source update inserts its replacement View at the old child's position before sorting. Unaffected manual children retain identity; their placement follows the [sorting rules](#sorting), including preceding collection rows under the default source-order comparator.
 
 ## Lifecycle and extension points

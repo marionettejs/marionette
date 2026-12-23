@@ -83,6 +83,24 @@ describe('CollectionView normalized reconciliation', function() {
     view.destroy();
   });
 
+  it('keeps the added source row when a manual row with the same key is removed', function() {
+    const source = { models: [] };
+    const view = new ListView({ collection: source });
+    view.render();
+    const draft = new ChildView({ model: { id: 7, name: 'Draft' } });
+    view.addChildView(draft);
+
+    const saved = { id: 7, name: 'Saved' };
+    source.models = [saved];
+    source.notify({ kind: 'update', added: [saved], removed: [], updated: [] });
+
+    expect(draft.isDestroyed()).toBe(false);
+    view.removeChildView(draft);
+    expect(view.el.textContent).toBe('Saved');
+    expect(view.children.findByModel(saved).model).toBe(saved);
+    view.destroy();
+  });
+
   it('moves survivor elements on reorder without recreating or rendering their Views', function() {
     const models = [
       { id: 1, name: 'one' },
