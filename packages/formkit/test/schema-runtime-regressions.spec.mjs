@@ -163,6 +163,80 @@ it.each([
   }
 });
 
+it.each(['$values', '$select($values)'])('updates hosted View bound props after nested edits (%s)', async expression => {
+  const Show = View.extend({
+    template: ({name}) => `<output>${name}</output>`,
+    templateContext() {return {name: this.getOption('person').details.name};},
+  });
+  const {host, form, show} = open({values: {person: {details: {name: 'Alice'}}}});
+  show(form.schema([
+    {$formkit: 'group', name: 'person', children: [
+      {$formkit: 'group', name: 'details', children: [{$formkit: 'text', name: 'name'}]},
+    ]},
+    {$cmp: 'Show', bind: expression},
+  ], {views: {Show}, data: {select: values => values}}));
+  await tick();
+  expect(host.querySelector('output').textContent).toBe('Alice');
+  for (const name of ['Beth', 'Charlie']) {
+    await form.node.at('person.details.name').input(name, false);
+    await tick();
+    expect(host.querySelector('output').textContent).toBe(name);
+  }
+});
+
+it.each(['props', 'bind'])('keeps opaque model and collection props by identity (%s)', async mode => {
+  class Model {
+    constructor(label) {this.attributes = {label};}
+  }
+  class Collection {
+    constructor(models) {this.models = models;}
+  }
+  const originalModel = new Model('First'), originalCollection = new Collection([originalModel]);
+  const created = vi.fn(), destroyed = vi.fn();
+  const Editor = View.extend({
+    initialize({model, collection}) {created(model, collection);},
+    template: () => '<input aria-label="Editor" value="Original">',
+    onDestroy: destroyed,
+  });
+  const {host, form, show} = open({values: {answer: 'One'}});
+  const dataFor = (model, collection) => mode === 'props' ? {model, collection} : {bag: {model, collection}};
+  const bindings = mode === 'props' ? {props: {model: '$model', collection: '$collection'}} : {bind: '$bag'};
+  const panel = show(form.schema([
+    {$formkit: 'text', name: 'answer'},
+    {$cmp: 'Editor', ...bindings},
+  ], {views: {Editor}, data: dataFor(originalModel, originalCollection)}));
+  await tick();
+  expect(created).toHaveBeenCalledExactlyOnceWith(originalModel, originalCollection);
+  expect(destroyed).not.toHaveBeenCalled();
+  const input = host.querySelector('[aria-label="Editor"]');
+  input.value = 'Draft';input.focus();input.setSelectionRange(2, 2);
+  for (const answer of ['Two', 'Three']) {
+    await form.node.at('answer').input(answer, false);
+    await tick();
+    expect(host.querySelector('[aria-label="Editor"]')).toBe(input);
+    expect(input.value).toBe('Draft');
+    expect(input.selectionStart).toBe(2);
+    expect(document.activeElement).toBe(input);
+  }
+  expect(created).toHaveBeenCalledTimes(1);
+  expect(destroyed).not.toHaveBeenCalled();
+
+  // The View owns observation of opaque instances, but a replacement is a
+  // new prop even when its enumerable contents are structurally identical.
+  const replacementModel = new Model('First');
+  panel.updateData(dataFor(replacementModel, originalCollection));
+  expect(created.mock.lastCall[0]).toBe(replacementModel);
+  expect(created.mock.lastCall[1]).toBe(originalCollection);
+  expect(host.querySelector('[aria-label="Editor"]')).not.toBe(input);
+  expect(destroyed).toHaveBeenCalledTimes(1);
+  const replacementCollection = new Collection([originalModel]);
+  panel.updateData(dataFor(replacementModel, replacementCollection));
+  expect(created.mock.lastCall[0]).toBe(replacementModel);
+  expect(created.mock.lastCall[1]).toBe(replacementCollection);
+  expect(created).toHaveBeenCalledTimes(3);
+  expect(destroyed).toHaveBeenCalledTimes(2);
+});
+
 it('updates hosted View props when a schema data object is mutated in place', () => {
   const Show = View.extend({
     template: ({label}) => `<output>${label}</output>`,

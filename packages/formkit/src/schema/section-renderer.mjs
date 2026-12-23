@@ -3,7 +3,7 @@
 import { View } from 'marionette';
 import { containsOutletTarget, insertNode, removeNode, displayContents, applyStyle } from '../utils/dom-operations.mjs';
 import { formKitScope, formKitDomRoot, formKitParent } from '../runtime/provider-scope.mjs';
-import { compile, isConditional } from '@formkit/core';
+import { compile, isConditional, isNode } from '@formkit/core';
 import { createSchemaRegistry, createSchemaDependencies } from './schema-registry.mjs';
 import { isSchemaPojo,isClassReset,schemaIteration,schemaValueKeys } from './schema-value.mjs';
 import { subscribeReactiveStore } from '../runtime/upstream-bindings.mjs';
@@ -39,10 +39,17 @@ export function projectSchema(entry,omit = [],overrides = {}) {
 // not just bag identity. No cloning of aggregate form values occurs here.
 const snapshotEntries = currentValue=>currentValue && typeof currentValue === 'object' ? Object.entries(currentValue) : currentValue;
 const equalSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && Object.is(v,b[i][1])) : Object.is(a,b);
-// Same-reference nested objects can mutate beyond a shallow snapshot. Rebuild
-// hosted Views for these props rather than deep-cloning aggregate form values.
+// Plain form data can mutate below a shallow snapshot; class instances and
+// explicitly opaque FormKit objects belong to the View that observes them.
+function isHostedData(value) {
+  if (Array.isArray(value)) {return true;}
+  if (value === null || typeof value !== 'object') {return false;}
+  const prototype = Object.getPrototypeOf(value);
+  return (prototype === null || Object.getPrototypeOf(prototype) === null) && !isNode(value) && value.__POJO__ !== false;
+}
+const snapshotHostedEntries = value=>isHostedData(value) ? Object.entries(value) : value;
 const equalHostedPropSnapshots = (a,b)=>Array.isArray(a) && Array.isArray(b) ?
-  a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && (v === null || typeof v !== 'object') && Object.is(v,b[i][1])) : Object.is(a,b);
+  a.length === b.length && a.every(([k,v],i)=>k === b[i][0] && !isHostedData(v) && Object.is(v,b[i][1])) : Object.is(a,b);
 
 const sectionProgramLimit = 64;
 function sectionProgram(programs,source) {
@@ -107,9 +114,10 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
     if (!receivers.has(owner)) {receivers.set(owner,object.bind(owner));}
     return receivers.get(owner);
   }
-  function binding(value,locals,owner,apply,always = false,condition = false,equal = equalSnapshots) {
+  function binding(value,locals,owner,apply,always = false,condition = false,hosted = false) {
     if (condition && typeof value === 'string' && !value.startsWith('$')) {value = '$: ' + value;}
     if (typeof value !== 'string' || value.length < 2 || !value.startsWith('$')) {apply(value);return;}
+    const snapshot = hosted ? snapshotHostedEntries : snapshotEntries,equal = hosted ? equalHostedPropSnapshots : equalSnapshots;
     let tokens = [],last = [],initialized = false;
     const dependencies = createSchemaDependencies();
     owner.add(() => dependencies.destroy());
@@ -134,7 +142,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
       }
     }
     const effect = (force = false)=>{
-      if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshotEntries(read(token,locals));});
+      if (dead) {return;} const next = tokens.map(token=>{metric('tokenChecks');return snapshot(read(token,locals));});
       if (dead) {return;}
       if (!always && !force && initialized && next.every((v,i)=>typeof v !== 'function' && equal(v,last[i]))) {return;}last = next;initialized = true;metric('expressionEvaluations');apply(dependencies.run(fn));
     };
@@ -142,19 +150,19 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
   }
   // Recursively resolve schema attributes, including conditional objects and
   // expression-bearing style/props bags. Keep subscriptions in the owning scope.
-  function valueBinding(value,locals,owner,apply,key = '',deep = false,arrayBag = false,equal = equalSnapshots) {
+  function valueBinding(value,locals,owner,apply,key = '',deep = false,arrayBag = false,hosted = false) {
     if (isSchemaPojo(value) && isConditional(value)) {
       let branch = scope();owner.add(()=>branch.destroy());
-      binding(value.if,locals,owner,test=>{branch.destroy();branch = scope();valueBinding(test ? value.then : value.else,locals,branch,apply,key,false,true,equal);},false,true);
+      binding(value.if,locals,owner,test=>{branch.destroy();branch = scope();valueBinding(test ? value.then : value.else,locals,branch,apply,key,false,true,hosted);},false,true);
     } else if (isSchemaPojo(value) || ((deep || arrayBag) && Array.isArray(value))) {
       const array = Array.isArray(value),result = Object.create(null);let ready = false;
       const snapshot = ()=>array ? Object.assign(new Array(value.length),result) : {...result};
       const setProperty = name => next => {result[name] = next;if (ready) {apply(snapshot());}};
       for (const {source,key: name,raw,deep: nested} of schemaValueKeys(value,deep)) {
-        if (raw) {result[name] = value[source];continue;}valueBinding(value[source],locals,owner,setProperty(name),name,nested,false,equal);
+        if (raw) {result[name] = value[source];continue;}valueBinding(value[source],locals,owner,setProperty(name),name,nested,false,hosted);
       }
       ready = true;apply(snapshot());
-    } else if (isClassReset(value,key)) {apply(value);} else {binding(value,locals,owner,apply,['value','checked','selected'].includes(key),false,equal);}
+    } else if (isClassReset(value,key)) {apply(value);} else {binding(value,locals,owner,apply,['value','checked','selected'].includes(key),false,hosted);}
   }
   function bindExplicitAttributes(bag,locals,owner,setProperty) {
     for (const {source,key,raw,deep} of schemaValueKeys(bag)) {
@@ -314,7 +322,7 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           const keys = Object.keys(props);
           const sameProps = keys.length === Object.keys(lastProps).length && keys.every(key=>Object.hasOwn(lastProps,key) && Object.is(props[key],lastProps[key]));
           // FormKit can mutate a prop object without replacing its reference.
-          if (sameProps && (!hostedView || keys.every(key=>equalHostedPropSnapshots(snapshotEntries(props[key]),lastPropEntries[key])))) {return;}
+          if (sameProps && (!hostedView || keys.every(key=>equalHostedPropSnapshots(snapshotHostedEntries(props[key]),lastPropEntries[key])))) {return;}
         }
         if (mounted && Object.is(componentKey,props.key) && typeof instance?.update === 'function') {instance.update(props);return;}
         if (mounted) {dispose();instance = undefined;mounted = false;}
@@ -326,11 +334,11 @@ export function renderSections({host,Dom = View.prototype.Dom,schema,context,met
           return mountOutlet(content,target,beforeChild,slotData,undefined,true);
         };
         instance = component({props,context,locals,schemaData: data,parentNode: locals[formKitParent] ?? parentNode ?? read('node',locals),domRoot: locals[formKitDomRoot] ?? domRoot,configScope: locals[formKitScope] ?? configScope,hasChildren: slotContent('default') !== undefined,schemaChildren: entry.children,[authoredComponentSlots]: authored,host: container,renderChildren,renderSlot});componentKey = props.key;lastProps = props;
-        if (hostedView) {lastPropEntries = Object.fromEntries(Object.entries(props).map(([key,value])=>[key,snapshotEntries(value)]));}
+        if (hostedView) {lastPropEntries = Object.fromEntries(Object.entries(props).map(([key,value])=>[key,snapshotHostedEntries(value)]));}
         mounted = true;
       };
-      if (entry.bind) {binding(entry.bind,locals,owner,next=>{bound = next;applyProps();});}
-      valueBinding(entry.props ?? {},locals,owner,next=>{explicit = next;applyProps();},'',false,false,hostedView ? equalHostedPropSnapshots : equalSnapshots);
+      if (entry.bind) {binding(entry.bind,locals,owner,next=>{bound = next;applyProps();},false,false,hostedView);}
+      valueBinding(entry.props ?? {},locals,owner,next=>{explicit = next;applyProps();},'',false,false,hostedView);
       ready = true;if (childProps) {registerEffect(applyProps,locals,owner);}applyProps();if (typeof instance?.refresh === 'function') {const refresh = ()=>instance?.refresh?.();registerEffect(refresh,locals,owner);} return;
     }
     if (!Object.hasOwn(entry,'$el')) {throw new TypeError('Unsupported official section node');}
