@@ -57,7 +57,7 @@ contracts. When upgrading from v4, start with the [migration guide](guides/migra
 - [@mnjs/radio: channels and requests](packages/radio.md): scoped communication, request/reply handlers, and cleanup.
 - [@mnjs/utils](packages/utils.md): standalone component and object utilities.
 - [@mnjs/adapters](packages/adapters.md): optional Backbone, XState, Lit, Morphdom, and jQuery contracts.
-- [@mnjs/html](../packages/html/guide.md): optional browser templates, directive lifetimes and Marionette DOM integration; version 1.0.0 is published independently of core.
+- [@mnjs/html](../packages/html/guide.md): optional browser templates, directive lifetimes and Marionette DOM integration; version 1.0.1 is published independently of core.
 - [@mnjs/router](packages/router.md): optional feature-owned routing, installed contracts and a runnable HTML feature.
 - [Forms with @mnjs/formkit](packages/formkit.md) covers field Views, schema fragments and validation.
 - [Renderer and data setup](integrations/setup.md): configure `@mnjs/html` and `@mnjs/data`.
