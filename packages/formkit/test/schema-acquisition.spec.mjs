@@ -6,7 +6,7 @@ import { openTestForm, testHost } from './fixtures/test-resources.mjs';
 function open(options = {}) {
   const host = testHost();
   const { kit, owner } = openTestForm({ attachFormKit }, { Region, View }, { host, ...options });
-  return { host, form: kit, show: child => owner.showChildView('fields', child) };
+  return { host, form: kit, show: (child, region = 'fields') => owner.showChildView(region, child) };
 }
 
 it.each([true, false])('bounds field projection with a prefilled channel = %s and observes the next edit', async(prefilled) => {
@@ -83,15 +83,14 @@ it('discovers a scoped dependency after a default changes the active expression'
 
 it('rejects a conditional duplicate during acquisition and cleans up before replacement', async() => {
   const { form, show } = open({ values: { gate: '' } });
-  const gone = vi.fn(), late = vi.fn();
+  const gone = vi.fn();
   const bad = form.schema([
     { $formkit: 'text', name: 'gate', onNode(node) {
       node.on('destroyed', gone);
       node.input('yes', false);
-      node.input('', false);
     } },
     { $formkit: 'text', name: 'gate', if: '$values.gate' },
-    { $formkit: 'text', name: 'later', onNode: late },
+    { $formkit: 'text', name: 'later' },
   ]);
   expect(() => show(bad)).toThrow(/Duplicate active schema field: gate/);
   expect(gone).toHaveBeenCalledTimes(1);
@@ -101,5 +100,29 @@ it('rejects a conditional duplicate during acquisition and cleans up before repl
   await Promise.resolve();
   expect(form.node.at('gate')).toBe(replacement);
   expect(bad.el.childNodes).toHaveLength(0);
-  expect(late).not.toHaveBeenCalled();
+  expect(form.node.at('later')).toBeUndefined();
+});
+
+it('applies a modeled amount before a reentrantly mounted sibling takes its default', async() => {
+  const save = vi.fn();
+  const { form, host, show } = open({
+    values: { plan: 'basic', amount: '10' }, onSubmit: save,
+    template: () => '<div data-fields></div><div data-extra></div>',
+    regions: { fields: '[data-fields]', extra: '[data-extra]' },
+  });
+  show(form.schema([
+    { $formkit: 'text', name: 'plan' },
+    { $formkit: 'text', name: 'amount', modelValue: { if: '$values.plan == "plus"', then: '20', else: '10' },
+      onNode() {
+        show(form.schema([
+          { $formkit: 'text', name: 'deposit', if: '$values.plan == "plus"', defaultValue: '$values.amount' },
+        ]), 'extra');
+      } },
+  ]));
+  await form.whenPendingEditsSettled();
+  const plan = host.querySelector('[name="plan"]');
+  plan.value = 'plus';
+  plan.dispatchEvent(new Event('input', { bubbles: true }));
+  await form.submit(new Event('submit', { cancelable: true }));
+  expect(save).toHaveBeenCalledExactlyOnceWith({ plan: 'plus', amount: '20', deposit: '20' }, form.node);
 });

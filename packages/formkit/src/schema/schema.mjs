@@ -39,8 +39,10 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
   const expressions = new Map(), anonymousKeys = new WeakMap(), dependencies = createSchemaDependencies();
   let activeNode, activeScope = {}, currentData = data, dead = false, pending = false, latest, previousFields, revision = 0, consumed = 0;
   const registry = createSchemaRegistry(()=>{if (!dead) {observer.watch(evaluate,receive);apply(latest);}});
-  function readValue(token) {
-    if (token === 'get') {return registry.get;}
+  // Scoped and registry-dependent expressions can switch commit sources during setup.
+  let coalesce = node === valuesRoot;
+  function read(token) {
+    if (token === 'get') {coalesce = false;return registry.get;}
     const parts = token.split('.');
     let resolvedValue = currentData;
     if (hasScopeProperty(activeScope, parts[0])) {
@@ -54,23 +56,6 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
     let owner;
     for (const part of parts) { owner = resolvedValue; resolvedValue = resolvedValue?.[part]; }
     return typeof resolvedValue === 'function' ? resolvedValue.bind(owner) : resolvedValue;
-  }
-  // Track only scalar Core reads during initial field acquisition.
-  let initialReads,read = readInitial;
-  function stopInitialReads() {initialReads = null;read = readValue;}
-  function readInitial(token) {
-    const result = readValue(token);
-    if (initialReads === null) {return result;}
-    const root = token.split('.',1)[0];
-    const core = !hasScopeProperty(activeScope,root) &&
-      ((root === 'values' && (observedRoot || !dataOnly)) || (root === 'value' && observedRoot));
-    // Registry, callable and aggregate reads can change independently.
-    if (typeof result === 'function' || (core && result !== null && typeof result === 'object')) {
-      stopInitialReads();
-    } else if (core) {
-      (initialReads ??= new Map()).set(token, result);
-    }
-    return result;
   }
   // Unlike literal prop strings, every string condition is an expression.
   function condition(input, locals) {
@@ -140,32 +125,21 @@ export function createSchemaController({ node, schema, onFields, data = {}, data
   const observer = createObserver(node);
   const observedRoot = valuesRoot && (valuesRoot === node ? observer : createObserver(valuesRoot,observer.deps));
   const apply = fields => { if (dead) {return;} consumed = revision; validateNames(fields); if (eq(previousFields, fields)) {return;} onFields(fields); previousFields = fields; };
-  function unchanged() {
-    for (const [token, previous] of initialReads) {
-      if (!Object.is(readValue(token), previous)) {return false;}
-    }
-    return true;
-  }
   const evaluate = observed => {
-    try {
-      if (latest && initialReads) {
-        if (unchanged()) {return latest;}
-        initialReads.clear();
-      }
-      return dependencies.run(() => { activeNode = observed; const fields = project(schema); validateNames(fields); return fields; });
-    } catch (error) {
-      stopInitialReads();
-      return {error}; // Let Core reconcile dependencies before propagating the rejection.
+    if (coalesce && latest) {
+      // Keep the root subscription ahead of any fragments mounted by onNode.
+      void observed.value;
+      return latest;
     }
+    try {return dependencies.run(() => { activeNode = observed; const fields = project(schema); validateNames(fields); return fields; });} catch (error) {return {error};} // Let Core reconcile dependencies before propagating the rejection.
   };
   const receive = fields => { if (!Array.isArray(fields)) {throw fields.error;} latest = fields; revision++; if (pending || dead) {return;} pending = true; queueMicrotask(() => { pending = false; if (!dead && consumed !== revision) {apply(latest);} }); };
   const destroy = () => { if (dead) {return;} dead = true; dependencies.destroy(); registry.destroy(); observer.kill(); if (observedRoot && observedRoot !== observer) {observedRoot.kill();} node.off(destroyReceipt); };
   const destroyReceipt = node.on('destroyed', destroy);
   try {
-    observer.watch(evaluate, receive);
-    apply(latest);
-    const refresh = initialReads && !dead && consumed !== revision;
-    stopInitialReads();
+    observer.watch(evaluate, receive);apply(latest);
+    const refresh = coalesce && !dead && consumed !== revision;
+    coalesce = false;
     if (refresh) {observer.watch(evaluate, receive);}
   } catch (error) {
     destroy();
