@@ -112,6 +112,43 @@ describe('@mnjs/data Collection', function() {
     expect(changes).toHaveLength(2);
   });
 
+  it('uses the current ids and SameValueZero when adding, before delivering the batch events', function() {
+    const first = collection.at(0);
+    const second = collection.at(1);
+    first.set('id', -0);
+    const duplicate = new Model({ id: 0 });
+    const events = [];
+    collection.on('add', model => events.push(['add', model]));
+    collection.on('update', (owner, options) => events.push(['update', options.changes.added]));
+
+    const added = collection.add([{ id: 0 }, duplicate, { id: 1 }, { id: 1 }, { id: NaN }, { id: NaN }]);
+
+    expect(added.map(model => model.id)).toEqual([1, NaN]);
+    expect(collection.models).toEqual([first, second, ...added]);
+    expect(collection.get(0)).toBe(first);
+    expect(events).toEqual([['add', added[0]], ['add', added[1]], ['update', added]]);
+    duplicate.destroy();
+  });
+
+  it('reads each existing non-nullish id twice and nullish ids once when adding', function() {
+    const models = [new Model({ id: 1 }), new Model({ id: 2 }), new Model({ id: null }), new Model()];
+    collection.reset(models);
+    const reads = [0, 0, 0, 0];
+    models.forEach((model, index) => {
+      const id = model.id;
+      Object.defineProperty(model, 'id', {
+        configurable: true,
+        get() {
+          reads[index]++;
+          return id;
+        }
+      });
+    });
+
+    expect(collection.add({ id: 1 })).toBeUndefined();
+    expect(reads).toEqual([2, 2, 1, 1]);
+  });
+
   it('does not construct models for duplicate raw identities', function() {
     let initializeCount = 0;
     const CountingModel = Model.extend({
