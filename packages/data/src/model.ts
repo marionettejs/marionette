@@ -127,8 +127,9 @@ export const Model = function(this: ModelRuntime, attributes: ModelAttributes | 
   this.cid = `mnd${ ++modelId }`;
   this.attributes = {};
   const defaults = getDefaults(this);
-  for (const [key, value] of Object.entries({ ...defaults, ...attributes })) {
-    setProperty(this.attributes, key, value);
+  const merged = { ...defaults, ...attributes };
+  for (const key of Object.keys(merged)) {
+    setProperty(this.attributes, key, merged[key]);
   }
   this.id = this.get(this.idAttribute);
   this.changed = {};

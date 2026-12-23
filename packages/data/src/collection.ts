@@ -240,9 +240,10 @@ Object.assign(Collection.prototype, Events, {
     if (this._isDestroyed) { return Array.isArray(models) ? [] : undefined; }
     const added: ModelType[] = [];
     const knownModels = new Set(this.models);
-    const knownIds = new Set(
-      this.models.filter(model => model.id != null).map(model => model.id)
-    );
+    const knownIds = new Set<unknown>();
+    for (const model of this.models) {
+      if (model.id != null) { knownIds.add(model.id); }
+    }
     for (const candidate of asArray(models)) {
       if (!(candidate instanceof Model) && candidate != null && typeof candidate === 'object') {
         const idAttribute = this.model.prototype.idAttribute;

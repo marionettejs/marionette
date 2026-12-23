@@ -112,6 +112,23 @@ describe('@mnjs/data Collection', function() {
     expect(changes).toHaveLength(2);
   });
 
+  it('uses current ids when adding and delivers add events before update', function() {
+    const first = collection.at(0);
+    const second = collection.at(1);
+    first.set('id', -0);
+    const duplicate = new Model({ id: 0 });
+    const events = [];
+    collection.on('add', model => events.push(['add', model]));
+    collection.on('update', (owner, options) => events.push(['update', options.changes.added]));
+
+    const added = collection.add([{ id: 0 }, duplicate, { id: 1 }, { id: 3 }]);
+
+    expect(added.map(model => model.id)).toEqual([1, 3]);
+    expect(collection.models).toEqual([first, second, ...added]);
+    expect(events).toEqual([['add', added[0]], ['add', added[1]], ['update', added]]);
+    duplicate.destroy();
+  });
+
   it('does not construct models for duplicate raw identities', function() {
     let initializeCount = 0;
     const CountingModel = Model.extend({
@@ -195,10 +212,13 @@ describe('@mnjs/data Collection', function() {
     const CustomModel = Model.extend({});
     const custom = new Collection(null, { model: CustomModel });
     const keyless = new CustomModel({ name: 'keyless' });
+    const otherKeyless = new CustomModel({ name: 'other' });
 
     expect(custom.add(null)).toBeUndefined();
     expect(custom.add([])).to.deep.equal([]);
     expect(custom.add([keyless, keyless])).to.deep.equal([keyless]);
+    expect(custom.add(otherKeyless)).to.equal(otherKeyless);
+    expect(custom.models).to.deep.equal([keyless, otherKeyless]);
     expect(custom.remove([keyless, keyless])).to.deep.equal([keyless]);
     expect(custom.remove([])).to.deep.equal([]);
     expect(custom.reset(null)).to.equal(custom);
