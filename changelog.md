@@ -9,6 +9,28 @@ For the current v4 → v5 changes and replacements, see the
 [migration guide](docs/guides/migration.md). Entries below describe each release
 at the time it shipped; older prerelease APIs may have been superseded.
 
+### @mnjs/formkit 0.2.1
+
+> We asked the form what changed. For once, the answer wasn’t “everything.”
+
+* Keep hosted Views and their local state across unrelated edits when plain
+  `props` and `bind` data stay equal. Nested changes still refresh the View.
+  Callbacks and other opaque values still compare by identity (#3903, #3947).
+* Identify conflicting field names and row keys in duplicate declaration
+  errors and suggest how to correct them (#3937).
+* Reduce repeated work during initial root schema setup. A temporary duplicate
+  cleared during setup can now succeed. A duplicate that remains still throws
+  before `show()` returns and releases acquired fields. Later `onNode`
+  callbacks may run before the error surfaces (#3966).
+
+### @mnjs/router 0.3.1
+
+> We told Santa the locale was optional. Then we made him put it in the address.
+
+* Fix relative child routes under optional locale prefixes and preserve a
+  trailing `#` across named redirects. See the [Router changelog](packages/router/changelog.md)
+  for examples (#3941, #3936).
+
 ### @mnjs/html 1.0.1
 
 > We checked the list twice. Some of the rows we’d crossed off were still hanging around.

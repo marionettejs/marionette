@@ -1,20 +1,19 @@
-# Prepare @mnjs/router 0.3.0
+# Prepare @mnjs/router 0.3.1
 
-Router is an independently versioned pre-v1 package. This branch prepares 0.3.0
-with terminal `select` routes; it does not release it. See the
-[consumer changelog](changelog.md). Applications using `^0.2.0` must explicitly
-update their dependency range to adopt 0.3.0.
+Router is an independently versioned pre-v1 package. This patch fixes relative
+child routes under optional prefixes and preserves empty fragments across
+named redirects. See the [consumer changelog](changelog.md). Applications on
+`^0.3.0` can adopt this release without changing their range.
 
 **Publication authorization:** neither this procedure nor a version bump
 authorizes merging, publishing or tagging. Require the release decision and final
 certification below.
 
-Compared with published Router 0.2.0, this minor adds terminal child selection.
-The standalone History entry, existing mount dispatch, native driver selection,
-Node floor, peer range and Utils range are unchanged.
+The standalone History entry, native driver selection, Node floor, Marionette
+peer range and Utils dependency range are unchanged.
 
-This procedure releases only `@mnjs/router@0.3.0`, publicly, with npm dist-tag
-`latest` and Git tag `router-v0.3.0`. Do not reuse prior Router or unrelated core
+This procedure releases only `@mnjs/router@0.3.1`, publicly, with npm dist-tag
+`latest` and Git tag `router-v0.3.1`. Do not reuse prior Router or unrelated core
 tags. Router is independently versioned; do not align its version with core or
 enroll it in the coordinated 5.x publisher. The independent
 [`@mnjs/test` procedure](../test/RELEASING.md) is the precedent, not evidence that
@@ -31,8 +30,8 @@ MIT license; the archive preserves its exact attribution.
 Rebase onto current master, open a PR, review `packages/router/src` directly and
 resolve supported correctness findings. Require current-head CI and consolidated
 source/docs/package review before the protected merge. Honor repository rules;
-never bypass required checks or reviews. Review the core release separately from
-this Router minor even when they share a preparation PR.
+never bypass required checks or reviews. Review and certify Router separately
+from any companion in the same preparation PR.
 
 The public README and examples describe the package as consumers install it.
 Keep `DESIGN.md`, the concise source/license reference and exact MIT notice in the
@@ -56,7 +55,7 @@ workflow. Do not create credentials, organization grants or trusted-publisher
 settings as a workaround. Authentication/access failures block publication; stop
 that operation and coordinate the supported publisher handoff.
 
-Confirm 0.3.0 is unused and assigning `latest` is appropriate. Do not overwrite an
+Confirm 0.3.1 is unused and assigning `latest` is appropriate. Do not overwrite an
 existing version, invent a different version or retarget another dist-tag. Keep
 Marionette within `^5.0.1`. Verify both the minimum 5.0.1 and the newest available
 compatible core; when they resolve to the same published bytes, record that fact.
@@ -67,7 +66,7 @@ the range is not a claim that future versions have already passed these checks.
 
 ## Coordinate independent releases
 
-Router 0.3.0 and coordinated core releases have separate version lines,
+Router 0.3.1 and coordinated core releases have separate version lines,
 archives and publication decisions. The coordinated publisher does not publish
 Router. Its core peer and Utils dependency remain `^5.0.1`. Certify the exact Router
 archive with the published 5.0.1 minimum and the newest compatible published
@@ -76,8 +75,8 @@ Marionette supported by the verifier.
 [Core change #3845](https://github.com/marionettejs/marionette/pull/3845) records
 the 5.1.1 compatibility guidance. Retain its Router browser-coverage and
 published-package documentation corrections. Do not replace historical published
-companion evidence with an unpublished 0.3.0 candidate. Update registry-backed
-companion checks only after verifying published 0.3.0 bytes.
+companion evidence with an unpublished 0.3.1 candidate. Update registry-backed
+companion checks only after verifying published 0.3.1 bytes.
 
 A core candidate companion check using local archives is additional development
 evidence, not registry or publication certification. Use the Router verifier's
@@ -139,7 +138,7 @@ or provide an existing archive through `MNJS_HTML_TARBALL`. The verifier consume
 that archive without implicitly fetching a renderer.
 
 ```sh
-npm run test:router-tarball -- --artifact /absolute/path/router-release/mnjs-router-0.3.0.tgz --sha256 RECORDED_SHA256 --registry-peers --browser --output /absolute/path/router-verification
+npm run test:router-tarball -- --artifact /absolute/path/router-release/mnjs-router-0.3.1.tgz --sha256 RECORDED_SHA256 --registry-peers --browser --output /absolute/path/router-verification
 ```
 
 Require `passed-public-candidate`, clean verifier source, and identical
@@ -163,7 +162,7 @@ coordinated core version after that stack is published:
 
 ```sh
 router_core_version=$(node -p "require('./package.json').version")
-npm run test:router-tarball -- --artifact /absolute/path/router-release/mnjs-router-0.3.0.tgz --sha256 RECORDED_SHA256 --registry-peers --registry-peer-version "$router_core_version" --browser --output /absolute/path/router-verification-current
+npm run test:router-tarball -- --artifact /absolute/path/router-release/mnjs-router-0.3.1.tgz --sha256 RECORDED_SHA256 --registry-peers --registry-peer-version "$router_core_version" --browser --output /absolute/path/router-verification-current
 ```
 
 The explicit registry version must be either the minimum 5.0.1 or the current
@@ -252,11 +251,11 @@ clean status and archive digest immediately before publication. Honor normal
 2FA/trusted-publishing requirements. Publish the tarball directly:
 
 ```sh
-npm publish /absolute/path/router-release/mnjs-router-0.3.0.tgz --ignore-scripts --access public --tag latest --registry=https://registry.npmjs.org/
+npm publish /absolute/path/router-release/mnjs-router-0.3.1.tgz --ignore-scripts --access public --tag latest --registry=https://registry.npmjs.org/
 ```
 
 Do not substitute a source directory, which would repack. If the outcome is
-uncertain, query registry state before retrying. Verify public version 0.3.0,
+uncertain, query registry state before retrying. Verify public version 0.3.1,
 `dist-tags.latest`, and `dist.integrity`; download the registry archive through the
 ordinary supported registry route and compare its full SHA256 with the certified
 archive before announcing availability.
@@ -265,8 +264,8 @@ Only after confirmed publication, create and push the package-specific tag at th
 certified source revision:
 
 ```sh
-git tag -a router-v0.3.0 CERTIFIED_SOURCE_SHA -m '@mnjs/router 0.3.0'
-git push origin refs/tags/router-v0.3.0
+git tag -a router-v0.3.1 CERTIFIED_SOURCE_SHA -m '@mnjs/router 0.3.1'
+git push origin refs/tags/router-v0.3.1
 ```
 
 Verify the remote tag resolves to that exact source. Publication/tagging do not

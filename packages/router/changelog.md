@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.1
+
+> We told Santa the locale was optional. Then we made him put it in the address.
+
+- Generate and match relative child routes under an optional prefix such as
+  `{/:lang}?`. Both `/docs/routing` and `/en/docs/routing` now round-trip
+  with the expected parameters (#3941).
+- Preserve a bare trailing `#` across named redirects when the next hop
+  omits `hash`. Use `hash: ''` to clear the fragment (#3936).
+
 ## 0.3.0
 
 - Add terminal `select` routes to start a registered child Application without
