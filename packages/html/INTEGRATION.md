@@ -1,7 +1,7 @@
 # Optional renderer in this repository
 
-`@mnjs/html` 1.0.0 is independently published on npm.
-Subsequent publication requires the separate approval and checks in
+`@mnjs/html` is published independently on npm.
+Each release requires the separate approval and checks in
 [RELEASE.md](./RELEASE.md). It is not part of the
 coordinated Marionette core release. The core build and runtime do not import it.
 Its own lockfile, TypeScript configuration, tests and upstream notices remain

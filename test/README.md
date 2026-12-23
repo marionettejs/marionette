@@ -246,12 +246,11 @@ published registry archive:
 npm run docs:prepare-html
 ```
 
-The version and archive name come from `packages/html/package.json`. Set
-`MNJS_HTML_TARBALL` only to override the prepared archive with a matching exact
-candidate. The five coordinated release tarballs remain unchanged; documentation
-and fixture reports record the separate renderer hash. Preparation downloads the
-exact published version with npm pack; it does not rebuild checkout source. The
-HTML workflow owns renderer candidate tests. This does not publish an HTML release.
+[The renderer pin](../config/docs-html.json) records the published version and
+SHA-512 integrity. Update both with the README and quick start after verifying
+the npm release. `MNJS_HTML_TARBALL` can point to another copy of those exact
+bytes. Documentation and fixture reports record the renderer separately from
+the five coordinated tarballs. The HTML workflow tests the checkout candidate.
 
 The fixture runner prepares this dependency when `docs-quick-start` is selected,
 unless an explicit archive is supplied. Registry installation in the public quick

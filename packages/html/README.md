@@ -2,7 +2,7 @@
 
 A browser template renderer for Marionette-owned interfaces, with incremental DOM updates, keyed lists, directives, an integrated DOM API.
 
-Version 1.0.0 is published on npm. Install with `npm install --save-exact @mnjs/html@1.0.0`. It does not change Marionette or other installed adapters.
+To install this release from npm once published, run `npm install --save-exact @mnjs/html@1.0.1`. It does not change Marionette or other installed adapters.
 
 See the [package reference](guide.md) for entrypoints, template values, render options, directive identity, lifecycle and security contracts. [Repository integration](INTEGRATION.md) explains independent builds and local archive installation.
 

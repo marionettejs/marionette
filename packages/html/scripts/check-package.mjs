@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 const root = resolve('.');
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 assert.equal(pkg.private, undefined, 'Release candidate must not retain private publication blocker');
-assert.equal(pkg.version, '1.0.0', 'Package addition targets version 1.0.0');
+assert.equal(pkg.version, '1.0.1', 'Expected the HTML 1.0.1 release candidate');
 assert.deepEqual(pkg.publishConfig, {access: 'public'});
 assert.deepEqual(pkg.repository, {type: 'git', url: 'https://github.com/marionettejs/marionette.git', directory: 'packages/html'});
 assert.equal(pkg.bugs.url, 'https://github.com/marionettejs/marionette/issues');
@@ -34,6 +34,8 @@ for (const forbidden of ['addEventListener', 'removeEventListener', 'litHtmlVers
 const temp = await mkdtemp(join(tmpdir(), 'mnjs-html-consumer-'));
 try {
 const tar = JSON.parse(execFileSync('npm', ['pack', '--ignore-scripts', '--json', '--pack-destination', temp], { encoding: 'utf8' }))[0];
+assert.equal(tar.name, pkg.name);
+assert.equal(tar.version, pkg.version);
 const destination = join(temp, 'node_modules/@mnjs/html');
 await mkdir(destination, { recursive: true });
 execFileSync('tar', ['-xzf', join(temp, tar.filename), '--strip-components=1', '-C', destination]);

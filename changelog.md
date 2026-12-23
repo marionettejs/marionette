@@ -9,6 +9,18 @@ For the current v4 → v5 changes and replacements, see the
 [migration guide](docs/guides/migration.md). Entries below describe each release
 at the time it shipped; older prerelease APIs may have been superseded.
 
+### @mnjs/html 1.0.1
+
+> We checked the list twice. Some of the rows we’d crossed off were still hanging around.
+
+* Disconnect directives in removed `repeat` rows and ignore late updates to
+  those rows (#3925).
+* Release old content and refs when `asyncAppend` is cleared or a replacement
+  stream delivers its first value (#3923).
+* Preserve the new assignments when two elements swap refs (#3922).
+* Restore plain `class` and `style` values when switching back from
+  `classMap` or `styleMap` (#3924).
+
 ### v5.2.1
 
 > A suspicious number of fixes appeared under the tree this year. Looks like Santa dropped off a new model.
