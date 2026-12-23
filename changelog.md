@@ -9,6 +9,37 @@ For the current v4 → v5 changes and replacements, see the
 [migration guide](docs/guides/migration.md). Entries below describe each release
 at the time it shipped; older prerelease APIs may have been superseded.
 
+### v5.2.1
+
+> A suspicious number of fixes appeared under the tree this year. Looks like Santa dropped off a new model.
+
+* On native event sources, `view.stopListening()` and `view.destroy()` now leave
+  direct `source.on(name, callback, view)` handlers intact. Use
+  `source.off(name, callback, view)` to remove them, or use `view.listenTo()`
+  for automatic cleanup.
+* Prevent duplicate CollectionView rows when an earlier collection handler
+  renders the list during an add. On incremental adds, the list reuses a
+  manual child for the **same model object** and destroys it on removal.
+  A different saved model sharing a draft’s key gets its own row (#3967).
+  Keep keys unique by removing the draft by View reference before adding
+  the saved model.
+* When a custom `isEmpty()` returns true, CollectionView detaches visible
+  rows even without an `emptyView`. The rows can be shown again.
+* Fire detach hooks only once when a View destroys itself in a
+  `replaceElement` Region. Report `MN0041` when `Application.showView()`
+  has a root View to show but no Region.
+* Allow TypeScript interfaces without index signatures in `@mnjs/data`’s
+  `DataApi.get` and `DataApi.has`.
+* Reduce allocations when creating Models, adding to Collections and rebuilding
+  lists. In a full js-framework-benchmark run against 5.2.0 with the same
+  fixture (no `.textContent` change), overall CPU time fell 2.6% and scripting
+  time fell 5.4%. Clearing rows took 14.8% less total time and 16.1% less
+  scripting time in that workload.
+* Move `@mnjs/utils`, `@mnjs/radio`, `marionette`, `@mnjs/data` and
+  `@mnjs/adapters` to **5.2.1**. Keep core, Radio and Utils aligned exactly.
+  Data’s Utils peer and Adapters’ core peer remain `^5.0.1`. HTML, FormKit,
+  Router and the test helpers remain independently versioned.
+
 ### v5.2.0
 
 > We took Backbone out of core, and somehow ended up with Skeletor. He’s optional. Apparently we do have a policy about skeletons.
