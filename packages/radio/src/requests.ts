@@ -135,7 +135,7 @@ export const Requests = {
     if (!this._rdRequests) { return this; }
 
     if (name == null && !callback && !context) {
-      delete this._rdRequests;
+      this._rdRequests = undefined;
       return this;
     }
 

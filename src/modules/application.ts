@@ -244,11 +244,11 @@ function assertChildAppCanRegister(owner: ApplicationInternals, name: string, ap
 
 function removeChildAppReference(owner: ApplicationInternals, name: string, application: ApplicationInternals) {
   owner._childApps!.delete(name);
-  delete application._parentApp;
-  delete application._name;
+  application._parentApp = undefined;
+  application._name = undefined;
 
   if (owner._childApps!.size === 0) {
-    delete owner._childApps;
+    owner._childApps = undefined;
   }
 }
 
@@ -263,9 +263,9 @@ function releasePreparedView(application: ApplicationInternals) {
   const view = application._preparedView;
   if (!view) { return; }
 
-  delete application._preparedView;
+  application._preparedView = undefined;
   view.off('destroy', onPreparedViewDestroyed, application);
-  if (view._parent === application) { delete view._parent; }
+  if (view._parent === application) { view._parent = undefined; }
   return view;
 }
 
@@ -277,7 +277,7 @@ function releaseDisplayedView(application: ApplicationInternals, view = applicat
   region = application.getRegion()) {
   if (!view || application._displayedView !== view) { return; }
 
-  delete application._displayedView;
+  application._displayedView = undefined;
   region?.off('empty', onDisplayedRegionEmpty, application);
   return view;
 }
@@ -297,9 +297,10 @@ function emptyView(application: ApplicationInternals, options?: unknown) {
 
 function cancelStart(application: ApplicationInternals) {
   const pending = application._pendingStart;
-  delete application._pendingStart;
-  pending?.resolve(false);
-  pending?.controller.abort();
+  if (!pending) { return; }
+  application._pendingStart = undefined;
+  pending.resolve(false);
+  pending.controller.abort();
 }
 
 function replaceStartRegion(application: ApplicationInternals, region: RegionInstance) {
@@ -333,7 +334,7 @@ async function prepareApplication(application: ApplicationInternals, pending: Pe
   const result = await application.prepareStart?.(options, { signal: pending.controller.signal });
   if (application._pendingStart !== pending) { return false; }
 
-  delete application._pendingStart;
+  application._pendingStart = undefined;
   application._isRunning = true;
   application.triggerMethod('start', application, options, result);
   return true;
@@ -348,7 +349,7 @@ function beginStart(application: ApplicationInternals, options: unknown, region?
   previous?.controller.abort();
 
   prepareApplication(application, pending, options, region).then(resolve, error => {
-    if (application._pendingStart === pending) { delete application._pendingStart; }
+    if (application._pendingStart === pending) { application._pendingStart = undefined; }
     reject(error);
   });
   return promise;
@@ -553,7 +554,7 @@ export default /* @__PURE__ */ ((methods: object) => {
       });
     }
     if (root === region.currentView) { return root; }
-    delete root._parent;
+    root._parent = undefined;
     region.show(root, ...args);
     if (region.currentView === root) {
       releasePreparedView(this);

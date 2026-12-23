@@ -489,8 +489,8 @@ Object.assign(CollectionView.prototype, ViewMixin, {
         queue.shift();
       }
     } finally {
-      delete this._collectionChangeQueue;
-      delete this._collectionObservedSnapshot;
+      this._collectionChangeQueue = undefined;
+      this._collectionObservedSnapshot = undefined;
     }
   },
 
@@ -1234,7 +1234,7 @@ Object.assign(CollectionView.prototype, ViewMixin, {
     view.off('destroy', this.removeChildView, this);
     shouldDetach ? this._detachChildView(view) : this._destroyChildView(view);
     this.stopListening(view);
-    delete view._parent;
+    view._parent = undefined;
   },
 
   _destroyChildView(this: CollectionViewInternals, view: CollectionChild) {
