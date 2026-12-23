@@ -79,7 +79,8 @@ rather than their identities. Model, Collection and other opaque instances
 compare by identity; the View is responsible for observing their internal
 changes. A reevaluated explicit component key also compares by identity.
 Keep opaque props, such as callbacks and Dates, stable across unrelated edits.
-A freshly allocated opaque value counts as a changed prop.
+A freshly allocated opaque value counts as a changed prop. If nested reference
+identity across independently bound plain data matters, pass a single aggregate.
 Changed props can rebuild a hosted View and its child fields.
 Pass only the data the View needs to preserve its local state when unrelated
 fields change. For a View with a `questions` Region:
