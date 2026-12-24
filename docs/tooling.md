@@ -39,7 +39,15 @@ export const ToggleView = View.extend({
 });
 ```
 
-Run the rule against your JavaScript:
+To check literal wiring too, add `rules: { ...marionette.configs.recommended.rules, 'marionette/no-unknown-view-wiring': 'error' }` to the same configuration object. Renaming `toggle()` above without changing `'toggle'` then reports [MN0042](api/errors.md#mn0042). The rule is opt-in.
+
+For local `View` and `CollectionView` subclasses, it checks method names in `events`, `modelEvents`, `collectionEvents`, `stateEvents` and `childViewEvents`. It skips trigger values, which describe events to emit. With a literal `ui` map it checks `getUI` and `@ui` references in DOM event keys, trigger keys and View Region selectors. With a literal View `regions` map it checks `showChildView`, `getChildView`, `detachChildView`, `getRegion` and `removeRegion`.
+
+Use this rule where declarations describe the complete wiring. It follows local `extend` and class inheritance, skips base declarations with known subclasses, and leaves function-valued maps, computed keys and spreads unchecked. An assignment like `this.count = 0` leaves the checks active. Replacing `this.ui` makes that map uncertain. The rule cannot see overrides or runtime additions in other files. It checks names only, so still test rendering and interaction.
+
+In a native subclass, `super()` delegates events and registers Regions before instance fields are initialized. The rule skips event and Region maps declared as class fields, even if you later delegate events explicitly. For automatic setup use prototype declarations such as `View.extend` above. A `ui` field can still supply lookups after rendering.
+
+Lint your JavaScript with the configured rules.
 
 ```sh
 npx eslint . --max-warnings=0
