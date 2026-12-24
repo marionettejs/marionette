@@ -160,11 +160,6 @@ async function buildDocs() {
     await writePage(route, markdown, null, title);
   }
 
-  for (const diagnostic of diagnosticCatalog.diagnostics) {
-    const route = diagnostic.docsAnchor.replace(/^\/+|\/+$/g, '');
-    await writePage(route, diagnosticPage(diagnostic), null, diagnostic.code);
-  }
-
   const developmentDocs = JSON.parse(await readFile(resolve(siteDir, 'navigation.json'), 'utf8'));
   const docSources = developmentDocs.map(({ route, source }) => ({
     fileName: source,
@@ -173,6 +168,13 @@ async function buildDocs() {
   }));
 
   docSources.forEach(({ route, sourcePath }) => docRoutes.set(sourcePath, route));
+
+  for (const diagnostic of diagnosticCatalog.diagnostics) {
+    const route = diagnostic.docsAnchor.replace(/^\/+|\/+$/g, '');
+    // Resolve remediation links relative to the same section in the packaged API guide.
+    const sourcePath = resolve(rootDir, diagnostic.docsSection.split('#')[0]);
+    await writePage(route, diagnosticPage(diagnostic), sourcePath, diagnostic.code);
+  }
 
   for (const { fileName, route, sourcePath } of docSources) {
     await writePage(route, await readFile(sourcePath, 'utf8'), sourcePath, fileName);

@@ -759,6 +759,24 @@
       ],
       "benchmarkCategory": "lifecycle",
       "docsSection": "docs/api/errors.md#mn0041"
+    },
+    {
+      "code": "MN0042",
+      "slug": "unknown-view-wiring",
+      "status": "active",
+      "category": "configuration",
+      "severity": "error",
+      "objects": [
+        "CollectionView",
+        "View"
+      ],
+      "remediation": "Match the literal name to a declared handler, ui key or Region on the View. See [docs/tooling.md#lint-javascript](../tooling.md#lint-javascript) for the opt-in marionette/no-unknown-view-wiring rule.",
+      "docsAnchor": "/errors/MN0042/",
+      "surfaces": [
+        "lint"
+      ],
+      "benchmarkCategory": "view",
+      "docsSection": "docs/api/errors.md#mn0042"
     }
   ]
 }
