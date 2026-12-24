@@ -1,6 +1,11 @@
 import { View } from 'marionette';
 import { html } from '@mnjs/html';
 
+const Win = View.extend({
+  /** @param {{ number: number, title: string }} win Recorded win. */
+  template: ({ number, title }) => html`<strong>Small victory #${number}</strong><p>${title}</p>`,
+});
+
 export const Board = View.extend({
   template: () => html`
     <header><span aria-hidden="true">✳</span> Small victories department</header>
@@ -16,21 +21,21 @@ export const Board = View.extend({
   regions: { latest: '[role=status]' },
   ui: { entry: '#win' },
   events: { 'submit form': 'record' },
-  createState() {
-    return { count: 0 };
-  },
+  collectionEvents: { add: 'showLatest' },
 
   /** @param {SubmitEvent} event Form submission. */
   record(event) {
     event.preventDefault();
     const input = /** @type {HTMLInputElement} */ (this.getUI('entry')?.[0]);
-    const title = input.value.trim();
-    const number = ++this.getState().count;
+    const wins = /** @type {import('@mnjs/data').Collection} */ (this.collection);
 
-    this.showChildView('latest', new View({
-      template: () => html`<strong>Small victory #${number}</strong><p>${title}</p>`,
-    }));
+    wins.add({ number: wins.length + 1, title: input.value.trim() });
     input.value = '';
     input.focus();
+  },
+
+  /** @param {import('@mnjs/data').Model} model Added win. */
+  showLatest(model) {
+    this.showChildView('latest', new Win({ model }));
   },
 });

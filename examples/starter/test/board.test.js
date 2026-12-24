@@ -6,7 +6,11 @@ import { JSDOM } from 'jsdom';
 test('count wins in place and keep the input ready for the next one', async t => {
   const page = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const { window } = new JSDOM(page);
-  t.after(() => window.close());
+  t.after(() => {
+    window.close();
+    delete globalThis.window;
+    delete globalThis.document;
+  });
   globalThis.window = window;
   globalThis.document = window.document;
   assert.equal(document.querySelector('script[type="module"]').getAttribute('src'), '/src/main.js');

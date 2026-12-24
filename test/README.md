@@ -31,8 +31,8 @@ From the repository root, run `bash test/fixtures/check-starter.sh` with Git,
 tar and the pinned Node/npm toolchain. The Linux and Windows package smoke jobs
 run the same check on pull requests and master pushes. It extracts the committed
 starter into a temporary directory outside the checkout, runs `npm ci` against
-the registry lock, then `npm run check`. The separate package fixtures exercise
-unpublished framework changes.
+the registry lock, then runs the starter's check script. The separate package
+fixtures exercise unpublished framework changes.
 
 To create the reproducible download from the same revision, use Git with
 `archive --mtime` support.
@@ -42,7 +42,7 @@ TZ=UTC git -c core.autocrlf=false archive --format=zip --mtime=2000-01-01T00:00:
   --prefix=small-victories/ -o starter.zip HEAD:examples/starter
 ```
 
-After a framework or renderer release, update the two direct pins and lock
+After a framework or renderer release, update the three direct pins and lock
 in `examples/starter` deliberately. Dependabot covers the development tools.
 Verify the extracted app with Enter and the button, then update the website
 download only after its public dependencies and advertised commands work.

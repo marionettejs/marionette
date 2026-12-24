@@ -14,6 +14,7 @@
     "check": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
+    "@mnjs/data": "5.2.1",
     "@mnjs/html": "1.0.1",
     "marionette": "5.2.1"
   },
