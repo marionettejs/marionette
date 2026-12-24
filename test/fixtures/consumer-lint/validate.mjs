@@ -10,6 +10,7 @@ const requiredPlugin = require('marionette/eslint');
 assert.equal(marionette.meta.name, 'marionette');
 assert.equal(requiredPlugin.meta.name, 'marionette');
 assert.equal(requiredPlugin.rules['no-private-framework-members'].meta.diagnosticCode, 'MN0040');
+assert.equal(requiredPlugin.rules['no-unknown-view-wiring'].meta.diagnosticCode, 'MN0042');
 
 const eslint = new ESLint({ cwd: import.meta.dirname, overrideConfigFile: 'consumer-eslint.config.mjs' });
 const [valid, invalid] = await Promise.all(['valid', 'invalid'].map(async name => {
@@ -22,3 +23,14 @@ assert.deepEqual(invalid.messages.map(({ ruleId, messageId }) => ({ ruleId, mess
   ruleId: 'marionette/no-private-framework-members',
   messageId: 'privateMember',
 }]);
+
+const wiring = new ESLint({
+  cwd: import.meta.dirname,
+  overrideConfigFile: 'consumer-eslint.config.mjs',
+  overrideConfig: { rules: { 'marionette/no-unknown-view-wiring': 'error' } },
+});
+const [result] = await wiring.lintText(`
+  import { View } from 'marionette';
+  View.extend({ events: { click: 'save', focus: 'saev' }, save() {} });
+`, { filePath: 'wiring.mjs' });
+assert.deepEqual(result.messages.map(message => message.messageId), ['unknownHandler']);

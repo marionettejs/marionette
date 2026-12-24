@@ -9,7 +9,7 @@ const wrapperTypes = new Set([
   'TSTypeAssertion',
 ]);
 
-function unwrap(node) {
+export function unwrap(node) {
   while (node && wrapperTypes.has(node.type)) {
     node = node.expression;
   }
@@ -31,7 +31,7 @@ export function walk(sourceCode, root, visitor) {
   visit(root);
 }
 
-function variableForIdentifier(sourceCode, node) {
+export function variableForIdentifier(sourceCode, node) {
   if (node?.type !== 'Identifier') {
     return;
   }
@@ -229,5 +229,8 @@ export function createMarionetteAnalysis(sourceCode) {
     }
   }
 
-  return { receiverDefinition };
+  return {
+    receiverDefinition, definitionForExpression, definitions: definitionByNode.values(),
+    unresolvedBases: () => definitions.filter(item => !definitionByNode.has(item.node)).map(item => item.baseExpression),
+  };
 }
