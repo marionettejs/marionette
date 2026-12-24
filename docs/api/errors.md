@@ -294,6 +294,6 @@ Configure the Application region before calling showView() with a root View.
 
 unknown-view-wiring. Status: **active**. Applies to CollectionView, View.
 
-Match the literal name to a declared handler, ui key or Region on the View.
+Match the literal name to a declared handler, ui key or Region on the View. See docs/tooling.md#lint-javascript for the opt-in marionette/no-unknown-view-wiring rule.
 
 <!-- diagnostics:end -->

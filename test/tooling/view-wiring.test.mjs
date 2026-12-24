@@ -27,6 +27,18 @@ test('checks literal event handlers and UI references at their use sites', () =>
     [7, 'unknownUI'], [7, 'unknownUI'], [8, 'unknownUI']]);
 });
 
+test('rejects empty @ui references even when an empty key exists', () => {
+  assert.deepEqual(lint(`
+    import { View } from 'marionette';
+    View.extend({
+      ui: { '': 'button' },
+      events: { 'click @ui.': 'render' },
+      triggers: { 'focus @ui.': 'selected' },
+      regions: { panel: '@ui.' }
+    });
+  `), [[5, 'unknownUI'], [6, 'unknownUI'], [7, 'unknownUI']]);
+});
+
 test('resolves local inherited maps and handlers through aliases, class syntax and TS wrappers', () => {
   assert.deepEqual(lint(`
     import * as Mn from 'marionette';
@@ -67,6 +79,27 @@ test('checks only handler maps, preserves function handlers and inherited framew
   }
 });
 
+test('checks framework handlers by View type and accepts local overrides', () => {
+  assert.deepEqual(lint(`
+    import { View, CollectionView } from 'marionette';
+    View.extend({ events: { click: 'filter' } });
+    CollectionView.extend({ events: { click: 'showChildView' } });
+    View.extend({ events: { click: 'filter' }, filter() {} });
+  `), [[3, 'unknownHandler'], [4, 'unknownHandler']]);
+});
+
+test('checks literal bracket calls and leaves dynamic or overridden lookups alone', () => {
+  assert.deepEqual(lint(`
+    import { View } from 'marionette';
+    View.extend({
+      ui: { title: 'h1' }, regions: { main: 'main' },
+      run() { this['getUI']('title'); this['getUI']('titel'); this['getRegion']('mian'); }
+    });
+    View.extend({ ui: {}, run() { this[key]('dynamic'); } });
+    View.extend({ ui: {}, getUI() {}, run() { this['getUI']('custom'); } });
+  `), [[5, 'unknownUI'], [5, 'unknownRegion']]);
+});
+
 test('does not combine overridden maps or diagnose a base supplied by its subclass', () => {
   assert.deepEqual(lint(`
     import { View } from 'marionette';
@@ -79,6 +112,8 @@ test('abstains on dynamic declarations, runtime additions, option overrides and 
   assert.deepEqual(lint(`
     import { View, CollectionView, Application } from 'marionette';
     import Other from './other.js';
+    const Base = View.extend({ preinitialize() { this.ui.extra = 'button'; } });
+    Base.extend({ ui: {}, events: { 'click @ui.extra': 'render' } });
     const mixed = View.extend({ ...mixin, events: { click: 'fromMixin' } });
     View.extend({ [method]() {}, events: { click: 'computed' } });
     View.extend({
@@ -145,6 +180,9 @@ test('skips possible bases only when used for inheritance', () => {
     const views = { C: View.extend({ events: { click: 'save' } }) };
     views.D = View.extend({ events: { click: 'save' } });
     const E = View.extend({ events: { click: 'save' } });
+    const Conditional = View.extend({ events: { click: 'save' } });
+    const Fallback = View.extend({ events: { click: 'save' } });
+    class Optional extends (enabled ? Conditional : Fallback || View) { save() {} }
     class One extends A { save() {} }
     B.extend({ save() {} });
     views.C.extend({ save() {} });
@@ -153,7 +191,7 @@ test('skips possible bases only when used for inheritance', () => {
     let F = View.extend({ events: { click: 'missing' } });
     var G = View.extend({ events: { click: 'missing' } });
     const other = { C: View.extend({ events: { click: 'missing' } }) };
-  `), [[13, 'unknownHandler'], [14, 'unknownHandler'], [15, 'unknownHandler']]);
+  `), [[16, 'unknownHandler'], [17, 'unknownHandler'], [18, 'unknownHandler']]);
 });
 
 test('class fields arrive after construction but ui can be bound at render', () => {

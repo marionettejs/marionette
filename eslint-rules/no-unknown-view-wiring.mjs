@@ -3,20 +3,27 @@ import { PRIVATE_MEMBERS } from '../tools/eslint/framework-contract.mjs';
 
 // Keep the plugin independent of both the runtime and the full API inventory.
 // The consumer lint tests check these exemptions against callableInstanceMembers.
-const frameworkMethods = new Set([
-  '$', 'addChildView', 'addRegion', 'addRegions', 'attachElContent', 'attachHtml', 'bindEvents',
-  'bindRequests', 'bindUIElements', 'buildChildView', 'createState', 'delegateEntityEvents',
-  'delegateEvents', 'destroy', 'detachChildView', 'detachHtml', 'emptyRegions', 'filter',
-  'getChildView', 'getComparator', 'getEmptyRegion', 'getFilter', 'getOption', 'getRegion',
-  'getRegions', 'getState', 'getTemplate', 'getUI', 'hasRegion', 'initialize', 'isAttached',
-  'isDestroyed', 'isEmpty', 'isRendered', 'listenTo', 'listenToOnce', 'mergeOptions',
-  'mixinTemplateContext', 'normalizeMethods', 'normalizeUIKeys', 'normalizeUIString',
-  'normalizeUIValues', 'off', 'on', 'once', 'preinitialize', 'removeChildView', 'removeComparator',
-  'removeFilter', 'removeRegion', 'removeRegions', 'render', 'renderAttributes', 'serializeCollection',
-  'serializeData', 'serializeModel', 'setComparator', 'setFilter', 'showChildView', 'sort',
-  'stopListening', 'swapChildViews', 'trigger', 'triggerMethod', 'unbindEvents', 'unbindRequests',
-  'unbindUIElements', 'undelegateEntityEvents', 'undelegateEvents',
-]);
+const sharedMethods = [
+  '$', 'attachElContent', 'bindEvents', 'bindRequests', 'bindUIElements', 'createState',
+  'delegateEntityEvents', 'delegateEvents', 'destroy', 'detachChildView', 'getOption', 'getState',
+  'getTemplate', 'getUI', 'initialize', 'isAttached', 'isDestroyed', 'isRendered', 'listenTo',
+  'listenToOnce', 'mergeOptions', 'mixinTemplateContext', 'normalizeMethods', 'normalizeUIKeys',
+  'normalizeUIString', 'normalizeUIValues', 'off', 'on', 'once', 'preinitialize', 'render',
+  'renderAttributes', 'serializeCollection', 'serializeData', 'serializeModel', 'stopListening', 'trigger',
+  'triggerMethod', 'unbindEvents', 'unbindRequests', 'unbindUIElements', 'undelegateEntityEvents',
+  'undelegateEvents',
+];
+const frameworkMethods = {
+  View: new Set([...sharedMethods,
+    'addRegion', 'addRegions', 'emptyRegions', 'getChildView', 'getRegion', 'getRegions', 'hasRegion',
+    'removeRegion', 'removeRegions', 'showChildView',
+  ]),
+  CollectionView: new Set([...sharedMethods,
+    'addChildView', 'attachHtml', 'buildChildView', 'detachHtml', 'filter', 'getComparator',
+    'getEmptyRegion', 'getFilter', 'isEmpty', 'removeChildView', 'removeComparator', 'removeFilter',
+    'setComparator', 'setFilter', 'sort', 'swapChildViews',
+  ]),
+};
 const eventMaps = ['events', 'modelEvents', 'collectionEvents', 'stateEvents', 'childViewEvents', 'triggers'];
 const wiring = ['ui', 'regions', ...eventMaps];
 const regionCalls = new Set(['showChildView', 'getChildView', 'detachChildView', 'removeRegion', 'getRegion']);
@@ -54,16 +61,16 @@ function constructionMap(entry) {
 function checkView(context, view, members, own, calls, dynamicRegions) {
   const ui = properties(members.get('ui')?.value);
   const regions = view.type === 'View' && constructionMap(members.get('regions'));
-  function checkUI(node, name) {
-    if (ui && name !== undefined && !ui.has(name)) {
+  function checkUI(node, name, selectorToken = false) {
+    if (ui && name !== undefined && ((selectorToken && !name) || !ui.has(name))) {
       context.report({ node, messageId: 'unknownUI', data: { name } });
     }
   }
   function selector(node) {
     if (!ui || members.has('normalizeUIString')) { return; }
     // Same token boundaries as normalizeUIString in src/mixins/ui.ts.
-    for (const match of literal(node)?.matchAll(/@ui\.([a-zA-Z-_$0-9]+)/g) ?? []) {
-      checkUI(node, match[1]);
+    for (const match of literal(node)?.matchAll(/@ui\.([a-zA-Z-_$0-9]*)/g) ?? []) {
+      checkUI(node, match[1], true);
     }
   }
 
@@ -74,7 +81,7 @@ function checkView(context, view, members, own, calls, dynamicRegions) {
       if (map === 'events' || map === 'triggers') { selector(key); }
       const name = literal(value);
       if (map !== 'triggers' && name !== undefined && !members.has(name) &&
-          !frameworkMethods.has(name) && !PRIVATE_MEMBERS[view.type].has(name) && !(name in Object.prototype)) {
+          !frameworkMethods[view.type].has(name) && !PRIVATE_MEMBERS[view.type].has(name) && !(name in Object.prototype)) {
         context.report({ node: value, messageId: 'unknownHandler', data: { name, map } });
       }
     }
@@ -86,7 +93,7 @@ function checkView(context, view, members, own, calls, dynamicRegions) {
     }
   }
   for (const call of calls) {
-    const method = call.callee.property.name;
+    const method = memberName(call.callee);
     if (members.has(method)) { continue; }
     const node = call.arguments[0];
     const name = literal(node);
@@ -127,6 +134,8 @@ function checkProgram(context, program) {
     const known = definitionForExpression(node);
     if (known) { bases.add(known); return; }
     if (node.type === 'CallExpression') { node.arguments.forEach(markBase); return; }
+    if (node.type === 'ConditionalExpression') { markBase(node.consequent); markBase(node.alternate); return; }
+    if (node.type === 'LogicalExpression') { markBase(node.left); markBase(node.right); return; }
     const member = node.type === 'MemberExpression';
     const variable = variableForIdentifier(sourceCode, member ? unwrap(node.object) : node);
     for (const { identifier, writeExpr } of variable?.references ?? []) {
@@ -181,7 +190,7 @@ function checkProgram(context, program) {
     const parent = node.parent;
     if (name === 'mergeOptions' || name === undefined) { locals.delete(view); }
     if (name === 'addRegion' || name === 'addRegions') { dynamicRegions.add(view); }
-    if (!node.computed && parent.type === 'CallExpression' && parent.callee === node) {
+    if (parent.type === 'CallExpression' && parent.callee === node) {
       calls.get(view).push(parent);
     }
   });
@@ -194,7 +203,8 @@ function checkProgram(context, program) {
     let base = view.base;
     while (locals.has(base)) {
       for (const [key, entry] of locals.get(base)) {
-        if (!members.has(key)) { members.set(key, entry); }
+        // An inherited write can also change a map declared by the child.
+        if (entry === null || !members.has(key)) { members.set(key, entry); }
       }
       if (dynamicRegions.has(base)) { dynamicRegions.add(view); }
       base = base.base;

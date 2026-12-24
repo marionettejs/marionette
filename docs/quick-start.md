@@ -78,4 +78,6 @@ The View describes the content. The Region renders and mounts it, then owns repl
 
 Configure `HtmlDomApi` once before creating Views. The default renderer calls each template function with its data; `HtmlDomApi` updates the View's contents. Use View `events`/`triggers`/`ui` for interactions. `@mnjs/html` rejects `@event` and event-handler property bindings; ordinary values, attributes and non-handler properties remain template data.
 
+To catch misspelled event handler names, `getUI` keys and Region names, [enable the optional ESLint rule (MN0042)](tooling.md#lint-javascript).
+
 Continue with the [composition starter](guides/composition.md) for a whole application, page or composed feature; the [learning progression](readme.md#learn-as-the-feature-grows) offers deeper lessons.
