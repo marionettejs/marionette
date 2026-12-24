@@ -289,6 +289,7 @@ try {
           throw new Error('Created app changed the locked external dependency graph.');
         }
         result.output += npm(['run', 'check'], app);
+        stage = result.stage = 'validate';
       }
       result.status = 'passed';
       console.log(`PASS ${name} (${Date.now() - started}ms)`);

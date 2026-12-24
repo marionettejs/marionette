@@ -172,6 +172,7 @@ test('deterministic shards cover every fixture exactly once', () => {
     assert.equal(result.status, 0, result.stderr);
     const summary = JSON.parse(readFileSync(resolve(root, `report-${index}.json`), 'utf8'));
     assert.deepEqual(summary.selection, { shardIndex: index, shardTotal: 4 });
+    for (const entry of summary.fixtures) { assert.equal(entry.stage, 'validate', entry.name); }
     selected.push(...summary.fixtures.map(entry => entry.name));
   }
   assert.equal(new Set(selected).size, inventory.length);

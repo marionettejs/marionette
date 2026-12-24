@@ -34,7 +34,7 @@ starter into a temporary directory outside the checkout, runs `npm ci` against
 the registry lock, then runs the starter's check script. The `docs-package` fixture
 also runs the installed `create` command offline, moves the app outside the
 fixture, installs the four exact candidate tarballs, verifies the external
-dependency graph and runs `npm run check`.
+dependency graph and runs the generated app's `check` script.
 
 To create the reproducible download from the same revision, use Git with
 `archive --mtime` support.
