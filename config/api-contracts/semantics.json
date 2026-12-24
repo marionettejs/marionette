@@ -4387,7 +4387,7 @@
       "timing": "Synchronous; callbacks or adapters that throw abort the operation.",
       "ownership": "Framework Views retain their normal ownership; DOM adapters own their rendering integration resources.",
       "mutation": "Reconciles content while preserving the View root and matching survivor elements; owner Regions are cleaned before parent rendering.",
-      "repetition": "Repeated rendering updates content within the same root.",
+      "repetition": "Repeated rendering updates content within the same root. detachContents disconnects directives and clears the cached range while preserving the host attachment state for the next render.",
       "destruction": "Detach/reattach preserves the root; destroy releases rendering resources through normal View lifecycle. Lit connection follows explicit attachment notifications, including before the first content render. Unnotified contents start disconnected even in connected DOM. Monitored adoption and Region mounting of Elements inside open/closed shadows connect and disconnect directives; direct adapter use, external DOM movement and disabled monitoring require application notifications. A previous owner or notifier must release its connection before handing rendered contents to another owner; adopting an excluded root does not reconcile an unreleased connected part.",
       "diagnostics": [],
       "docs": [
@@ -4399,6 +4399,7 @@
           "file": "docs/packages/adapters.md",
           "heading": "Lit HTML",
           "members": [
+            "detachContents",
             "notifyAttach",
             "notifyDetach",
             "setContents"
@@ -4409,6 +4410,11 @@
         {
           "file": "test/contracts/dom-adapters.js",
           "title": "${kind}: replaces initial contents, preserves root and survivor, and commits synchronously",
+          "runner": "test/unit/dom-adapters.spec.js"
+        },
+        {
+          "file": "test/contracts/dom-adapters.js",
+          "title": "lit-html: clearing contents releases directives and preserves attachment on rerender",
           "runner": "test/unit/dom-adapters.spec.js"
         },
         {
