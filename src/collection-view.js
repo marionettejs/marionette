@@ -127,7 +127,11 @@ const CollectionView = Backbone.View.extend({
     // Remove first since it'll be a shorter array lookup.
     const removedViews = changes.removed.length && this._removeChildModels(changes.removed);
 
-    this._addedViews = changes.added.length && this._addChildModels(changes.added);
+    this._addedViews = changes.added.length && _.reduce(changes.added, (views, model) => {
+      // An earlier collection event handler may have already rendered this model.
+      if (!this._children.findByModel(model)) { views.push(this._addChildModel(model)); }
+      return views;
+    }, []);
 
     this._detachChildren(removedViews);
 

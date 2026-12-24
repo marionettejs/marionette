@@ -1,11 +1,11 @@
 <h1 align="center">Marionette.js</h1>
 <p align="center">
-  <img title="backbone marionette" src='https://github.com/marionettejs/backbone.marionette/raw/master/marionette-logo.png' />
+  <img title="backbone marionette" src='https://github.com/marionettejs/marionette/raw/v4/marionette-logo.png' />
 </p>
 <p align="center">The Backbone Framework</p>
 <p align="center">
   <a title='Build Status' href="https://github.com/marionettejs/backbone.marionette/actions/workflows/ci.yml">
-    <img src='https://github.com/marionettejs/backbone.marionette/actions/workflows/ci.yml/badge.svg?branch=master' />
+    <img src='https://github.com/marionettejs/backbone.marionette/actions/workflows/ci.yml/badge.svg?branch=v4' />
   </a>
   <a href='https://coveralls.io/r/marionettejs/backbone.marionette'>
     <img src='https://img.shields.io/coveralls/marionettejs/backbone.marionette.svg' alt='Coverage Status' />
@@ -14,18 +14,18 @@
     <img src='https://badges.gitter.im/Join%20Chat.svg' alt='Gitter Chat' />
   </a>
 </p>
-# Marionette v5
+## Marionette v4 is legacy. Migrate to v5.
 
-Marionette is dropping its dependency on Backbone. That library is available here: https://github.com/marionettejs/marionette
-Until further notices changes to `backbone.marionette` will be limited to fixes.  All new feature work will take place on `marionette`.
+The current Marionette release is published as [`marionette`](https://www.npmjs.com/package/marionette), not `backbone.marionette`. Marionette v5 is designed for modern JavaScript and agent-led development. It includes native DOM support, TypeScript declarations, and version-matched documentation and agent tooling. Backbone models and collections can still be used through optional adapters.
+
+- [Explore Marionette v5](https://marionettejs.com/)
+- [Migrate an existing v4 application](https://github.com/marionettejs/marionette/blob/master/docs/guides/migration.md)
+
+`backbone.marionette` remains available for existing Backbone-based applications, but v4 is no longer actively maintained. Version 4.1.4 is the final planned maintenance release. For ongoing fixes and features, migrate to `marionette` v5. Installing this maintenance release does not require an immediate migration.
 
 ## Marionette v4
 
-Marionette 4 is now available! See our
-[upgrade notes](https://marionettejs.com/docs/v4.0.0/upgrade-v3-v4.html) for the differences between
-v3 and v4. Please let us know if you encounter any issues so we can resolve
-them and
-[help us continue work on Marionette!](https://github.com/marionettejs/backbone.marionette/milestones/v4.x)
+For v4 documentation and the upgrade from v3, see the [v4 upgrade notes](https://marionettejs.com/docs/v4.0.0/upgrade-v3-v4.html).
 
 ## About Marionette
 

@@ -19,6 +19,41 @@ describe('CollectionView Data', function() {
     });
   });
 
+  ['add', 'update'].forEach(event => {
+    it(`should not duplicate children when a collection ${event} handler renders the view`, function() {
+      const collection = new Backbone.Collection([{ id: 1 }]);
+      const ChildView = View.extend({ template: _.template('<%= id %>') });
+      const collectionView = new CollectionView({ collection, childView: ChildView });
+
+      collection.once(event, () => collectionView.render());
+      collectionView.render();
+      collection.add([{ id: 2 }, { id: 3 }]);
+
+      expect(collectionView.children.map(view => view.model.id)).to.deep.equal([1, 2, 3]);
+      expect(collectionView.$el.children().length).to.equal(3);
+      collection.remove(2);
+      expect(collectionView.children.map(view => view.model.id)).to.deep.equal([1, 3]);
+      expect(collectionView.$el.children().length).to.equal(2);
+      collectionView.destroy();
+    });
+  });
+
+  it('should adopt an existing child when its model joins the collection', function() {
+    const collection = new Backbone.Collection();
+    const model = new Backbone.Model({ id: 1 });
+    const child = new View({ model, template: _.noop });
+    const collectionView = new MyCollectionView({ collection });
+
+    collectionView.addChildView(child);
+    collection.add(model);
+
+    expect(collectionView.children.toArray()).to.deep.equal([child]);
+    collection.remove(model);
+    expect(child.isDestroyed()).to.be.true;
+    expect(collectionView.children.length).to.equal(0);
+    collectionView.destroy();
+  });
+
   describe('when the collection sorts', function() {
     let collection;
 
