@@ -1,0 +1,26 @@
+{
+  "name": "small-victories",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || ^26.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "lint": "eslint . --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@mnjs/html": "1.0.1",
+    "marionette": "5.2.1"
+  },
+  "devDependencies": {
+    "eslint": "10.17.0",
+    "jsdom": "31.3.0",
+    "typescript": "6.0.3",
+    "vite": "8.4.6"
+  }
+}
