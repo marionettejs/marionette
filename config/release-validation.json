@@ -491,6 +491,14 @@
     },
     {
       "file": "dom-adapters.spec.mjs",
+      "title": "lit-html: clearing contents releases directives and preserves attachment on rerender"
+    },
+    {
+      "file": "dom-adapters.spec.mjs",
+      "title": "lit-html: CollectionView can reuse its root after showing an empty View"
+    },
+    {
+      "file": "dom-adapters.spec.mjs",
       "title": "lit-html: connected direct contents require explicit connection notifications"
     },
     {
