@@ -36,7 +36,12 @@
       }
     }
   },
+  "bin": {
+    "marionette": "bin/marionette.mjs"
+  },
   "files": [
+    "bin/marionette.mjs",
+    "plugins/marionette/skills/marionette",
     "dist/",
     "readme.md",
     "license.txt",

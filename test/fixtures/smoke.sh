@@ -17,10 +17,10 @@ for index in "${!directories[@]}"; do
 done
 fi
 
-# CJS runtime, standalone ESM/CJS, types, bundling/maps, adapters, Backbone lists, and the documented quick start.
+# CJS runtime, standalone ESM/CJS, types, bundling/maps, adapters, Backbone lists, the quick start and packaged skills.
 # Full fixture coverage remains on master pushes and release certification.
 status=0
-for fixture in cjs-node standalone-packages core-types vite cjs-adapters collection-removal-survivors docs-quick-start; do
+for fixture in cjs-node standalone-packages core-types vite cjs-adapters collection-removal-survivors docs-quick-start docs-package; do
   if ! npm run test:fixtures -- "${arguments[@]}" --fixture "$fixture" \
     --report "test/tmp/fixture-reports/smoke-$fixture.json"; then
     status=1
