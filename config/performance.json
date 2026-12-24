@@ -8,7 +8,7 @@
   "toolchain": {
     "releaseProfile": {
       "path": "config/release-profile.json",
-      "sha256": "7acf674856292ee7633e5fa786e8b84d245c747fe6cd414ba374bc4639b5d503",
+      "sha256": "11fa77a34befb2b2e9c8d2456283c140cdae16745ef357e84396b37dd0d7d444",
       "node": "24.19.0",
       "npm": "11.17.0",
       "lockfileVersion": 3,
