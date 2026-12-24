@@ -124,3 +124,65 @@ for (const history of ['replace', 'push']) {
     assert.equal(await unrelated.finished, true);
   });
 }
+
+it('settles queued Back as canceled when the session stops before traversal dispatch', async() => {
+  const driver = memoryDriver({ url: 'https://routes.example/source' });
+  const ready = [];
+  const router = createRouter({ driver, routes: {
+    '/source': { name: 'source' }, '/next': { name: 'next' },
+  } });
+  router.on('route:ready', match => ready.push(match.name));
+  await router.start(); await router.getInitialDispatch();
+  await router.navigate('next').finished;
+  const back = router.back();
+  router.stop();
+  assert.equal(await back, false);
+  assert.deepEqual(ready, ['source', 'next']);
+});
+
+it('cancels Back on stop without waiting for a held driver receipt', async() => {
+  const memory = memoryDriver({ url: 'https://routes.example/source' });
+  const held = Promise.withResolvers();
+  const driver = {
+    ...memory,
+    get currentEntry() { return memory.currentEntry; },
+    back() { return { committed: held.promise, finished: held.promise }; }
+  };
+  const router = createRouter({ driver, routes: {
+    '/source': { name: 'source' }, '/next': { name: 'next' },
+  } });
+  await router.start(); await router.getInitialDispatch();
+  await router.navigate('next').finished;
+  const result = router.back();
+  router.stop();
+  try {
+    assert.equal(await Promise.race([result, turn('pending')]), false);
+  } finally {
+    held.reject(new Error('late driver failure'));
+    await turn();
+  }
+});
+
+it('cancels coalesced Back when a host takes over the redirect destination', async() => {
+  const driver = memoryDriver({ url: 'https://routes.example/a' });
+  const ready = [];
+  let redirect = false;
+  const router = createRouter({ driver, routes: {
+    '/a': { name: 'a', redirect: () => redirect ? '/target' : undefined },
+    '/b': { name: 'b' }, '/target': { name: 'target' },
+  } });
+  driver.addEventListener('navigate', event => {
+    if (event.destination.url === 'https://routes.example/target') {
+      router.stop();
+      event.intercept({ handler() {} });
+    }
+  });
+  router.on('route:ready', match => ready.push(match.name));
+  await router.start(); await router.getInitialDispatch();
+  await router.navigate('b').finished;
+  redirect = true;
+  const answers = await Promise.all([router.back(), router.back()]);
+  assert.equal(driver.currentEntry.url, 'https://routes.example/target');
+  assert.deepEqual(ready, ['a', 'b']);
+  assert.deepEqual(answers, [false, false]);
+});
