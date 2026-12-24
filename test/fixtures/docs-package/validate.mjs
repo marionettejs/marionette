@@ -94,6 +94,21 @@ for (const path of skillFiles) {
   await readFile(await containedWithin(documentedSkill,
     resolve(documentedSkill, path), 'Documented skill file')), `Packaged skill differs at ${path}`);
 }
+// Exercise the installed package's own launcher offline, including the Windows npm shim.
+assert.equal(pkg.bin.marionette, 'bin/marionette.mjs');
+execFileSync(process.execPath, [process.env.npm_execpath, 'exec', '--offline', '--no', '--', 'marionette', 'skill'],
+  { cwd: import.meta.dirname, stdio: 'inherit' });
+for (const client of ['.agents', '.claude']) {
+  const loader = resolve(import.meta.dirname, client, 'skills/marionette');
+  for (const file of ['SKILL.md', 'agents/openai.yaml', 'scripts/locate.mjs']) {
+    assert.deepEqual(await readFile(resolve(loader, file)),
+      await readFile(resolve(packageRoot, 'plugins/marionette/skills/marionette', file)));
+  }
+  const result = JSON.parse(execFileSync(process.execPath, [resolve(loader, 'scripts/locate.mjs'),
+    '--project', import.meta.dirname], { encoding: 'utf8' }));
+  assert.equal(result.packages.find(entry => entry.packageName === pkg.name)?.skillPath, resolve(documentedSkill, 'SKILL.md'));
+}
+
 const directory = await mkdtemp(resolve(tmpdir(), 'marionette-copied-skill-'));
 try {
   await cp(installedSkill, directory, { recursive: true });

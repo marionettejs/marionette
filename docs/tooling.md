@@ -122,9 +122,15 @@ Use browser developer tools for the actual DOM, network, and event timing. Lint,
 
 ## Agent installation
 
-The installed package includes `skills/marionette`. The skill routes to that application's installed docs and includes an offline lookup helper. Reading `SKILL.md` directly also works.
+Run `npx marionette@latest skill` from the repository root. The [project
+skill](agents.md#project-skill) finds the application's installed documentation,
+including in workspaces with multiple versions. Use
+`npx marionette@latest skill --refresh` to update an unchanged loader.
+The command preserves local edits and earlier manual copies of the full
+`skills/marionette` folder. Review and move those copies aside before installing.
 
-For a Codex project, copy the complete folder to `.agents/skills/marionette` in your application and invoke `$marionette`. Keep the scripts with the entrypoint. For other clients, use their documented skill location and invocation support. See [Codex skill installation](https://learn.chatgpt.com/docs/build-skills).
+The package's own `skills/marionette` folder contains the application guidance
+and offline lookup helper. Reading its `SKILL.md` directly also works.
 
 The `marionette` plugin is distributed through repository marketplaces, separately from the npm package. Its version tracks the loader and connection, independently of the framework. The plugin locates the application's installed package and loads that package's skill; it does not bundle a newer copy of the API instructions. In a Codex client supporting Git or local-folder marketplaces, add a local checkout with `codex plugin marketplace add /absolute/path/to/checkout`, or add the Git marketplace with `codex plugin marketplace add marionettejs/marionette --ref master --sparse .agents/plugins --sparse plugins/marionette`, then install Marionette using the client's plugin interface. The repository also includes Claude Code and Cursor marketplace manifests.
 
@@ -135,10 +141,10 @@ desktop app; restarting alone can leave cached files unchanged.
 
 The loader recognizes `backbone.marionette` 4.x as a v4 installation and identifies older releases separately. Keep existing application work on its v4 contracts. For migration, choose the target v5 release and read that release's [migration guide](guides/migration.md); installing the plugin does not upgrade the application. When both packages are present, select guidance based on the feature's imports.
 
-Choose the copied package skill for local lookup without MCP. The plugin can also use the hosted connection, subject to the identity check below. A release without a packaged skill needs its own documentation or exact source revision.
+The project loader and installed package support local lookup without MCP. The plugin can also use the hosted connection, subject to the identity check below. A release without a packaged skill needs its own documentation or exact source revision.
 
 ## Hosted documentation MCP
 
 The plugin's connection is `https://mcp.marionettejs.com/mcp`. Before searching it, read the `marionette://catalog` resource. Compare both `provenance.packageVersion` and `provenance.sourceRevision` with the application's installed package and `docs-manifest.json`. A matching version alone does not establish the same contract, including when the hosted catalog serves a development candidate. Follow the catalog's `requestIdentity` field for required tool arguments. Pass the exact `version`; for a development candidate, also pass the matching `sourceRevision` on search and read calls, including `search_docs`, `search_sections`, and retrieval of their returned IDs. Do not use a latest-version alias.
 
-A reused prerelease version can contain different contracts. A manifest with `sourceDirty: true` includes changes beyond that revision, so its local docs remain authoritative. If either revision is unavailable, the identities differ, or the service is unavailable, use installed Markdown and the local helper. Hosted results do not override the installed artifact's contract. Copying the skill alone requires no hosted connection; disable the bundled server only through your client's supported settings if using the plugin without MCP.
+A reused prerelease version can contain different contracts. A manifest with `sourceDirty: true` includes changes beyond that revision, so its local docs remain authoritative. If either revision is unavailable, the identities differ, or the service is unavailable, use installed Markdown and the local helper. Hosted results do not override the installed artifact's contract. The project skill requires no hosted connection; disable the bundled server only through your client's supported settings if using the plugin without MCP.
