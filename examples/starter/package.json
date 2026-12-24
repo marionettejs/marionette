@@ -16,6 +16,7 @@
   "dependencies": {
     "@mnjs/data": "5.2.1",
     "@mnjs/html": "1.0.1",
+    "@mnjs/utils": "5.2.1",
     "marionette": "5.2.1"
   },
   "devDependencies": {

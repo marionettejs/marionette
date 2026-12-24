@@ -2,7 +2,10 @@ import { View } from 'marionette';
 import { html } from '@mnjs/html';
 
 const Win = View.extend({
-  /** @param {{ number: number, title: string }} win Recorded win. */
+  /**
+   * @param {{ number: number, title: string }} win Recorded win.
+   * @returns {import('@mnjs/html').HTMLTemplateResult} Numbered victory.
+   */
   template: ({ number, title }) => html`<strong>Small victory #${number}</strong><p>${title}</p>`,
 });
 

@@ -677,7 +677,7 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: pwsh
         run: |
-          $fixtures = 'cjs-node', 'standalone-packages', 'core-types', 'vite', 'cjs-adapters', 'collection-removal-survivors', 'docs-quick-start'
+          $fixtures = 'cjs-node', 'standalone-packages', 'core-types', 'vite', 'cjs-adapters', 'collection-removal-survivors', 'docs-quick-start', 'docs-package'
           $PSNativeCommandUseErrorActionPreference = $false
           $failed = $false
           foreach ($fixture in $fixtures) {

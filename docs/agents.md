@@ -94,6 +94,42 @@ With [@mnjs/data](packages/data.md#collection-events), reserve `add`, `remove`, 
 
 Use Application for coordinated readiness/lifetime, not merely because a request or URL exists. [Architecture](architecture.md#choose-what-survives-an-operation) distinguishes stop, restart, destruction and later work; [local requests](guides/async-requests.md) covers ongoing races/retry. Keep local editing in its View when appropriate. Verify the changed interaction and teardown, distinguishing executed checks from source inspection.
 
+## Project skill
+
+Run this command from the repository root.
+
+```sh
+npx marionette@latest skill
+```
+
+The explicit tag works even when an older local release has no command.
+npm may download the launcher into its cache. The installer leaves your project's
+dependencies, instructions and global skills alone.
+
+The command installs a loader and checksum in `.agents/skills/marionette` and
+`.claude/skills/marionette`. A direct `.claude/skills` link to `../.agents/skills`
+shares a single installation. Invoke `$marionette` in Codex or `/marionette` in
+Claude Code. Other clients have their own discovery rules.
+
+Give the agent the application directory. To check a workspace app yourself,
+run this from the repository root with the path to that app.
+
+```sh
+node .agents/skills/marionette/scripts/locate.mjs --project apps/web
+```
+
+Follow the returned `skillPath` for the package the feature imports. The loader
+follows application upgrades automatically. Use this command to update the loader itself.
+
+```sh
+npx marionette@latest skill --refresh
+```
+
+Refresh replaces only untouched copies managed by this command. It preserves
+local edits and older manual copies of the full package skill. If either folder
+already contains one, review your changes and move that copy aside before
+installing. Keep links managed by another installer under its control.
+
 ## Local contract lookup
 
 Direct Markdown reading is supported. If using the installed skill's helper, choose one lookup from the application directory:
@@ -102,7 +138,7 @@ Direct Markdown reading is supported. If using the installed skill's helper, cho
 node <skill>/scripts/docs.mjs --section docs/api/view.md#local-interaction-and-feature-coordination
 ```
 
-Replace `<skill>` with the installed or copied skill directory. A section link reads that contract directly. You can also select a named section with `--page docs/api/shared/view-bindings.md --section 'UI bindings'`. Use `--symbol Export.member` for signatures and primary section IDs in `primarySections`, `--search 'query'` when the location is unknown, or `--page SOURCE` for a full page. `--list` lists pages; it is optional. An external package store needs `--package-root <physical-directory>`.
+Replace `<skill>` with the directory containing the returned `skillPath`, typically the application's installed `node_modules/marionette/skills/marionette`. The project loader contains only the locator. A section link reads that contract directly. You can also select a named section with `--page docs/api/shared/view-bindings.md --section 'UI bindings'`. Use `--symbol Export.member` for signatures and primary section IDs in `primarySections`, `--search 'query'` when the location is unknown, or `--page SOURCE` for a full page. `--list` lists pages; it is optional. An external package store needs `--package-root <physical-directory>`.
 
 A symbol result lists primary contract section IDs in `primarySections` and incidental code mentions in `sections`. Primary routes can span several sections. An empty primary list means no member route has been assigned. `contracts` retains all applicable section IDs and diagnostic codes, including general guidance. Pass a section ID to `--section` to read it.
 

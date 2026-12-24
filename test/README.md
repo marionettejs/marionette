@@ -42,7 +42,7 @@ TZ=UTC git -c core.autocrlf=false archive --format=zip --mtime=2000-01-01T00:00:
   --prefix=small-victories/ -o starter.zip HEAD:examples/starter
 ```
 
-After a framework or renderer release, update the three direct pins and lock
+After a framework or renderer release, update the direct pins and lock
 in `examples/starter` deliberately. Dependabot covers the development tools.
 Verify the extracted app with Enter and the button, then update the website
 download only after its public dependencies and advertised commands work.
