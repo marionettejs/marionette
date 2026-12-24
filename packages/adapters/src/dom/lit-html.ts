@@ -29,6 +29,12 @@ export default {
     render(value, el as RenderRootNode, { renderBefore: current.end });
   },
 
+  detachContents(el: Element): void {
+    contents.get(el)?.part.setConnected(false);
+    contents.delete(el);
+    el.replaceChildren();
+  },
+
   notifyAttach(el: Element): void {
     attached.add(el);
     contents.get(el)?.part.setConnected(true);

@@ -62,6 +62,9 @@ test('release filter examples include infrastructure and exclude ordinary edits'
 
 test('npm publication dry runs exercise absent versions and leave occupied versions to the target report', async() => {
   const workflow = parse(await readFile(resolve(import.meta.dirname, '../../.github/workflows/release.yml'), 'utf8'));
+  const publish = workflow.jobs.publish.steps.filter(step => step.run?.startsWith('npm publish'));
+  assert.equal(publish.length, 5);
+  assert.match(publish.at(-1).run, /outputs\.core_tarball/);
   const steps = workflow.jobs['promotion-dry-run'].steps;
   const inspection = steps.find(step => step.id === 'dry_run_targets');
   assert.match(inspection.run, /release:targets -- --mode dry-run/);

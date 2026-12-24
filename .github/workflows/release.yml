@@ -757,15 +757,6 @@ jobs:
           --access public
           --tag "${{ needs.certified_artifact.outputs.npm_tag }}"
 
-      - name: Publish exact core tarball with npm provenance
-        if: steps.npm_state.outputs.core_npm_action == 'publish'
-        run: >-
-          npm publish
-          "./release/${{ needs.certified_artifact.outputs.core_tarball }}"
-          --ignore-scripts
-          --access public
-          --tag "${{ needs.certified_artifact.outputs.npm_tag }}"
-
       - name: Publish exact data tarball with npm provenance
         if: steps.npm_state.outputs.data_npm_action == 'publish'
         run: >-
@@ -780,6 +771,16 @@ jobs:
         run: >-
           npm publish
           "./release/${{ needs.certified_artifact.outputs.adapters_tarball }}"
+          --ignore-scripts
+          --access public
+          --tag "${{ needs.certified_artifact.outputs.npm_tag }}"
+
+      # The core CLI creates apps pinned to this release of Data and Utils.
+      - name: Publish exact core tarball with npm provenance
+        if: steps.npm_state.outputs.core_npm_action == 'publish'
+        run: >-
+          npm publish
+          "./release/${{ needs.certified_artifact.outputs.core_tarball }}"
           --ignore-scripts
           --access public
           --tag "${{ needs.certified_artifact.outputs.npm_tag }}"

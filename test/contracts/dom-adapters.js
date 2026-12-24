@@ -1,4 +1,4 @@
-import { View, CollectionView, Region, DomApi } from 'marionette';
+import { View, CollectionView, Region, DomApi, createMarionette } from 'marionette';
 import MorphdomDomApi from '@mnjs/adapters/dom/morphdom';
 import LitDomApi from '@mnjs/adapters/dom/lit-html';
 import $ from 'jquery';
@@ -460,6 +460,45 @@ for (const tree of ['light', 'open', 'closed', 'document-root']) {
 }
 
 domAdapterContracts.push({
+  name: 'lit-html: clearing contents releases directives and preserves attachment on rerender',
+  run() {
+    const source = subscriptionTemplate();
+    const Panel = makeView('lit-html', { template: source.template });
+    const el = document.body.appendChild(document.createElement('article'));
+    const view = new Panel({ el });
+    try {
+      view.render();
+      check(source.active() === 1, 'Attached render did not subscribe');
+      view.Dom.detachContents(el);
+      check(source.active() === 0 && !el.hasChildNodes(), 'Clearing retained subscriptions or contents');
+      view.render();
+      source.tick();
+      check(source.active() === 1 && el.textContent === 'tick:1', 'Fresh contents lost host attachment');
+    } finally {
+      view.destroy();
+      el.remove();
+    }
+    check(source.active() === 0, 'Destroy retained the new subscription');
+  }
+}, {
+  name: 'lit-html: CollectionView can reuse its root after showing an empty View',
+  run() {
+    const runtime = createMarionette();
+    runtime.setDomApi(LitDomApi);
+    const Empty = runtime.View.extend({ template: () => html`<p>Empty</p>` });
+    const list = new runtime.CollectionView({ template: () => html`<header>First</header>`, emptyView: Empty });
+    try {
+      list.render();
+      check(list.el.textContent === 'Empty', 'Empty Region did not clear the list root');
+      list.emptyView = false;
+      list.template = () => html`<section>Next</section>`;
+      list.render();
+      check(list.el.textContent === 'Next', 'Next render did not replace the empty View');
+    } finally {
+      list.destroy();
+    }
+  }
+}, {
   name: 'lit-html: connected direct contents require explicit connection notifications',
   run() {
     const el = document.createElement('article');
