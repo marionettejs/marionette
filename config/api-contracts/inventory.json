@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "authority": "authored TypeScript and explicit public behavioral evidence",
-  "semanticsSha256": "a77da8775f42a37399219c2891d66fb39a30cb4d6e98e7369279b8b15709cdbe",
+  "semanticsSha256": "aba585647b171ba55553a4840a3508069e1fb7fa5dae4c85e945695646d3996f",
   "entrypoints": [
     {
       "name": "marionette",
@@ -8622,22 +8622,27 @@
         {
           "name": "default",
           "kind": "value",
-          "signature": "{ setContents(el: Element, value: unknown): void; notifyAttach(el: Element): void; notifyDetach(el: Element): void; }",
+          "signature": "{ setContents(el: Element, value: unknown): void; detachContents(el: Element): void; notifyAttach(el: Element): void; notifyDetach(el: Element): void; }",
           "contracts": [
             "lit-html-dom"
           ],
           "members": {
+            "detachContents": "(el: Element) => void",
             "notifyAttach": "(el: Element) => void",
             "notifyDetach": "(el: Element) => void",
             "setContents": "(el: Element, value: unknown) => void"
           },
           "callableMembers": [
+            "detachContents",
             "notifyAttach",
             "notifyDetach",
             "setContents"
           ],
           "memberContracts": {
             "static": {
+              "detachContents": [
+                "lit-html-dom"
+              ],
               "notifyAttach": [
                 "lit-html-dom"
               ],
@@ -11448,6 +11453,7 @@
           "file": "docs/packages/adapters.md",
           "heading": "Lit HTML",
           "members": [
+            "detachContents",
             "notifyAttach",
             "notifyDetach",
             "setContents"
@@ -12580,7 +12586,7 @@
     "packages/adapters/src/data/skeletor.ts": "506a68c3398179e40122bf6e7378f804134493c12ab0b1637a10211aaa3aba4a",
     "packages/adapters/src/data/xstate.ts": "147f8ff77b76405d7235da7f89c7591607e4b8b2b11c72369e084fbe224ea7c2",
     "packages/adapters/src/dom/jquery.ts": "d9563a641fc8ee0bc82e93ec23a7d90c192213caf45df181e20a373b147145c2",
-    "packages/adapters/src/dom/lit-html.ts": "9873a89fa2a11a4e52e254f050602c5886c35c7795001d2d4a1820d6c05c2fd7",
+    "packages/adapters/src/dom/lit-html.ts": "95c10dbed31ab40b5287e4a0ebdced6a21297987113775745fd6bb9c38ab6ce3",
     "packages/adapters/src/dom/morphdom.ts": "0b6d2341ea16d8eac97c21dd96b2203ff6ca10fd7a6bf2a4ac25b37647456182",
     "packages/data/src/api.ts": "8f8f6343b256fc15b23a2c57b61d210c068dd9ae1a7d45de2850be266808ccac",
     "packages/data/src/collection.ts": "50bc8447244f23e8888a277351cce57560d987db758e12ac3d80915f32314209",
@@ -12681,7 +12687,7 @@
     "docs/api/shared/view-bindings.md": "e3ea66652fbd80e3c3da249cf3a5d5363d430d4ce21ac94462e2fab3c171f037",
     "docs/api/view.md": "05204ee537e94fab906c1b849a0123a13e2221bef1ab5f2fd65d8575f4339a8f",
     "docs/guides/typescript.md": "06f02bfa2fc401639d54bbf7bf663c86ecea8affe0cfd329f87ec0335bf88977",
-    "docs/packages/adapters.md": "ea2f29bbba421d6e413a97d5128d1b1554be3927dc66cd81691ab1c76d6ef9e2",
+    "docs/packages/adapters.md": "0b02c438b3913c35a6eeef0e4143629a4aff76b8602a306864e3da41bea54a6f",
     "docs/packages/data.md": "ab26a72f5e4e0fb802608a11c9eb68cc515c6fa26ddf5d574968ae697f53ad4c",
     "docs/packages/radio.md": "b598cc4f4f721358e7513d1556cf2c6da04bb8d104a335e006d317c8233c4270",
     "docs/packages/utils.md": "158e2051ee438acd7e235f0f29ce45f42ad798bb6d460a871efd29904e2728ec",
@@ -12689,7 +12695,7 @@
     "test/browser/collection-empty-lifecycle.spec.mjs": "d5d3f88b1a7c9259f55c119415a722a52af7475b823d7214a77da9e9d316a90e",
     "test/browser/shadow-lifecycle.spec.mjs": "e91153c05faddec48cbb19dcab4afc30778acd9fd974dbb41f6e272c5af93d18",
     "test/browser/skeletor-adapter.spec.mjs": "7ff9c3323cc92c2eaa0c89e0b5daf545986ba450fb2510e4f511924d3cb79efb",
-    "test/contracts/dom-adapters.js": "72dd1b6056bd30e5133fb234f91efd2dda07ab1a5519056dd50db68bff747ad4",
+    "test/contracts/dom-adapters.js": "e6e4d3374589bc3a55ca07ed441b5290ed94f5c5c389ffc863721ac5c7fa5d14",
     "test/unit/application-child-declarations.spec.js": "693740783f56c4e24aa886076389378d106839987b7ce442bfefb267ca5a2f84",
     "test/unit/application-child-lifecycle.spec.js": "78296e9b442918bf03a3f9741f00e0884aa043092774e984f0e735757197b1d8",
     "test/unit/application-lifecycle.spec.js": "f1e49dce6510a15434f32ba2aefe9eb878b06b63fb47ae62a4f4f83ebbbbdcb1",

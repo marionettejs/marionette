@@ -38,6 +38,8 @@ const contracts = [
   'lit-html: closed rendering honors no-document attachment',
   'lit-html: closed rendering honors self attachment',
   'lit-html: document-root rendering honors native attachment',
+  'lit-html: clearing contents releases directives and preserves attachment on rerender',
+  'lit-html: CollectionView can reuse its root after showing an empty View',
   'lit-html: connected direct contents require explicit connection notifications',
   'lit-html: connection notifications before first render can be cancelled',
   'lit-html: connected monitoring opt-out requires explicit initial attachment',
