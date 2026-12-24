@@ -173,7 +173,9 @@ const morph = new MorphMessage().render();
 
 ### Lit HTML
 
-`LitDomApi` supplies `setContents(el, value)`, `notifyAttach(el)`, and `notifyDetach(el)`. Templates can return Lit values such as `html` results. The first explicit render replaces existing contents; it does not hydrate them. Subsequent renders update the same marked range.
+`LitDomApi` supplies `setContents(el, value)`, `detachContents(el)`, `notifyAttach(el)`, and `notifyDetach(el)`. Templates can return Lit values such as `html` results. The first explicit render replaces existing contents; it does not hydrate them. Subsequent renders update the same marked range.
+
+`detachContents(el)` disconnects directives and clears the element. The next render creates a fresh range using the element’s existing attachment state. Use `notifyDetach(el)` to disconnect directives while keeping the contents for reattachment.
 
 The notification methods determine directive connection state, including before the first content render. Unnotified contents start disconnected even when their element is already in the document. Monitored View construction and Region attachment supply these notifications; keep `monitorViewEvents` enabled on the View and its ancestors. When calling the adapter directly, disabling monitoring, or removing its handlers, the application must call `notifyAttach(el)` to connect contents and `notifyDetach(el)` when releasing them. Overrides of lifecycle methods must preserve parent behavior.
 
