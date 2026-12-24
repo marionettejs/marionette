@@ -6,7 +6,7 @@
     "validate": "tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json"
   },
   "dependencies": {
-    "typescript": "7.0.2",
-    "xstate": "5.33.4"
+    "typescript": "7.1.2",
+    "xstate": "5.33.5"
   }
 }

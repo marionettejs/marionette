@@ -6,8 +6,8 @@
     "validate": "node validate.mjs && tsc -p tsconfig.esm.json && tsc -p tsconfig.cjs.json"
   },
   "devDependencies": {
-    "eslint": "10.16.0",
-    "typescript": "7.0.2"
+    "eslint": "10.17.0",
+    "typescript": "7.1.2"
   },
   "overrides": {
     "minimatch": "11.0.8"

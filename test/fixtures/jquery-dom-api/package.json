@@ -7,6 +7,6 @@
   },
   "dependencies": {
     "jquery": "4.1.0",
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.3.0"
   }
 }
