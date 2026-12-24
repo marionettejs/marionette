@@ -12665,11 +12665,11 @@
     "src/utils/subscribe-bindings.ts": "1eac26d586ea24829b6d534a20feca92905d6222240c36dd778a7f8ae89adca8"
   },
   "evidence": {
-    "config/diagnostics/catalog.json": "9ae6bdf75ee6f91090450a8d9e18b719aa15ef3b0a2b2c27138a757cffb6cea4",
+    "config/diagnostics/catalog.json": "db788bdbad41d635c0d8020b5a0cfd4334adc1c9a8cb1bc3e7cc4f83796f3a30",
     "docs/api/application.md": "c1703784a98336c8e0ab50ee2b7dde4a38a4efece2c9b1502cf5c715677c0e32",
     "docs/api/behavior.md": "e859cd22c1af3c7a9789b68274ae7679c58784418047d93c1199c90c7ea918be",
     "docs/api/collection-view.md": "93f9df13e8ae3c0d0e27aea87b351bbc43a862fc24301402bf9b3ab25140bac8",
-    "docs/api/errors.md": "45782d0d8fad6f4d5fe4312afe1f99efcdef6f91bfcfa9db7d0bd74772510960",
+    "docs/api/errors.md": "6b9a570fdceb34549f967788439d1c5b34a7343518cee0ca57aec2d69b8b2182",
     "docs/api/mnobject.md": "89cfe4ac212de4ac5fd966cb427c1391749a2be623ccc9b6f16bb4c3497313bc",
     "docs/api/providers/data.md": "da9d70dbbc9750b0187640ea84f4a0280cdcf13b718b2ca32fe76efd709b7d38",
     "docs/api/providers/dom.md": "71c4597df4cca59e9a76ec766a122980a2369f9199bb841c0660a73e00241639",
