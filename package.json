@@ -159,7 +159,7 @@
     "@babel/core": "7.29.21",
     "@babel/plugin-transform-typescript": "7.29.20",
     "@babel/preset-env": "7.29.20",
-    "@converse/skeletor": "4.1.0",
+    "@converse/skeletor": "4.0.3",
     "@cypress/mount-utils": "5.0.0",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.0",
