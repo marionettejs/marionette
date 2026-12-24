@@ -2,6 +2,7 @@ import { cp, mkdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/prom
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { marked } from 'marked';
 import { stagedCoreManifest } from '../release/packages.mjs';
+import { stageStarter } from '../release/starter.mjs';
 
 async function contained(root, path) {
   const target = await realpath(resolve(root, path));
@@ -20,6 +21,7 @@ export async function stagePackage(root, manifest) {
   const entries = [...manifest.pages, ...manifest.assets];
   // Documentation is copied from the selected export, never whole source directories.
   for (const file of pkg.files) {
+    if (file === 'starter/') { await stageStarter(root, destination, pkg.version); }
     if ((file.endsWith('/') && file !== 'dist/') || file === 'docs-manifest.json') { continue; }
     await cp(resolve(root, file), resolve(destination, file), { recursive: true });
   }

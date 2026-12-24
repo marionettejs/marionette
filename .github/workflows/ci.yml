@@ -527,6 +527,10 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Check extracted starter against npm
+        shell: bash
+        run: bash test/fixtures/check-starter.sh
+
       - name: Restore exact candidate
         uses: ./.github/actions/restore-candidate
         with:
@@ -658,6 +662,10 @@ jobs:
         env:
           MNJS_REQUIRE_GNU_TAR: '1'
         run: node --test test/release/archive.test.mjs
+
+      - name: Check extracted starter against npm
+        shell: bash
+        run: bash test/fixtures/check-starter.sh
 
       - name: Restore exact candidate
         uses: ./.github/actions/restore-candidate

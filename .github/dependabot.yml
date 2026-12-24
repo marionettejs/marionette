@@ -66,6 +66,7 @@ updates:
       - /test/fixtures/vite
       - /test/fixtures/xstate-adapter-types
       - /packages/test/examples
+      - /examples/starter
     schedule:
       interval: monthly
     open-pull-requests-limit: 2

@@ -1,0 +1,88 @@
+body {
+  margin: 0;
+  background: #f6f1e6;
+  color: #203c32;
+  font:
+    1rem/1.5 system-ui,
+    sans-serif;
+}
+main {
+  width: min(36rem, 88%);
+  margin: 12vh auto;
+}
+header,
+strong {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font: bold 0.8rem monospace;
+}
+header {
+  border-top: 3px solid;
+  padding-top: 1rem;
+}
+header span,
+em {
+  color: #af3c22;
+}
+header span {
+  font-size: 2rem;
+}
+h1 {
+  font:
+    clamp(3rem, 12vw, 6rem)/1 Georgia,
+    serif;
+  letter-spacing: -0.065em;
+  margin: 2rem 0;
+}
+form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.65rem;
+}
+label {
+  grid-column: 1 / -1;
+  font-weight: 600;
+}
+input,
+button {
+  min-width: 0;
+  font: inherit;
+  padding: 0.8rem;
+  border: 1px solid #203c32;
+  border-radius: 0.4rem;
+}
+input {
+  background: #fffdf8;
+  color: inherit;
+}
+button {
+  background: #203c32;
+  color: white;
+  cursor: pointer;
+  padding-inline: 1.2rem;
+}
+button:hover {
+  background: #35644f;
+}
+:focus-visible {
+  outline: 3px solid #af3c22;
+  outline-offset: 3px;
+}
+section:not(:empty) {
+  margin-top: 2rem;
+  border-top: 1px dashed #87998d;
+  padding-block: 1.4rem;
+}
+strong {
+  color: #a73720;
+}
+p {
+  margin: 0.6rem 0;
+  font:
+    italic 2rem/1.2 Georgia,
+    serif;
+  overflow-wrap: anywhere;
+}

@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -276,6 +276,21 @@ try {
       result.installedGraph = JSON.parse(npm(['ls', '--all', '--json'], fixtureDir));
       stage = result.stage = 'validate';
       result.output = npm(['run', 'validate'], fixtureDir);
+      if (name === 'docs-package') {
+        stage = result.stage = 'created-app';
+        const app = resolve(fixtureRoot, 'my-app');
+        renameSync(resolve(fixtureDir, 'my-app'), app);
+        assertIsolated(app);
+        const original = readJson(resolve(rootDir, 'examples/starter/package-lock.json'));
+        const packages = [...selectedPackages(name), '@mnjs/data'];
+        npm(['install', '--ignore-scripts', '--save-exact', ...packages.map(key => artifacts.get(key))], app);
+        const generated = readJson(resolve(app, 'package-lock.json'));
+        if (JSON.stringify(externalGraph(generated, name)) !== JSON.stringify(externalGraph(original, name))) {
+          throw new Error('Created app changed the locked external dependency graph.');
+        }
+        result.output += npm(['run', 'check'], app);
+        stage = result.stage = 'validate';
+      }
       result.status = 'passed';
       console.log(`PASS ${name} (${Date.now() - started}ms)`);
     } catch (error) {
