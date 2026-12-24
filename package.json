@@ -1,7 +1,7 @@
 {
   "name": "backbone.marionette",
-  "description": "The Backbone Framework",
-  "version": "4.1.3",
+  "description": "Legacy Backbone-based Marionette v4. For current releases, migrate to marionette v5.",
+  "version": "4.1.4",
   "homepage": "https://marionettejs.com/",
   "browser": "lib/backbone.marionette.js",
   "main": "lib/backbone.marionette.js",

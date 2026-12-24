@@ -39,6 +39,8 @@ export default [
       {
         file: 'lib/backbone.marionette.js',
         format: 'umd',
+        // Preserve v4's handling of default-wrapped external dependencies.
+        interop: 'compat',
         name: 'Marionette',
         exports: 'named',
         sourcemap: true,
@@ -64,6 +66,8 @@ export default [
       {
         file: 'lib/backbone.marionette.min.js',
         format: 'umd',
+        // Preserve v4's handling of default-wrapped external dependencies.
+        interop: 'compat',
         name: 'Marionette',
         exports: 'named',
         sourcemap: true,

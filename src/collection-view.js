@@ -127,7 +127,12 @@ const CollectionView = Backbone.View.extend({
     // Remove first since it'll be a shorter array lookup.
     const removedViews = changes.removed.length && this._removeChildModels(changes.removed);
 
-    this._addedViews = changes.added.length && this._addChildModels(changes.added);
+    this._addedViews = changes.added.length && _.reduce(changes.added, (views, model) => {
+      // An earlier collection event handler may have already rendered this row.
+      const view = this._children.findByModel(model);
+      if (!view || !view._isCollectionChild) { views.push(this._addChildModel(model)); }
+      return views;
+    }, []);
 
     this._detachChildren(removedViews);
 
@@ -171,6 +176,7 @@ const CollectionView = Backbone.View.extend({
 
   _addChildModel(model) {
     const view = this._createChildView(model);
+    view._isCollectionChild = true;
 
     this._addChild(view);
 
@@ -673,6 +679,8 @@ const CollectionView = Backbone.View.extend({
       this.render();
     }
 
+    // A detached collection row can be added back as an independent child.
+    if (view._isCollectionChild) { view._isCollectionChild = false; }
     this._addChild(view, index);
 
     if (options.preventRender) {
