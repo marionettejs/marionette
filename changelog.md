@@ -1,7 +1,7 @@
-### v4.1.4
+### v4.1.4 [view commit logs](https://github.com/marionettejs/marionette/compare/v4.1.3...v4.1.4)
 
 #### Fixes
-* Avoid duplicate CollectionView rows when an earlier collection event handler renders the view, while preserving independently added children.
+* Avoid duplicate CollectionView rows during incremental collection updates when an earlier collection event handler renders the view. Preserve independently added children.
 
 #### Documentation
 * Mark v4 as legacy and link to Marionette v5 (`marionette`) and its migration guide. 4.1.4 is the final planned v4 maintenance release.

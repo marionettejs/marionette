@@ -19,59 +19,65 @@ describe('CollectionView Data', function() {
     });
   });
 
-  ['add', 'update'].forEach(event => {
-    it(`should not duplicate children when a collection ${event} handler renders the view`, function() {
-      const collection = new Backbone.Collection([{ id: 1 }]);
-      const ChildView = View.extend({ template: _.template('<%= id %>') });
-      const collectionView = new CollectionView({ collection, childView: ChildView });
+  describe('incremental collection updates', function() {
+    let collectionView;
 
-      collection.once(event, () => collectionView.render());
-      collectionView.render();
-      collection.add([{ id: 2 }, { id: 3 }]);
-
-      expect(collectionView.children.map(view => view.model.id)).to.deep.equal([1, 2, 3]);
-      expect(collectionView.$el.children().length).to.equal(3);
-      collection.remove(2);
-      expect(collectionView.children.map(view => view.model.id)).to.deep.equal([1, 3]);
-      expect(collectionView.$el.children().length).to.equal(2);
-      collectionView.destroy();
+    afterEach(function() {
+      if (collectionView) { collectionView.destroy(); }
+      collectionView = undefined;
     });
-  });
 
-  it('should keep independently added children separate from collection rows', function() {
-    const collection = new Backbone.Collection();
-    const model = new Backbone.Model({ id: 1 });
-    const form = new View({ model, template: _.noop });
-    const collectionView = new MyCollectionView({ collection });
+    ['add', 'update'].forEach(event => {
+      it(`should not duplicate children when a collection ${event} handler renders the view`, function() {
+        const collection = new Backbone.Collection([{ id: 1 }]);
+        const ChildView = View.extend({ template: _.template('<%= id %>') });
+        collectionView = new CollectionView({ collection, childView: ChildView });
 
-    collectionView.addChildView(form);
-    collection.add(model);
+        collection.once(event, () => collectionView.render());
+        collectionView.render();
+        collection.add([{ id: 2 }, { id: 3 }]);
 
-    const row = collectionView.children.findByModel(model);
-    expect(row).to.not.equal(form);
-    expect(collectionView.children.length).to.equal(2);
-    form.destroy();
-    expect(collectionView.children.toArray()).to.deep.equal([row]);
-    expect(row.isDestroyed()).to.be.false;
-    collectionView.destroy();
-  });
+        expect(collectionView.children.map(view => view.model.id)).to.deep.equal([1, 2, 3]);
+        expect(collectionView.$el.children().length).to.equal(3);
+        collection.remove(2);
+        expect(collectionView.children.map(view => view.model.id)).to.deep.equal([1, 3]);
+        expect(collectionView.$el.children().length).to.equal(2);
+      });
+    });
 
-  it('should treat a detached row added manually as an independent child', function() {
-    const collection = new Backbone.Collection([{ id: 1 }]);
-    const model = collection.at(0);
-    const collectionView = new MyCollectionView({ collection });
-    collectionView.render();
-    const child = collectionView.children.findByModel(model);
-    collectionView.detachChildView(child);
-    collection.remove(model);
-    collectionView.addChildView(child);
-    collection.add(model);
-    const row = collectionView.children.findByModel(model);
-    expect(row).to.not.equal(child);
-    expect(collectionView.children.length).to.equal(2);
-    child.destroy();
-    expect(collectionView.children.toArray()).to.deep.equal([row]);
-    collectionView.destroy();
+    it('should keep independently added children separate from collection rows', function() {
+      const collection = new Backbone.Collection();
+      const model = new Backbone.Model({ id: 1 });
+      const form = new View({ model, template: _.noop });
+      collectionView = new MyCollectionView({ collection });
+
+      collectionView.addChildView(form);
+      collection.add(model);
+
+      const row = collectionView.children.findByModel(model);
+      expect(row).to.not.equal(form);
+      expect(collectionView.children.length).to.equal(2);
+      form.destroy();
+      expect(collectionView.children.toArray()).to.deep.equal([row]);
+      expect(row.isDestroyed()).to.be.false;
+    });
+
+    it('should treat a detached row added manually as an independent child', function() {
+      const collection = new Backbone.Collection([{ id: 1 }]);
+      const model = collection.at(0);
+      collectionView = new MyCollectionView({ collection });
+      collectionView.render();
+      const child = collectionView.children.findByModel(model);
+      collectionView.detachChildView(child);
+      collection.remove(model);
+      collectionView.addChildView(child);
+      collection.add(model);
+      const row = collectionView.children.findByModel(model);
+      expect(row).to.not.equal(child);
+      expect(collectionView.children.length).to.equal(2);
+      child.destroy();
+      expect(collectionView.children.toArray()).to.deep.equal([row]);
+    });
   });
 
   describe('when the collection sorts', function() {
