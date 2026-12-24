@@ -87,7 +87,7 @@ function checkView(context, view, members, own, calls, dynamicRegions) {
     }
   }
 
-  if (regions && own.has('regions')) {
+  if (regions && own.has('regions') && !members.has('normalizeUIValues')) {
     for (const { value } of regions.values()) {
       selector(properties(value)?.get('el')?.value ?? value);
     }

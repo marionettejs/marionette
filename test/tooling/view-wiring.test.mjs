@@ -27,6 +27,16 @@ test('checks literal event handlers and UI references at their use sites', () =>
     [7, 'unknownUI'], [7, 'unknownUI'], [8, 'unknownUI']]);
 });
 
+test('a Region normalizer override leaves DOM selector checks active', () => {
+  assert.deepEqual(lint(`
+    import { View } from 'marionette';
+    View.extend({
+      ui: {}, regions: { main: '@ui.external' }, normalizeUIValues: customNormalizer,
+      events: { 'click @ui.missing': 'render' }
+    });
+  `), [[5, 'unknownUI']]);
+});
+
 test('rejects empty @ui references even when an empty key exists', () => {
   assert.deepEqual(lint(`
     import { View } from 'marionette';
