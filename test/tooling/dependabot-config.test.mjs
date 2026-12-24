@@ -65,12 +65,13 @@ test('certification pins route separately from routine tooling and remain eligib
 
 test('each installed consumer fixture has exactly one Dependabot policy', async() => {
   const inventory = await readJson('config/release-validation.json');
-  const consumers = [...inventory.fixtures.map(name => `/test/fixtures/${name}`), '/packages/test/examples'];
+  const examples = ['/packages/test/examples', '/examples/starter'];
+  const consumers = [...inventory.fixtures.map(name => `/test/fixtures/${name}`), ...examples];
   for (const directory of consumers) {
     assert.equal(policiesFor(directory).length, 1, `${directory} needs one nonoverlapping update policy`);
   }
   const configured = npmUpdates.flatMap(directories).filter(directory =>
-    directory.startsWith('/test/fixtures/') || directory === '/packages/test/examples');
+    directory.startsWith('/test/fixtures/') || examples.includes(directory));
   assert.deepEqual(configured.toSorted(), consumers.toSorted(), 'The explicit update inventory must cover every consumer');
 });
 
