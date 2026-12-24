@@ -733,7 +733,8 @@ export const Router = /* @__PURE__ */ Application.extend({
     const internals = stateFor(this);
     if (!this.canGoBack()) {return Promise.resolve(false);}
     internals.queued = null;
-    internals.session!.revision++;
+    const session = internals.session!;
+    session.revision++;
     const driver = getDriver(this);
     const key = driver.entries()[driver.currentEntry.index - 1].key;
     // Drivers may coalesce queued traversals. Every caller must then follow the
@@ -741,7 +742,12 @@ export const Router = /* @__PURE__ */ Application.extend({
     const request = [...internals.traversals].find(item => item.key === key) ?? { key, chain: newChain() };
     internals.traversals.add(request);
     try {
-      return settle(driver.back(), request.chain).finished.finally(() => internals.traversals.delete(request));
+      const result = settle(driver.back(), request.chain);
+      let value = false;
+      const observed = result.finished.then(ok => { value = ok; });
+      return cancellable(observed, session.controller.signal)
+        .then(() => value, error => error instanceof NavigationCancelled ? false : Promise.reject(error))
+        .finally(() => internals.traversals.delete(request));
     } catch (error) {
       internals.traversals.delete(request);
       throw error;
