@@ -191,7 +191,7 @@
     "marionette": "file:.",
     "marked": "18.4.2",
     "morphdom": "2.7.8",
-    "rollup": "5.2.0",
+    "rollup": "4.71.0",
     "terser": "5.51.4",
     "typescript": "6.0.3",
     "underscore": "^1.13.0",
