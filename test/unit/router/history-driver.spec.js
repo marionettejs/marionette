@@ -826,3 +826,23 @@ it('preserves a newer navigation triggered by a public History write observer', 
   assert.equal(driver.currentEntry.url, 'https://routes.example/c');
   assert.deepEqual(handled, ['https://routes.example/c']);
 });
+
+it('settles queued Back as canceled when routing stops while a passive driver observer remains', async() => {
+  const fixture = context(); const { driver } = fixture;
+  const passive = new AbortController();
+  const ready = [];
+  driver.addEventListener('navigate', () => {}, { signal: passive.signal });
+  const router = new Router({ driver, routes: {
+    '/': { name: 'home' }, '/a': { name: 'a' }, '/b': { name: 'b' },
+  } });
+  fixture.routers.push(router);
+  router.on('route:ready', match => ready.push(match.name));
+  try {
+    await router.start(); await router.getInitialDispatch();
+    await router.navigate('a').finished; await router.navigate('b').finished;
+    const back = router.back();
+    router.stop();
+    assert.equal(await back, false);
+    assert.deepEqual(ready, ['home', 'a', 'b']);
+  } finally { passive.abort(); }
+});

@@ -124,3 +124,18 @@ for (const history of ['replace', 'push']) {
     assert.equal(await unrelated.finished, true);
   });
 }
+
+it('settles queued Back as canceled when the session stops before traversal dispatch', async() => {
+  const driver = memoryDriver({ url: 'https://routes.example/source' });
+  const ready = [];
+  const router = createRouter({ driver, routes: {
+    '/source': { name: 'source' }, '/next': { name: 'next' },
+  } });
+  router.on('route:ready', match => ready.push(match.name));
+  await router.start(); await router.getInitialDispatch();
+  await router.navigate('next').finished;
+  const back = router.back();
+  router.stop();
+  assert.equal(await back, false);
+  assert.deepEqual(ready, ['source', 'next']);
+});
