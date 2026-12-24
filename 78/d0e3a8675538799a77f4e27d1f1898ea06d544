@@ -1,0 +1,36 @@
+.github/workflows/ci.yml
+  h_0f06c286dda36f 672
+bin/marionette.mjs
+  h_0f06c286dda36f 1-113
+config/api-contracts/inventory.json
+  h_0f06c286dda36f 12672
+docs/agents.md
+  h_0f06c286dda36f 97-132,141
+docs/api/errors.md
+  h_0f06c286dda36f 35
+docs/tooling.md
+  h_0f06c286dda36f 125-130,132-133,144,150
+package-lock.json
+  h_0f06c286dda36f 20-22
+package.json
+  h_0f06c286dda36f 39-41,43-44
+test/agent-docs/skill-install.test.mjs
+  h_0f06c286dda36f 1-175
+test/fixtures/docs-package/validate.mjs
+  h_0f06c286dda36f 97-111
+test/fixtures/smoke.sh
+  h_0f06c286dda36f 20,23
+test/tooling/package-smoke.test.mjs
+  h_0f06c286dda36f 9
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "78d0e3a8675538799a77f4e27d1f1898ea06d544",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
