@@ -831,7 +831,10 @@ it('settles queued Back as canceled when routing stops while a passive driver ob
   const fixture = context(); const { driver } = fixture;
   const passive = new AbortController();
   const ready = [];
-  driver.addEventListener('navigate', () => {}, { signal: passive.signal });
+  const late = Promise.withResolvers();
+  driver.addEventListener('navigate', event => {
+    if (event.navigationType === 'traverse') { late.resolve(event.destination.url); }
+  }, { signal: passive.signal });
   const router = new Router({ driver, routes: {
     '/': { name: 'home' }, '/a': { name: 'a' }, '/b': { name: 'b' },
   } });
@@ -843,6 +846,8 @@ it('settles queued Back as canceled when routing stops while a passive driver ob
     const back = router.back();
     router.stop();
     assert.equal(await back, false);
+    assert.equal(await late.promise, 'https://routes.example/a');
+    assert.equal(driver.currentEntry.url, 'https://routes.example/a');
     assert.deepEqual(ready, ['home', 'a', 'b']);
   } finally { passive.abort(); }
 });
