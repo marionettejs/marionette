@@ -1,7 +1,7 @@
 ### v4.1.4
 
 #### Fixes
-* Avoid duplicate CollectionView rows when an earlier collection event handler renders the view. A manually added child for a model already present in the view is reused if that model joins its collection; removing the model removes that row.
+* Avoid duplicate CollectionView rows when an earlier collection event handler renders the view, while preserving independently added children.
 
 #### Documentation
 * Mark v4 as legacy and link to Marionette v5 (`marionette`) and its migration guide. 4.1.4 is the final planned v4 maintenance release.

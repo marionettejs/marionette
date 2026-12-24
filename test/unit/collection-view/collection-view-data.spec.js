@@ -38,19 +38,39 @@ describe('CollectionView Data', function() {
     });
   });
 
-  it('should adopt an existing child when its model joins the collection', function() {
+  it('should keep independently added children separate from collection rows', function() {
     const collection = new Backbone.Collection();
     const model = new Backbone.Model({ id: 1 });
-    const child = new View({ model, template: _.noop });
+    const form = new View({ model, template: _.noop });
     const collectionView = new MyCollectionView({ collection });
 
-    collectionView.addChildView(child);
+    collectionView.addChildView(form);
     collection.add(model);
 
-    expect(collectionView.children.toArray()).to.deep.equal([child]);
+    const row = collectionView.children.findByModel(model);
+    expect(row).to.not.equal(form);
+    expect(collectionView.children.length).to.equal(2);
+    form.destroy();
+    expect(collectionView.children.toArray()).to.deep.equal([row]);
+    expect(row.isDestroyed()).to.be.false;
+    collectionView.destroy();
+  });
+
+  it('should treat a detached row added manually as an independent child', function() {
+    const collection = new Backbone.Collection([{ id: 1 }]);
+    const model = collection.at(0);
+    const collectionView = new MyCollectionView({ collection });
+    collectionView.render();
+    const child = collectionView.children.findByModel(model);
+    collectionView.detachChildView(child);
     collection.remove(model);
-    expect(child.isDestroyed()).to.be.true;
-    expect(collectionView.children.length).to.equal(0);
+    collectionView.addChildView(child);
+    collection.add(model);
+    const row = collectionView.children.findByModel(model);
+    expect(row).to.not.equal(child);
+    expect(collectionView.children.length).to.equal(2);
+    child.destroy();
+    expect(collectionView.children.toArray()).to.deep.equal([row]);
     collectionView.destroy();
   });
 

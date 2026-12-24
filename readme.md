@@ -14,6 +14,7 @@
     <img src='https://badges.gitter.im/Join%20Chat.svg' alt='Gitter Chat' />
   </a>
 </p>
+
 ## Marionette v4 is legacy. Migrate to v5.
 
 The current Marionette release is published as [`marionette`](https://www.npmjs.com/package/marionette), not `backbone.marionette`. Marionette v5 is designed for modern JavaScript and agent-led development. It includes native DOM support, TypeScript declarations, and version-matched documentation and agent tooling. Backbone models and collections can still be used through optional adapters.

@@ -660,10 +660,6 @@ optionally the index for where it should be placed within the
 [CollectionView's `children`](#managing-children), and an options hash.
 It returns the added view.
 
-If a manually added child has a model that is later added to the collection,
-that child becomes its collection row. Removing the model then removes and
-destroys that child.
-
 ```javascript
 import { CollectionView } from 'backbone.marionette';
 import ButtonView from './button-view';
