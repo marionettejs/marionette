@@ -156,6 +156,11 @@ test('deterministic shards cover every fixture exactly once', () => {
     cpSync(template, fixture, { recursive: true });
     writeFileSync(resolve(fixture, 'validate.mjs'), `console.log(${JSON.stringify(`${name}-ran`)});\n`);
   }
+  // Stand in for the app created by the real docs-package launcher.
+  const starter = resolve(root, 'examples/starter');
+  cpSync(template, starter, { recursive: true });
+  json(resolve(starter, 'package.json'), { private: true, scripts: { check: 'node --version' } });
+  cpSync(starter, resolve(fixtures, 'docs-package/my-app'), { recursive: true });
   json(resolve(root, 'config/release-validation.json'), { schemaVersion: 1, fixtures: inventory });
   const selected = [];
   for (const index of [1, 2, 3, 4]) {

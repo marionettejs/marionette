@@ -43,6 +43,7 @@
     "bin/marionette.mjs",
     "plugins/marionette/skills/marionette",
     "dist/",
+    "starter/",
     "readme.md",
     "license.txt",
     "changelog.md",

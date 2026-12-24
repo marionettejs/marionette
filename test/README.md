@@ -31,8 +31,10 @@ From the repository root, run `bash test/fixtures/check-starter.sh` with Git,
 tar and the pinned Node/npm toolchain. The Linux and Windows package smoke jobs
 run the same check on pull requests and master pushes. It extracts the committed
 starter into a temporary directory outside the checkout, runs `npm ci` against
-the registry lock, then runs the starter's check script. The separate package
-fixtures exercise unpublished framework changes.
+the registry lock, then runs the starter's check script. The `docs-package` fixture
+also runs the installed `create` command offline, moves the app outside the
+fixture, installs the four exact candidate tarballs, verifies the external
+dependency graph and runs `npm run check`.
 
 To create the reproducible download from the same revision, use Git with
 `archive --mtime` support.

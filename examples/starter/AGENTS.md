@@ -1,6 +1,6 @@
 # Work on Small victories
 
-- Use `npm ci` for setup. Follow `node_modules/marionette/docs/agents.md`
+- Use `npm install` for setup. Follow `node_modules/marionette/docs/agents.md`
   and `node_modules/marionette/docs/guides/composition.md`.
 - For the installed skill read `node_modules/marionette/skills/marionette/SKILL.md`.
 - `src/main.js` configures HTML and data, owns the wins and mounts the board.
