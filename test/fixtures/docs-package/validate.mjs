@@ -96,8 +96,18 @@ for (const path of skillFiles) {
 }
 // Exercise the installed package's own launcher offline, including the Windows npm shim.
 assert.equal(pkg.bin.marionette, 'bin/marionette.mjs');
-execFileSync(process.execPath, [process.env.npm_execpath, 'exec', '--offline', '--no', '--', 'marionette', 'skill'],
-  { cwd: import.meta.dirname, stdio: 'inherit' });
+for (const args of [['skill'], ['create', 'my-app']]) {
+  execFileSync(process.execPath, [process.env.npm_execpath, 'exec', '--offline', '--no', '--', 'marionette', ...args],
+    { cwd: import.meta.dirname, stdio: 'inherit' });
+}
+const app = resolve(import.meta.dirname, 'my-app');
+const created = JSON.parse(await readFile(resolve(app, 'package.json'), 'utf8'));
+for (const name of ['marionette', '@mnjs/data', '@mnjs/utils']) {
+  assert.equal(created.dependencies[name], pkg.version);
+}
+for (const file of ['.gitignore', 'AGENTS.md', 'README.md', 'package-lock.json', 'test/board.test.js']) {
+  await readFile(resolve(app, file));
+}
 for (const client of ['.agents', '.claude']) {
   const loader = resolve(import.meta.dirname, client, 'skills/marionette');
   for (const file of ['SKILL.md', 'agents/openai.yaml', 'scripts/locate.mjs']) {

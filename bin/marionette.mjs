@@ -8,7 +8,8 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
 const command = 'npx marionette@latest skill';
-const usage = `Usage: ${command} [--refresh] (run at the repository root)`;
+const usage = `Usage: ${command} [--refresh] (run at the repository root)
+       npx marionette@latest create <name>`;
 const source = resolve(import.meta.dirname, '../plugins/marionette/skills/marionette');
 const receipt = '.marionette-loader.sha256';
 const inspect = path => lstatSync(path, { throwIfNoEntry: false });
@@ -98,8 +99,30 @@ function install({ target, action, current }, expected) {
   }
 }
 
+function create(name) {
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name) || /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/.test(name)) {
+    throw new Error('Use a non-reserved name with lowercase letters, numbers and hyphens.');
+  }
+  const starter = resolve(import.meta.dirname, '../starter');
+  mkdirSync(name); // Refuses any existing file, link or directory.
+  for (const file of readdirSync(starter)) {
+    const from = join(starter, file);
+    const to = join(name, file === 'gitignore' ? '.gitignore' : file);
+    if (file === 'package.json' || file === 'package-lock.json') {
+      const json = JSON.parse(text(from));
+      json.name = name;
+      if (json.packages) { json.packages[''].name = name; }
+      writeFileSync(to, `${JSON.stringify(json, null, 2)}\n`, { flag: 'wx' });
+    } else {
+      cpSync(from, to, { recursive: true, force: false, errorOnExist: true, filter: () => true });
+    }
+  }
+  console.log(`Created ${name}. Next:\n  cd ${name}\n  npm install\n  npm run check\n  npm run dev`);
+}
+
 function main(args) {
-  if (['--help', 'skill --help'].includes(args.join(' '))) { console.log(usage); return; }
+  if (['--help', 'skill --help', 'create --help'].includes(args.join(' '))) { console.log(usage); return; }
+  if (args[0] === 'create' && args.length === 2) { create(args[1]); return; }
   if (args[0] !== 'skill' || args.length > 2 || (args.length === 2 && args[1] !== '--refresh')) {
     throw new Error(usage);
   }

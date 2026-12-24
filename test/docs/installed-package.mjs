@@ -44,7 +44,13 @@ try {
   });
   assert.deepEqual(packs.map(pack => pack.name).sort(), releasePackages.map(entry => entry.name).sort());
   const core = packs.find(pack => pack.name === 'marionette');
-  assert(!core.files.some(path => /^(starter|planning|benchmarks|test)\//.test(path)));
+  assert(!core.files.some(path => /^(planning|benchmarks|test)\//.test(path)));
+  assert.deepEqual(core.files.filter(path => path.startsWith('starter/')).sort(), [
+    'starter/AGENTS.md', 'starter/README.md', 'starter/eslint.config.js', 'starter/gitignore',
+    'starter/index.html', 'starter/package-lock.json', 'starter/package.json',
+    'starter/src/board.js', 'starter/src/main.js', 'starter/src/style.css',
+    'starter/test/board.test.js', 'starter/tsconfig.json',
+  ]);
   for (const path of ['docs/agents.md', 'docs/packages/data.md', 'skills/marionette/SKILL.md', 'docs-symbols.json']) {
     assert(core.files.includes(path), `Missing packaged entrypoint: ${path}`);
   }
