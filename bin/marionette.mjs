@@ -44,6 +44,12 @@ function checksum(root) {
   return hash('sha256', JSON.stringify(tree(root))) + '\n';
 }
 
+function managedChecksum(target) {
+  const stamp = join(target, receipt);
+  const current = inspect(target)?.isDirectory() && inspect(stamp)?.isFile() && text(stamp);
+  return current && current === checksum(target) ? current : null;
+}
+
 function plan(client, expected, refresh) {
   const folder = join(client, 'skills');
   const target = join(folder, 'marionette');
@@ -56,17 +62,16 @@ function plan(client, expected, refresh) {
         resolve(client, readlinkSync(path)) === resolve('.agents/skills')) { return null; }
     throw new Error(`Expected a project directory at ${path}. Leave links with their owner.`);
   }
-  const stamp = join(target, receipt);
-  const current = inspect(stamp)?.isFile() && text(stamp);
-  if (!current || current !== checksum(target)) {
+  const current = managedChecksum(target);
+  if (!current) {
     throw new Error(`Preserving ${target}. Review edits or a manual skill copy and move it aside before installing.`);
   }
   if (current === expected) { return { target, action: 'unchanged' }; }
   if (!refresh) { throw new Error(`Loader differs at ${target}. Run ${command} --refresh to update it.`); }
-  return { target, action: 'refresh' };
+  return { target, action: 'refresh', current };
 }
 
-function install({ target, action }, expected) {
+function install({ target, action, current }, expected) {
   const parent = dirname(target);
   mkdirSync(parent, { recursive: true });
   const stage = mkdtempSync(join(parent, '.marionette-'));
@@ -78,6 +83,9 @@ function install({ target, action }, expected) {
     writeFileSync(join(next, receipt), expected, { flag: 'wx' });
     if (action === 'refresh') { renameSync(target, old); }
     try {
+      if (action === 'refresh' && managedChecksum(old) !== current) {
+        throw new Error(`Preserving ${target}. The loader changed during refresh.`);
+      }
       renameSync(next, target);
     } catch (error) {
       if (action === 'refresh') { renameSync(old, target); }

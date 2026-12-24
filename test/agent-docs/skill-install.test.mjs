@@ -173,3 +173,26 @@ test('unrelated skill directory links and linked loader subdirectories are refus
   assert.match(run(1, ['skill', '--refresh']), /Preserving/);
   assert.deepEqual(readdirSync(external), []);
 });
+
+test('refresh restores a managed copy that changes after its safety check', t => {
+  const { home, cwd, paths, run } = fixture(t);
+  const previous = join(home, 'previous');
+  cpSync(join(root, loader), join(previous, loader), { recursive: true });
+  write(join(previous, loader, 'SKILL.md'), 'previous\n');
+  write(join(previous, bin), read(join(root, bin)));
+  run(0, ['skill'], cwd, join(previous, bin));
+  const note = join(paths[0], 'notes.txt');
+  // Change the copy while its replacement is staged, before it moves aside.
+  const preload = `import fs from 'node:fs';
+    import { syncBuiltinESMExports } from 'node:module';
+    const { cpSync } = fs;
+    fs.cpSync = (...args) => { cpSync(...args); fs.writeFileSync(${JSON.stringify(note)}, 'mine'); };
+    syncBuiltinESMExports();`;
+  const url = `data:text/javascript,${encodeURIComponent(preload)}`;
+  assert.match(run(1, [url, join(root, bin), 'skill', '--refresh'], cwd, '--import'), /changed during refresh/);
+  assert.equal(read(note), 'mine');
+  for (const path of paths) {
+    assert.equal(read(join(path, 'SKILL.md')), 'previous\n');
+    assert.deepEqual(readdirSync(dirname(path)), ['marionette']);
+  }
+});
