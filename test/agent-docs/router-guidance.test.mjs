@@ -17,8 +17,8 @@ test('routing guidance links the released companion and recorded browser coverag
   }
   assert(guide.includes('node_modules/@mnjs/router/readme.md'));
   const routerVersion = companions['@mnjs/router'];
-  const routerSource = 'd1be0a202298f0f964a5597a0e778a0df530e7ea';
-  assert.equal(routerVersion, '0.3.0');
+  const routerSource = '840145dcf0f487a81a7a9b78ad32f9b074797ad9';
+  assert.equal(routerVersion, '0.3.2');
   assert(evidence.includes(`[Router ${routerVersion} source](https://github.com/marionettejs/marionette/tree/${routerSource}/packages/router)`));
   for (const capability of ['URLPattern', 'AbortSignal.any', 'Promise.withResolvers', 'URL.canParse', 'structuredClone']) {
     assert(guide.includes(capability), capability);

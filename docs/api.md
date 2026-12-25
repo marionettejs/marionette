@@ -44,7 +44,7 @@ Use these contracts when implementing or adapting an integration. For configurat
 
 [@mnjs/adapters](packages/adapters.md) covers optional data and DOM integrations, their imports, configuration, observation, and cleanup.
 
-[@mnjs/html](../packages/html/guide.md) is the optional, separately versioned template renderer and Marionette DOM adapter. Its reference covers values, ownership, directives and security; version 1.0.1 is published independently of core.
+[@mnjs/html](packages/html.md) is an optional, independently versioned renderer and DOM adapter. The [HTML 2.0.0 reference](../packages/html/guide.md) covers synchronous directives, keyed lists and DOM ownership. Views own events, subscriptions and cleanup.
 
 ## Integration and task guides
 
