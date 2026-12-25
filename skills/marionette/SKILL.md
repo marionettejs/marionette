@@ -31,7 +31,7 @@ For named URLs and feature-owned route transitions in a new application, use opt
 
 Use `docs/agents.md` for the full task index and optional local search/section/symbol lookup. Direct Markdown reading is supported.
 
-For a core error, run `node <skill>/scripts/docs.mjs --diagnostic MN0019` with the actual code. Use this installed skill’s directory for `<skill>` and follow the returned `docsSection`. For an ESLint rule ID, see `docs/tooling.md#look-up-a-diagnostic`.
+For a core error, run `node <skill>/scripts/docs.mjs --project <application-directory> --diagnostic MN0019` with the actual code. Use this installed skill’s directory for `<skill>` and follow the returned `docsSection`. For an ESLint rule ID, see `docs/tooling.md#look-up-a-diagnostic`.
 
 The default renderer calls templates as unbound functions: `template(data)` has no View `this`. Read model attributes from the data argument; expose View-local values with `templateContext()`, where `this` is the View. Keep actions in View methods and bindings.
 
