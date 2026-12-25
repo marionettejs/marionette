@@ -1,10 +1,12 @@
 # Moving from HTML 1 to HTML 2
 
-Install with `npm install --save-exact @mnjs/html@2.0.0` and upgrade an entire View tree together. Check for multiple copies with `npm ls @mnjs/html`. Do not combine directive results across major versions, build conditions or renderers. Destroy the old owner before switching providers. Applications that need the original surface can keep 1.0.1 while migrating.
+Install with `npm install --save-exact @mnjs/html@2.0.0` and upgrade an entire View tree together. Check for multiple copies with `npm ls @mnjs/html`. Do not combine directive results across major versions, build conditions or renderers. Applications that need the original surface can keep 1.0.1 while migrating.
+
+Destroy the old View tree before switching providers. Install `HtmlDomApi` on a fresh `createMarionette()` runtime and define the new Views there. On an existing runtime, `setDomApi` merges methods and can leave the previous provider’s `notifyAttach` and `notifyDetach` callbacks in place.
 
 ## Keep the work synchronous
 
-Use ordinary expressions for `choose` and `when`. Replace `ifDefined(x)` with `x === undefined ? nothing : x`. Use arrays or generators for `map`, `range` and `join`. Preserve laziness for large lists. Replace `guard` with owner memoization or a synchronous directive when per-slot state matters.
+Use ordinary expressions for `choose` and `when`. Replace `ifDefined(x)` with `x ?? nothing`. Use arrays or generators for `map`, `range` and `join`. Preserve laziness for large lists. Replace `guard` with owner memoization or a synchronous directive when per-slot state matters.
 
 ```js
 import { html, noChange } from '@mnjs/html';

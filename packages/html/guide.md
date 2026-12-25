@@ -7,7 +7,10 @@ HTML 2 renders browser updates synchronously. Install it with `npm install --sav
 | `@mnjs/html` | `html`, `svg`, `render`, `nothing`, `noChange` |
 | `@mnjs/html/marionette` | `HtmlDomApi` (also default), `setContents` |
 | `@mnjs/html/directive` | `Directive`, `directive`, `PartType` |
-| `@mnjs/html/directives/{name}.js` | One named function per module, `repeat`, `keyed`, `live` or `unsafeHTML` |
+| `@mnjs/html/directives/repeat.js` | `repeat` |
+| `@mnjs/html/directives/keyed.js` | `keyed` |
+| `@mnjs/html/directives/live.js` | `live` |
+| `@mnjs/html/directives/unsafe-html.js` | `unsafeHTML` |
 
 ## Rendering
 
