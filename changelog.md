@@ -11,7 +11,7 @@ at the time it shipped; older prerelease APIs may have been superseded.
 
 ### v5.3.0
 
-> We taught the agent to read the docs. Then we remembered to tell it which version.
+> The AI elves got a little carried away this Christmas. Marionette 5.3.0 gives your coding agent a skill, a place to start, and a few ways to catch its own mistakes.
 
 * Run `npx marionette@5.3.0 skill` at the project root to install the Codex
   and Claude Code loaders. They point to the skill in the package your app
