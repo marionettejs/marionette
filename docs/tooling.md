@@ -39,7 +39,7 @@ export const ToggleView = View.extend({
 });
 ```
 
-To check literal wiring too, add `rules: { ...marionette.configs.recommended.rules, 'marionette/no-unknown-view-wiring': 'error' }` to the same configuration object. Renaming `toggle()` above without changing `'toggle'` then reports [MN0042](api/errors.md#mn0042). The rule is opt-in.
+To check literal wiring too, add `rules: { ...marionette.configs.recommended.rules, 'marionette/no-unknown-view-wiring': 'error' }` to the same configuration object. Renaming `toggle()` above without changing `'toggle'` then reports an undeclared handler ([MN0042](api/errors.md#mn0042)). The rule is opt-in.
 
 For local `View` and `CollectionView` subclasses, it checks method names in `events`, `modelEvents`, `collectionEvents`, `stateEvents` and `childViewEvents`. It skips trigger values, which describe events to emit. With a literal `ui` map it checks `getUI` and `@ui` references in DOM event keys, trigger keys and View Region selectors. With a literal View `regions` map it checks `showChildView`, `getChildView`, `detachChildView`, `getRegion` and `removeRegion`.
 
@@ -100,6 +100,8 @@ For example, passing a string to `region.show()` produces a type error because t
 For typed initialization, DOM handlers, state and lifecycle results, follow [Use TypeScript](guides/typescript.md).
 
 ## Look up a diagnostic
+
+ESLint shows a rule ID. Look up `marionette/no-private-framework-members` as [MN0040](api/errors.md#mn0040) and `marionette/no-unknown-view-wiring` as [MN0042](api/errors.md#mn0042). The same missing event handler can raise [MN0019](api/errors.md#mn0019) at runtime.
 
 When an error includes a code such as `MN0003`, use the lookup helper shipped with the same package:
 
