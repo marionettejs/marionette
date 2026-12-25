@@ -1,5 +1,5 @@
 {
-  "marionette": "5.2.0",
-  "@mnjs/router": "0.3.0",
-  "@mnjs/html": "1.0.0"
+  "marionette": "5.3.0",
+  "@mnjs/router": "0.3.2",
+  "@mnjs/html": "2.0.0"
 }

@@ -40,12 +40,18 @@ that entry conditionally to defer History downloads. Existing root named exports
 remain supported. Consult the installed Router changelog before upgrading across
 minor versions, and its README for bundler, preload and service-worker requirements.
 
+## Stopping during Back
+
+In Router 0.3.2, calling `router.stop()` or `router.destroy()` while
+`router.back()` is pending resolves that operation to `false`, even if the
+driver finishes later. See the [Router changelog](https://github.com/marionettejs/marionette/blob/840145dcf0f487a81a7a9b78ad32f9b074797ad9/packages/router/changelog.md).
+
 ## Published example verification
 
 The runnable [routing example](../guides/routing.md#a-minimal-html-feature) is
-verified with published `marionette@5.2.0`, `@mnjs/router@0.3.0` and
-`@mnjs/html@1.0.0`. This is a reproducible fixture, not a requirement to pin every
-application to those exact versions. The [Router 0.3.0 source](https://github.com/marionettejs/marionette/tree/d1be0a202298f0f964a5597a0e778a0df530e7ea/packages/router)
+verified with published `marionette@5.3.0`, `@mnjs/router@0.3.2` and
+`@mnjs/html@2.0.0`. Applications can use other compatible versions.
+The [Router 0.3.2 source](https://github.com/marionettejs/marionette/tree/840145dcf0f487a81a7a9b78ad32f9b074797ad9/packages/router)
 matches the example's Router release. The check runs the example with the
 memory driver and JSDOM and compiles a TypeScript consumer; it does not
 certify real-browser navigation.
