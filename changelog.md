@@ -9,6 +9,13 @@ For the current v4 → v5 changes and replacements, see the
 [migration guide](docs/guides/migration.md). Entries below describe each release
 at the time it shipped; older prerelease APIs may have been superseded.
 
+### @mnjs/router 0.3.2
+
+> Back said “I’m here!” before we got there.
+
+* A pending `router.back()` now resolves to `false` when you call `router.stop()`
+  or `router.destroy()`, even if the driver finishes the trip later (#3915, #3971).
+
 ### v5.3.0
 
 > The AI elves got a little carried away this Christmas. Marionette 5.3.0 gives your coding agent a skill, a place to start, and a few ways to catch its own mistakes.
