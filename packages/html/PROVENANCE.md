@@ -13,7 +13,7 @@ Authoritative TypeScript inputs were recovered from the archive's `development/*
 
 The archive's full license names **Copyright (c) 2017 Google LLC**. Individual file headers include 2017, 2018, 2020, 2021, 2022 and 2024 Google LLC notices and are retained verbatim. No later upstream copyright text is substituted for this exact release's actual notice.
 
-The fork namespaces template, directive and root brands, rejects dynamic events and element bindings, and retains synchronous directives with guarded same-parent moves. It preserves escaping and Trusted Types. HTML 2 removes static composition, asynchronous directives, connection tracking and custom sanitizer hooks. See [compatibility](LIT_DIFFERENCES.md) for the supported subset.
+The fork namespaces template, directive and root brands, rejects dynamic events and element-slot bindings, and retains synchronous directives with guarded same-parent moves. It preserves escaping and Trusted Types. HTML 2 removes static composition, asynchronous directives, connection tracking and custom sanitizer hooks. See [compatibility](LIT_DIFFERENCES.md) for the supported subset.
 
 ## Marionette adapter
 
@@ -23,7 +23,7 @@ The fork namespaces template, directive and root brands, rejects dynamic events 
 - Integration target: published `marionette@5.0.1` (MIT).
 - Tested core tarball integrity: `sha512-fBH50sZOjTp1xIybsdKrhjVmNtvUVN1pGDu6yMq5LWMroSDgMfDbu/7EKHHdij7ZK5NAl+JL7dQ4sFIxeWOvNw==`.
 
-HTML 2 keeps one bounded ChildPart per element in a WeakMap. The adapter exports `setContents` and the `HtmlDomApi` object with `setContents` and `detachContents`. Clearing contents invalidates that range. The adapter has no WeakSet or attachment notification methods. The original Marionette license, **Copyright (c) 2020 Paul Falgout**, is included in THIRD_PARTY_NOTICES.md.
+HTML 2 keeps one bounded ChildPart per element in a WeakMap. The adapter exports `setContents` and the `HtmlDomApi` object with `setContents` and `detachContents`. `HtmlDomApi.detachContents(element)` invalidates that range. A standalone `render(nothing, root)` empties its own range and preserves its boundaries. The adapter has no WeakSet or attachment notification methods. The original Marionette license, **Copyright (c) 2020 Paul Falgout**, is included in THIRD_PARTY_NOTICES.md.
 
 ## Distribution
 
@@ -115,4 +115,4 @@ exercise both build conditions, custom setters and security negative controls.
 
 ## HTML 2
 
-The synchronous renderer folds template preparation back into the renderer module so the scanner and part constructors have no cyclic runtime imports. Earlier organization and asynchronous lifecycle notes above are historical. The adapter owns bounded ranges without connection bookkeeping. The package preserves the original licenses and pristine fixture set. See [migration](MIGRATION.md) for public changes.
+The synchronous renderer folds template preparation back into the renderer module so the scanner and part constructors have no cyclic runtime imports. Earlier organization and asynchronous lifecycle notes above are historical. The adapter owns bounded ranges without connection bookkeeping. The package ships the original licenses. The repository retains the pristine fixtures for testing. See [migration](MIGRATION.md) for public changes.

@@ -1,6 +1,6 @@
 # HTML 2 contracts
 
-The complete public inventory is in the [reference](guide.md). The standalone renderer requires a browser DOM. The optional adapter has no runtime core import. The supported integration starts with Marionette 5.0.1. Test current core using the checkout's packed artifacts.
+The runtime API is in the [reference](guide.md). The standalone renderer requires a browser DOM. The optional adapter has no runtime core import. The supported integration starts with Marionette 5.0.1. Test current core using the checkout's packed artifacts.
 
 ## State-preserving moves
 

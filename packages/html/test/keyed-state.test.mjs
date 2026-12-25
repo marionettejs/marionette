@@ -39,49 +39,48 @@ for (const binding of ['attribute', 'compound', 'property']) {
 const rows = ids => repeat(ids, id => id, id => html`<li>${id === -1 ? document : id}</li>`);
 
 for (const recovery of ['clear root', 'change list key', 'replace View']) {
-  test(`recover from a failed row commit without disturbing a sibling: ${recovery}`, () => {
+  test(`recover from a failed row commit without disturbing a sibling: ${recovery}`, t => {
     const host = document.createElement('section');
     const editor = document.createElement('input');
     const root = document.createElement('div');
     host.append(editor, root);
+    let region;
+    t.after(() => {
+      try { region?.destroy(); } finally { host.remove(); }
+    });
     document.body.append(host);
     const mn = createMarionette();
     mn.setDomApi(HtmlDomApi);
-    const region = new mn.Region({el: root});
+    region = new mn.Region({el: root});
     let generation = 0;
     let ids = [1, 2, 3];
     const template = () => html`<ul>${recovery === 'change list key'
       ? keyed(generation, rows(ids)) : rows(ids)}</ul>`;
     const fresh = () => region.show(new mn.View({template}));
     const put = () => recovery === 'replace View' ? region.currentView.render() : render(template(), root);
-    try {
-      if (recovery === 'replace View') fresh();
-      else put();
-      const list = root.querySelector('ul');
-      editor.value = 'draft';
-      editor.focus();
-      editor.setSelectionRange(1, 3);
-      ids = [2, -1, 3];
-      assert.throws(put, {name: 'HierarchyRequestError'});
-      ids = [2, 3];
-      if (recovery === 'replace View') {
-        fresh();
-      } else {
-        if (recovery === 'clear root') render(nothing, root);
-        else generation++;
-        put();
-        if (recovery === 'change list key') assert.equal(root.querySelector('ul'), list);
-      }
-      assert.equal(root.textContent, '23');
-      ids = [3, 4];
+    if (recovery === 'replace View') fresh();
+    else put();
+    const list = root.querySelector('ul');
+    editor.value = 'draft';
+    editor.focus();
+    editor.setSelectionRange(1, 3);
+    ids = [2, -1, 3];
+    assert.throws(put, {name: 'HierarchyRequestError'});
+    ids = [2, 3];
+    if (recovery === 'replace View') {
+      fresh();
+    } else {
+      if (recovery === 'clear root') render(nothing, root);
+      else generation++;
       put();
-      assert.equal(root.textContent, '34');
-      assert.equal(document.activeElement, editor);
-      assert.equal(editor.value, 'draft');
-      assert.deepEqual([editor.selectionStart, editor.selectionEnd], [1, 3]);
-    } finally {
-      region.destroy();
-      host.remove();
+      if (recovery === 'change list key') assert.equal(root.querySelector('ul'), list);
     }
+    assert.equal(root.textContent, '23');
+    ids = [3, 4];
+    put();
+    assert.equal(root.textContent, '34');
+    assert.equal(document.activeElement, editor);
+    assert.equal(editor.value, 'draft');
+    assert.deepEqual([editor.selectionStart, editor.selectionEnd], [1, 3]);
   });
 }

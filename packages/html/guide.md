@@ -1,6 +1,6 @@
 # HTML 2 reference
 
-HTML 2 renders browser updates synchronously. Install it with `npm install @mnjs/html@2.0.0`. Start with `MIGRATION.md` in the installed HTML 2 package if your current templates hold subscriptions or use element bindings. Choose one renderer per owned tree.
+HTML 2 renders browser updates synchronously. Install it with `npm install --save-exact @mnjs/html@2.0.0`. Start with `MIGRATION.md` in the installed HTML 2 package if your current templates hold subscriptions or use element bindings. Choose one renderer per owned tree.
 
 | Import | Runtime exports |
 | --- | --- |

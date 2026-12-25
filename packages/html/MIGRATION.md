@@ -1,6 +1,6 @@
 # Moving from HTML 1 to HTML 2
 
-Install with `npm install @mnjs/html@2.0.0` and upgrade an entire View tree together. Check for multiple copies with `npm ls @mnjs/html`. Do not combine directive results across major versions, build conditions or renderers. Destroy the old owner before switching providers. Applications that need the original surface can keep 1.0.1 while migrating.
+Install with `npm install --save-exact @mnjs/html@2.0.0` and upgrade an entire View tree together. Check for multiple copies with `npm ls @mnjs/html`. Do not combine directive results across major versions, build conditions or renderers. Destroy the old owner before switching providers. Applications that need the original surface can keep 1.0.1 while migrating.
 
 ## Keep the work synchronous
 

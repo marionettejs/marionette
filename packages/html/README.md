@@ -3,7 +3,7 @@
 Browser templates with synchronous, bounded updates. Marionette owns events, children and resource lifetimes. See the [reference](guide.md) and [migration guide](MIGRATION.md). Install the renderer with npm.
 
 ```sh
-npm install @mnjs/html@2.0.0
+npm install --save-exact @mnjs/html@2.0.0
 ```
 
 See [application integration](INTEGRATION.md) for View and Region ownership.
