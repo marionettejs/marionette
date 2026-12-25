@@ -2,6 +2,12 @@
 
 Use the docs bundled with the application's installed Marionette package. For framework changes, follow the repository's contributor guidance.
 
+## Create a new app
+
+For a new Vite project, run `npx marionette@latest create my-app`, then
+`cd my-app`, `npm install` and `npm run check`. Read the generated
+`AGENTS.md` before editing. For an existing app, start with its installed package.
+
 ## Find the installed contract
 
 Check the installed package name and version first: **`marionette`** is the v5

@@ -1,12 +1,12 @@
 # Work on this Marionette application
 
-Use `node_modules/marionette/docs/agents.md` for application architecture
-and its task links for specific contracts. The compact reference is an optional
-overview. `node_modules/marionette/docs-manifest.json` and this application's lockfile identify the
-installed version and source; do not substitute mismatched website examples.
+Start with `node_modules/marionette/docs/agents.md` for architecture and task guides.
+Check `node_modules/marionette/docs-manifest.json` and this application's lockfile
+for the installed version and source.
 
-For skill setup or remote documentation retrieval, consult the installed
-`docs/agent-tools.md` under the package root. Local Markdown is sufficient.
+For skill setup and hosted documentation, see `docs/tooling.md#agent-installation`
+and `docs/tooling.md#hosted-documentation-mcp` under the installed package root.
+Local Markdown is sufficient.
 
 ## Existing architecture
 
@@ -33,7 +33,7 @@ For skill setup or remote documentation retrieval, consult the installed
   detail work. Collection disposal belongs to Workspace's `onDestroy`; no caller
   must remember a separate disposer.
 - Services only load data. Add persistence at that service boundary and URL handling
-  at the Application's `navigate` boundary. Use `docs/application-composition.md`
+  at the Application's `navigate` boundary. Use `docs/guides/composition.md`
   before adding another owner, request controller, or shared state source.
 
 ## Setup and checks

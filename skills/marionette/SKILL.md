@@ -7,7 +7,7 @@ description: Build, debug, review, or test Marionette v5 applications using thei
 
 For API details, use the docs shipped with the installed package. If absent, obtain the exact release or known source revision, not current website contracts. Keep an existing application's compatible renderer, data runtime, router and build setup; this skill does not authorize upgrades.
 
-With no stack chosen, install `marionette` with `@mnjs/html` using the Vite quick start; add `@mnjs/data` for observable records/shared state. Plain snapshots remain valid.
+For a new Vite app with `@mnjs/html` and `@mnjs/data`, run `npx marionette@latest create my-app`, then `cd my-app`, `npm install` and `npm run check`. For a single View with plain data, follow `docs/quick-start.md`.
 
 For named URLs and feature-owned route transitions in a new application, use optional `@mnjs/router`; first check its browser and Node requirements in `docs/guides/routing.md`. Preserve an existing host router.
 
