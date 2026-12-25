@@ -9,6 +9,32 @@ For the current v4 → v5 changes and replacements, see the
 [migration guide](docs/guides/migration.md). Entries below describe each release
 at the time it shipped; older prerelease APIs may have been superseded.
 
+### v5.3.0
+
+> The AI elves got a little carried away this Christmas. Marionette 5.3.0 gives your coding agent a skill, a place to start, and a few ways to catch its own mistakes.
+
+* Run `npx marionette@5.3.0 skill` at the project root to install the Codex
+  and Claude Code loaders. They point to the skill in the package your app
+  imports. Use `skill --refresh` to update an unmodified installation (#3975).
+  The locator now finds `@mnjs/test` alongside HTML, FormKit and Router.
+* Run `npx marionette@5.3.0 create my-app` to start **Small victories**, a
+  Vite app with a View, a Region and a first interaction test. In the new
+  directory, run `npm install` and `npm run check`. Commit the completed
+  lockfile before switching to `npm ci` (#3976, #3978).
+* New starter apps enable `marionette/no-unknown-view-wiring` to catch
+  misspelled handler, UI and Region names in literal View wiring (#3973).
+  Existing apps can opt in (see `MN0042`). The recommended preset is unchanged.
+* Fix `LitDomApi.detachContents()` in `@mnjs/adapters`. Clearing a container
+  disconnects directives and discards the old render range, so a CollectionView
+  can render again after showing an empty View. Use `notifyDetach()` to keep
+  the contents for reattachment (#3977).
+* No application migration is required from 5.2.1. Keep `marionette`,
+  `@mnjs/radio` and `@mnjs/utils` aligned at **5.3.0**. Data and Adapters
+  also ship at **5.3.0** and retain their `^5.0.1` peers on Utils and core,
+  respectively. HTML, FormKit, Router and Test are versioned separately.
+* The five packages retain the Node engine range `^22.22.2 || >=24.15.0`.
+  The starter targets Node 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26.x.
+
 ### @mnjs/formkit 0.2.1
 
 > We asked the form what changed. For once, the answer wasn’t “everything.”

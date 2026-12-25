@@ -2,6 +2,15 @@
 
 This guide belongs to the installed Marionette package. Supported consumer Node LTS lines are 22.22.2+ (22.x), 24.15.0+ (24.x) and 26.x, with required installed-package verification at each floor and latest patch. Use the latest patch of a supported line. Optional companions have their own requirements; `@mnjs/router` requires Node 24.15.0 or newer. The [documentation index](readme.md) routes to the bundled guides.
 
+## Create a new project with the starter
+
+Run `npx marionette@latest create my-app` to create **Small victories**, a Vite
+app with a View, a Region and an interaction test. Run `cd my-app`, `npm install`
+and `npm run check`, then `npm run dev`. Commit the completed lockfile before
+using `npm ci`. The starter enables [View wiring lint](tooling.md#lint-javascript).
+
+To build a single View by hand instead, follow the steps below.
+
 ## Install matching packages
 
 Use matching versions of `marionette`, `@mnjs/utils`, and `@mnjs/radio` to preserve their shared runtime identity. Optional Data has a nonoptional Utils peer `^5.0.1`; Adapters supports core `^5.0.1`. Neither requires an identical package version. Keep one shared Utils instance across core, Radio, and Data. Pin the selected versions explicitly for reproducible installs. The independently versioned renderer below does not need `@mnjs/adapters`.
@@ -24,7 +33,7 @@ mkdir marionette-example
 cd marionette-example
 npm init -y
 npm pkg set type=module scripts.dev="vite" scripts.build="vite build"
-npm install --ignore-scripts --save-exact marionette@5.2.1 @mnjs/utils@5.2.1 @mnjs/radio@5.2.1 @mnjs/html@1.0.1
+npm install --ignore-scripts --save-exact marionette@5.3.0 @mnjs/utils@5.3.0 @mnjs/radio@5.3.0 @mnjs/html@1.0.1
 npm install --ignore-scripts --save-dev vite@8
 ```
 
@@ -76,8 +85,15 @@ Open the address Vite prints. You should see “Hello, Marionette”. `npm run b
 
 The View describes the content. The Region renders and mounts it, then owns replacement and destruction. Calling `region.show(anotherView)` replaces the previous View; `region.empty()` destroys the displayed View.
 
-Configure `HtmlDomApi` once before creating Views. The default renderer calls each template function with its data; `HtmlDomApi` updates the View's contents. Use View `events`/`triggers`/`ui` for interactions. `@mnjs/html` rejects `@event` and event-handler property bindings; ordinary values, attributes and non-handler properties remain template data.
+The default renderer calls each template function with its data; `HtmlDomApi` updates the View's contents. Use View `events`/`triggers`/`ui` for interactions. `@mnjs/html` rejects `@event` and event-handler property bindings; ordinary values, attributes and non-handler properties remain template data.
 
-To catch misspelled event handler names, `getUI` keys and Region names, [enable the optional ESLint rule (MN0042)](tooling.md#lint-javascript).
+For a manual setup, [enable the optional ESLint rule (MN0042)](tooling.md#lint-javascript) to catch misspelled event handler names, `getUI` keys and Region names.
 
 Continue with the [composition starter](guides/composition.md) for a whole application, page or composed feature; the [learning progression](readme.md#learn-as-the-feature-grows) offers deeper lessons.
+
+### My View renders `[object Object]`
+
+If an `@mnjs/html` template displays `[object Object]`, check for missing renderer
+setup. The default DOM API converts the template result object to a string.
+Import `HtmlDomApi` from `@mnjs/html/marionette` and call `setDomApi(HtmlDomApi)`
+once before creating Views.

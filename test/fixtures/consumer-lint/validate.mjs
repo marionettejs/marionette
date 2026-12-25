@@ -24,13 +24,14 @@ assert.deepEqual(invalid.messages.map(({ ruleId, messageId }) => ({ ruleId, mess
   messageId: 'privateMember',
 }]);
 
+assert.equal(marionette.configs.recommended.rules['marionette/no-unknown-view-wiring'], undefined);
 const wiring = new ESLint({
   cwd: import.meta.dirname,
-  overrideConfigFile: 'consumer-eslint.config.mjs',
-  overrideConfig: { rules: { 'marionette/no-unknown-view-wiring': 'error' } },
+  overrideConfigFile: 'node_modules/marionette/starter/eslint.config.js',
 });
 const [result] = await wiring.lintText(`
   import { View } from 'marionette';
   View.extend({ events: { click: 'save', focus: 'saev' }, save() {} });
 `, { filePath: 'wiring.mjs' });
+assert.equal(result.errorCount, 1);
 assert.deepEqual(result.messages.map(message => message.messageId), ['unknownHandler']);

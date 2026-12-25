@@ -48,8 +48,9 @@ test('repository and consumer entrypoints expose their appropriate guidance and 
   assert.match(agent, /\[test guide\]\(test\/README\.md\)/);
   assert.match(readme, /\[agent entrypoint\]\(docs\/agents\.md\)/);
   assert.match(readme, /\[Consumer tooling\]\(docs\/tooling\.md\)/);
-  const { scripts } = JSON.parse(await readFile(resolve(root, 'package.json'), 'utf8'));
   for (const source of entrypoints) {
+    const manifest = source === 'readme.md' ? 'examples/starter/package.json' : 'package.json';
+    const { scripts } = JSON.parse(await readFile(resolve(root, manifest), 'utf8'));
     const markdown = await readFile(resolve(root, source), 'utf8');
     for (const [, command] of markdown.matchAll(/npm run ([\w:-]+)/g)) {
       assert(Object.hasOwn(scripts, command), `${source}: npm run ${command} is not a package script`);
