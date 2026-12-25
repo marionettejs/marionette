@@ -6,6 +6,7 @@ const companionDocs = {
   '@mnjs/html': ['guide.md', 'LIT_DIFFERENCES.md'],
   '@mnjs/router': ['readme.md', 'DESIGN.md'],
   '@mnjs/formkit': ['guide.md', 'readme.md'],
+  '@mnjs/test': ['guide.md', 'readme.md'],
 };
 
 async function findCompanions(project) {

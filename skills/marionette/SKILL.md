@@ -31,6 +31,8 @@ For named URLs and feature-owned route transitions in a new application, use opt
 
 Use `docs/agents.md` for the full task index and optional local search/section/symbol lookup. Direct Markdown reading is supported.
 
+For a core error, run `node <skill>/scripts/docs.mjs --project <application-directory> --diagnostic MN0019` with the actual code. Use this installed skill’s directory for `<skill>` and follow the returned `docsSection`. For an ESLint rule ID, see `docs/tooling.md#look-up-a-diagnostic`.
+
 The default renderer calls templates as unbound functions: `template(data)` has no View `this`. Read model attributes from the data argument; expose View-local values with `templateContext()`, where `this` is the View. Keep actions in View methods and bindings.
 
 Compose managed UI with Views and Regions. Default to CollectionView with child Views for data-driven lists. Update the smallest appropriate owner, preserving retained children.
@@ -41,9 +43,7 @@ Prefer View `events`/`triggers`/`ui`. With native selector delegation, `event.de
 
 Choose Application for coordinated readiness and start/stop/restart lifetime; a URL or local request alone does not require it. `stop()` keeps the Application reusable; `destroy()` ends its lifetime. Startup cancellation and later-request handling are separate; see `docs/architecture.md`.
 
-`@mnjs/html`, `@mnjs/router` and `@mnjs/formkit` are versioned separately. Follow
-their packaged pages above to the installed companion references, which take
-precedence over core's bundled copies.
+`@mnjs/html`, `@mnjs/router`, `@mnjs/formkit` and `@mnjs/test` are versioned separately. For companion errors such as `MN_HTML_EVENT_BINDING`, use the installed companion’s own guide. It takes precedence over core’s bundled copy.
 
 Before finishing, run the project’s appropriate checks; use `docs/guides/testing.md`
 for behavior verification and `docs/tooling.md` for available tooling.
