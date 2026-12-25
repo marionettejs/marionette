@@ -3,7 +3,7 @@
 Named channels for events and request/reply, usable without Marionette core or a DOM.
 
 ```sh
-npm install --save-exact @mnjs/radio@5.2.1
+npm install --save-exact @mnjs/radio@5.3.0
 ```
 
 ```js
