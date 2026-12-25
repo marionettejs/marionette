@@ -19,7 +19,7 @@ upstream updates require separately verified source identity and review.
 type annotations removed. The checker verifies that exact derivation. Its string
 replacements normalize marker strings for assertions; they are not sanitizers,
 and their results are not inserted into a DOM sink. The test harness adapts
-imports, runner setup and the explicitly recorded subset, not fixture assertions.
+imports, runner setup and the explicitly recorded subset, with the six explicit HTML 2 element rejection expectations recorded in LIT_DIFFERENCES.md.
 Neither test nor vendor files are included in the npm archive.
 
 ## Recover the original implementation for comparison
@@ -47,29 +47,20 @@ vendor or change the expected fixture set.
 
 ## Local change inventory
 
-- Base renderer/directives/static helpers derive from the pinned source maps.
+- The renderer and retained directives derive from the pinned source maps.
   [LIT_DIFFERENCES.md](./LIT_DIFFERENCES.md) records deliberate API removals,
   namespacing, production/debug separation and native-move behavior. Unchanged
   upstream algorithms are not claimed as new implementations.
 - The Marionette DOM adapter, package build/test harness and integration docs are
   local work; adapter lineage is separately recorded in PROVENANCE.md.
-- `asyncAppend` typing follows merged upstream commit `16507ef656417c9c53a55a02a44a563bbbf2c484`.
-- Child cleanup in `keyed` follows open PR #5413 at `022c3dad`; escaped CSS names
-  in `styleMap` follow open PR #5396 at `5a85c133`. These are independently tested
-  adoptions, not claims that either PR shipped upstream.
-- Nested synchronous-wrapper async disposal and `--!>` comment recognition are
-  local public-regression fixes. The former preserves detach/reconnect and
-  synchronous error semantics; the latter matches browser comment parsing.
-- Property event checks preserve JavaScript casing, and single-expression property
-  slots can carry foreign template objects as opaque data. These local contract
-  corrections do not permit foreign directives or template-owned events.
-- Additional local corrections cover compound keyed bindings, template-to-iterable
-  disposal, collision-safe/tag-separated static caches and literal branding,
-  camelCase important styles, zero-step ranges, abrupt empty comments and
-  own-property class maps. `test/review-regressions.mjs` exercises these public
-  behaviors in Node and real browsers. Runtime diagnostics use local guidance.
-- The Rollup lock repair changes no dependency versions. The synthetic sanitizer
-  hook fixture tests callback observation/rejection, not built-in URL security.
+- Child cleanup in `keyed` follows Lit PR #5413 at `022c3dad`. HTML 2 also
+  resets nested directive state when an attribute or property key changes.
+  See `test/keyed-state.test.mjs` and `test/review-regressions.mjs`.
+- The scanner recognizes `--!>` comment endings. Property event checks preserve
+  JavaScript casing. A whole property can carry a foreign template as opaque
+  data without enabling foreign directives or template-owned events.
+- Earlier changes to async, static and convenience directives are historical.
+  Those APIs are absent from HTML 2.
 
 See [PROVENANCE.md](./PROVENANCE.md) for upstream links and detailed rationale,
 and `test/public-regressions.mjs` for shared Node/browser behavioral proofs.

@@ -4,16 +4,18 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {Disconnectable, Part} from './renderer.js';
+/** Synchronous directives can observe their binding but cannot commit through it. */
+export interface ChildPart extends ChildPartInfo {
+  readonly parentNode: Node;
+  readonly startNode: Node | null;
+  readonly endNode: Node | null;
+}
 
-export {
-  AttributePart,
-  BooleanAttributePart,
-  ChildPart,
-  ElementPart,
-  Part,
-  PropertyPart,
-} from './renderer.js';
+export interface AttributePart extends AttributePartInfo {
+  readonly element: Element;
+}
+
+export type Part = ChildPart | AttributePart;
 
 export interface DirectiveClass {
   new (part: PartInfo): Directive;
@@ -32,9 +34,8 @@ export type DirectiveParameters<C extends Directive> = Parameters<C['render']>;
 export interface DirectiveResult<C extends DirectiveClass = DirectiveClass> {
   /**
    * This property needs to remain unminified.
-   * @internal
    */
-  ['_$mnHtmlDirective$']: C;
+  readonly ['_$mnHtmlDirective$']: C;
   /** @internal */
   values: DirectiveParameters<InstanceType<C>>;
 }
@@ -44,7 +45,6 @@ export const PartType = {
   CHILD: 2,
   PROPERTY: 3,
   BOOLEAN_ATTRIBUTE: 4,
-  ELEMENT: 6,
 } as const;
 
 export type PartType = (typeof PartType)[keyof typeof PartType];
@@ -63,9 +63,6 @@ export interface AttributePartInfo {
   readonly tagName: string;
 }
 
-export interface ElementPartInfo {
-  readonly type: typeof PartType.ELEMENT;
-}
 
 /**
  * Information about the part a directive is bound to.
@@ -73,7 +70,7 @@ export interface ElementPartInfo {
  * This is useful for checking that a directive is attached to a valid part,
  * such as with directive that can only be used on attribute bindings.
  */
-export type PartInfo = ChildPartInfo | AttributePartInfo | ElementPartInfo;
+export type PartInfo = ChildPartInfo | AttributePartInfo;
 
 /**
  * Creates a user-facing directive function from a Directive class. This
@@ -92,39 +89,16 @@ export const directive =
  * implement `render` and/or `update`, and then pass their subclass to
  * `directive`.
  */
-export abstract class Directive implements Disconnectable {
-  //@internal
-  __part!: Part;
-  //@internal
+export abstract class Directive {
+  /** @internal */
   __attributeIndex: number | undefined;
-  //@internal
+  /** @internal */
   __directive?: Directive;
-
-  //@internal
-  _$parent!: Disconnectable;
-
-  // Installed lazily when this directive owns async descendants.
-  //@internal
-  _$disconnectableChildren?: Set<Disconnectable>;
-  // This property needs to remain unminified.
-  //@internal
-  ['_$notifyDirectiveConnectionChanged']?(isConnected: boolean): void;
 
   constructor(_partInfo: PartInfo) {}
 
-  // See comment in Disconnectable interface for why this is a getter
-  get _$isConnected() {
-    return this._$parent._$isConnected;
-  }
-
   /** @internal */
-  _$initialize(
-    part: Part,
-    parent: Disconnectable,
-    attributeIndex: number | undefined
-  ) {
-    this.__part = part;
-    this._$parent = parent;
+  _$initialize(attributeIndex: number | undefined) {
     this.__attributeIndex = attributeIndex;
   }
   /** @internal */

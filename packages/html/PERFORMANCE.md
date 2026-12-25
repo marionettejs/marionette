@@ -1,3 +1,5 @@
+> Historical evidence for earlier releases. See [the current candidate procedure](RELEASE.md).
+
 # Performance evidence: 2026-11-07 frozen candidate
 
 **Historical source checkpoint:** this report measures the pre-compiler candidate, which retained production sanitizer hooks. The 2026-11-08 compiler/runtime changes require new measurements and are not covered by these numbers.

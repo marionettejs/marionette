@@ -1,3 +1,5 @@
+> Historical evidence for earlier releases. See [the current candidate procedure](RELEASE.md).
+
 # Runtime-only extraction: 2026-11-08
 
 The initial package now contains the browser renderer and Marionette DOM API.

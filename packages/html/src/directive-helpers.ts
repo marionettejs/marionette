@@ -8,69 +8,8 @@ import {
   _ChildPart as ChildPart,
   Part,
   DirectiveParent,
-  TemplateResult,
 } from './renderer.js';
-import {
-  DirectiveResult,
-  DirectiveClass,
-  PartInfo,
-  AttributePartInfo,
-} from './directive.js';
-type Primitive = null | undefined | boolean | number | string | symbol | bigint;
-
-
-
-/**
- * Tests if a value is a primitive value.
- *
- * See https://tc39.github.io/ecma262/#sec-typeof-operator
- */
-export const isPrimitive = (value: unknown): value is Primitive =>
-  value === null || (typeof value != 'object' && typeof value != 'function');
-
-export const TemplateResultType = {
-  HTML: 1,
-  SVG: 2,
-  MATHML: 3,
-} as const;
-
-export type TemplateResultType =
-  (typeof TemplateResultType)[keyof typeof TemplateResultType];
-
-type IsTemplateResult = {
-  (val: unknown): val is TemplateResult;
-  <T extends TemplateResultType>(
-    val: unknown,
-    type: T
-  ): val is TemplateResult<T>;
-};
-
-/**
- * Tests if a value is a TemplateResult.
- */
-export const isTemplateResult: IsTemplateResult = (
-  value: unknown,
-  type?: TemplateResultType
-): value is TemplateResult =>
-  type === undefined
-    ? // This property needs to remain unminified.
-      (value as TemplateResult)?.['_$mnHtmlType$'] !== undefined
-    : (value as TemplateResult)?.['_$mnHtmlType$'] === type;
-
-/**
- * Tests if a value is a DirectiveResult.
- */
-export const isDirectiveResult = (value: unknown): value is DirectiveResult =>
-  // This property needs to remain unminified.
-  (value as DirectiveResult)?.['_$mnHtmlDirective$'] !== undefined;
-
-/**
- * Retrieves the Directive class for a DirectiveResult
- */
-export const getDirectiveClass = (value: unknown): DirectiveClass | undefined =>
-  // This property needs to remain unminified.
-  (value as DirectiveResult)?.['_$mnHtmlDirective$'];
-
+import type {PartInfo, AttributePartInfo} from './directive.js';
 /**
  * Tests whether a part has only a single-expression with no strings to
  * interpolate between.
@@ -112,33 +51,11 @@ export const insertPart = (
     part = new ChildPart(
       startNode,
       endNode,
-      containerPart,
-      containerPart.options
+      containerPart
     );
   } else {
     const endNode = (part._$endNode!).nextSibling;
-    const oldParent = part._$parent;
-    const parentChanged = oldParent !== containerPart;
-    if (parentChanged) {
-      part._$reparentDisconnectables?.(containerPart);
-      // Note that although `_$reparentDisconnectables` updates the part's
-      // `_$parent` reference after unlinking from its current parent, that
-      // method only exists if Disconnectables are present, so we need to
-      // unconditionally set it here
-      part._$parent = containerPart;
-      // Since the _$isConnected getter is somewhat costly, only
-      // read it once we know the subtree has directives that need
-      // to be notified
-      let newConnectionState;
-      if (
-        part._$notifyConnectionChanged !== undefined &&
-        (newConnectionState = containerPart._$isConnected) !==
-          oldParent!._$isConnected
-      ) {
-        part._$notifyConnectionChanged(newConnectionState);
-      }
-    }
-    if (endNode !== refNode || parentChanged) {
+    if (endNode !== refNode) {
       const startMarker = part._$startNode;
       const endMarker = part._$endNode;
       let start: Node | null = startMarker;
@@ -173,12 +90,8 @@ export const insertPart = (
  * by directives to set the value of the directive's container part. Directives
  * should return a value from `update`/`render` to update their part state.
  *
- * For directives that require setting their part value asynchronously, they
- * should extend `AsyncDirective` and call `this.setValue()`.
- *
  * @param part Part to set
  * @param value Value to set
- * @param index For `AttributePart`s, the index to set
  * @param directiveParent Used internally; should not be set by user
  */
 export const setChildPartValue = <T extends ChildPart>(
@@ -224,21 +137,9 @@ export const setCommittedValue = (part: Part, value: unknown = RESET_VALUE) =>
  */
 export const getCommittedValue = (part: ChildPart) => part._$committedValue;
 
-/**
- * Removes a ChildPart from the DOM, including any of its content and markers.
- *
- * Note: The only difference between this and clearPart() is that this also
- * removes the part's start node. This means that the ChildPart must own its
- * start node, ie it must be a marker node specifically for this part and not an
- * anchor from surrounding content.
- *
- * @param part The Part to remove
- */
+/** Only repeat calls this. Both markers belong to the row. */
 export const removePart = (part: ChildPart) => {
   part._$clear();
   part._$startNode.remove();
-};
-
-export const clearPart = (part: ChildPart) => {
-  part._$clear();
+  part._$endNode!.remove();
 };

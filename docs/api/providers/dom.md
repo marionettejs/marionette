@@ -72,9 +72,9 @@ Pass an empty string to clear it. Provider overlays inherit the method unless
 they override it. It is optional in the TypeScript provider contract so existing
 standalone providers remain valid; the native provider always supplies it.
 
-Marionette owns View/Region lifecycle and child cleanup around these operations. Providers must preserve the root identity and must not destroy unrelated Views or borrowed sources. Preserve renderer markers when moving child elements; a provider must support the actual content it created. The `@mnjs/html` adapter implements content insertion and attachment notifications; use its [integration guide](../../../packages/html/guide.md#choosing-a-dom-integration).
+Marionette owns View/Region lifecycle and child cleanup around these operations. Providers must preserve the root identity and must not destroy unrelated Views or borrowed sources. Preserve renderer markers when moving child elements; a provider must support the actual content it created. The `@mnjs/html` 2 adapter supplies `setContents` and `detachContents`. Its synchronous directives receive no attachment notifications. See the [integration guide](../../../packages/html/guide.md#choosing-a-dom-integration).
 
-Attachment notifications follow monitored Marionette lifecycle, including construction on an attached root. `monitorViewEvents: false` on the View class disables that monitoring. Integrations such as `@mnjs/html` rely on these notifications for directive connection state, so disabling monitoring also disables that integration behavior. Arbitrary external DOM movement is not observed.
+Attachment notifications follow monitored Marionette lifecycle, including construction on an attached root. `monitorViewEvents: false` on the View class disables that monitoring. The Lit adapter and `@mnjs/html` 1.x use these notifications for directive connection state. Disabling monitoring also disables that behavior. Arbitrary external DOM movement is not observed.
 
 Root values must satisfy the DOM `Element` contract, including inherited `Node`
 methods and properties. DomApi configures operations on DOM nodes; it is not an

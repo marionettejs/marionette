@@ -9,194 +9,9 @@ import type {Directive, DirectiveResult, PartInfo} from './directive.js';
 import type {TrustedHTML, TrustedTypesWindow} from 'trusted-types/lib/index.js';
 
 const DEV_MODE = true;
-const ENABLE_EXTRA_SECURITY_HOOKS = true;
-const NODE_MODE = false;
 
 // Allows minifiers to rename references to globalThis
 const global = globalThis;
-
-/**
- * Contains types that are part of the unstable debug API.
- *
- * Everything in this API is not stable and may change or be removed in the future,
- * even on patch releases.
- */
-// eslint-disable-next-line @typescript-eslint/no-namespace
-export namespace LitUnstable {
-  /**
-   * When Lit is running in dev mode and `window.emitMnHtmlDebugLogEvents` is true,
-   * we will emit 'mn-html-debug' events to window, with live details about the update and render
-   * lifecycle. These can be useful for writing debug tooling and visualizations.
-   *
-   * Please be aware that running with window.emitMnHtmlDebugLogEvents has performance overhead,
-   * making certain operations that are normally very cheap (like a no-op render) much slower,
-   * because we must copy data and dispatch events.
-   */
-  // eslint-disable-next-line @typescript-eslint/no-namespace
-  export namespace DebugLog {
-    export type Entry =
-      | TemplatePrep
-      | TemplateInstantiated
-      | TemplateInstantiatedAndUpdated
-      | TemplateUpdating
-      | BeginRender
-      | EndRender
-      | CommitPartEntry
-      | SetPartValue;
-    export interface TemplatePrep {
-      kind: 'template prep';
-      template: Template;
-      strings: TemplateStringsArray;
-      clonableTemplate: HTMLTemplateElement;
-      parts: TemplatePart[];
-    }
-    export interface BeginRender {
-      kind: 'begin render';
-      id: number;
-      value: unknown;
-      container: RenderRootNode;
-      options: RenderOptions | undefined;
-      part: ChildPart | undefined;
-    }
-    export interface EndRender {
-      kind: 'end render';
-      id: number;
-      value: unknown;
-      container: RenderRootNode;
-      options: RenderOptions | undefined;
-      part: ChildPart;
-    }
-    export interface TemplateInstantiated {
-      kind: 'template instantiated';
-      template: Template;
-      instance: TemplateInstance;
-      options: RenderOptions | undefined;
-      fragment: Node;
-      parts: Array<Part | undefined>;
-      values: unknown[];
-    }
-    export interface TemplateInstantiatedAndUpdated {
-      kind: 'template instantiated and updated';
-      template: Template;
-      instance: TemplateInstance;
-      options: RenderOptions | undefined;
-      fragment: Node;
-      parts: Array<Part | undefined>;
-      values: unknown[];
-    }
-    export interface TemplateUpdating {
-      kind: 'template updating';
-      template: Template;
-      instance: TemplateInstance;
-      options: RenderOptions | undefined;
-      parts: Array<Part | undefined>;
-      values: unknown[];
-    }
-    export interface SetPartValue {
-      kind: 'set part';
-      part: Part;
-      value: unknown;
-      valueIndex: number;
-      values: unknown[];
-      templateInstance: TemplateInstance;
-    }
-
-    export type CommitPartEntry =
-      | CommitNothingToChildEntry
-      | CommitText
-      | CommitNode
-      | CommitAttribute
-      | CommitProperty
-      | CommitBooleanAttribute
-      | CommitToElementBinding;
-
-    export interface CommitNothingToChildEntry {
-      kind: 'commit nothing to child';
-      start: ChildNode;
-      end: ChildNode | null;
-      parent: Disconnectable | undefined;
-      options: RenderOptions | undefined;
-    }
-
-    export interface CommitText {
-      kind: 'commit text';
-      node: Text;
-      value: unknown;
-      options: RenderOptions | undefined;
-    }
-
-    export interface CommitNode {
-      kind: 'commit node';
-      start: Node;
-      parent: Disconnectable | undefined;
-      value: Node;
-      options: RenderOptions | undefined;
-    }
-
-    export interface CommitAttribute {
-      kind: 'commit attribute';
-      element: Element;
-      name: string;
-      value: unknown;
-      options: RenderOptions | undefined;
-    }
-
-    export interface CommitProperty {
-      kind: 'commit property';
-      element: Element;
-      name: string;
-      value: unknown;
-      options: RenderOptions | undefined;
-    }
-
-    export interface CommitBooleanAttribute {
-      kind: 'commit boolean attribute';
-      element: Element;
-      name: string;
-      value: boolean;
-      options: RenderOptions | undefined;
-    }
-
-
-    export interface CommitToElementBinding {
-      kind: 'commit to element binding';
-      element: Element;
-      value: unknown;
-      options: RenderOptions | undefined;
-    }
-  }
-}
-
-interface DebugLoggingWindow {
-  // Even in dev mode, we generally don't want to emit these events, as that's
-  // another level of cost, so only emit them when DEV_MODE is true _and_ when
-  // window.emitLitDebugEvents is true.
-  emitMnHtmlDebugLogEvents?: boolean;
-}
-
-/**
- * Useful for visualizing and logging insights into what the Lit template system is doing.
- *
- * Compiled out of prod mode builds.
- */
-const debugLogEvent = DEV_MODE
-  ? (event: LitUnstable.DebugLog.Entry) => {
-      const shouldEmit = (global as unknown as DebugLoggingWindow)
-        .emitMnHtmlDebugLogEvents;
-      if (!shouldEmit) {
-        return;
-      }
-      global.dispatchEvent(
-        new CustomEvent<LitUnstable.DebugLog.Entry>('mn-html-debug', {
-          detail: event,
-        })
-      );
-    }
-  : undefined;
-// Used for connecting beginRender and endRender events when there are nested
-// renders when errors are thrown preventing an endRender event from being
-// called.
-let debugLogRenderId = 0;
 
 let issueWarning: (code: string, warning: string) => void;
 let issuedWarnings: Set<string>;
@@ -244,86 +59,7 @@ const policy = trustedTypes
     })
   : undefined;
 
-/**
- * Used to sanitize any value before it is written into the DOM. This can be
- * used to implement a security policy of allowed and disallowed values in
- * order to prevent XSS attacks.
- *
- * One way of using this callback would be to check attributes and properties
- * against a list of high risk fields, and require that values written to such
- * fields be instances of a class which is safe by construction. Closure's Safe
- * HTML Types is one implementation of this technique (
- * https://github.com/google/safe-html-types/blob/master/doc/safehtml-types.md).
- * The TrustedTypes polyfill in API-only mode could also be used as a basis
- * for this technique (https://github.com/WICG/trusted-types).
- *
- * @param node The HTML node (usually either a #text node or an Element) that
- *     is being written to. Note that this is just an exemplar node, the write
- *     may take place against another instance of the same class of node.
- * @param name The name of an attribute or property (for example, 'href').
- * @param type Indicates whether the write that's about to be performed will
- *     be to a property or a node.
- * @return A function that will sanitize this class of writes.
- */
-export type SanitizerFactory = (
-  node: Node,
-  name: string,
-  type: 'property' | 'attribute'
-) => ValueSanitizer;
-
-/**
- * A function which can sanitize values that will be written to a specific kind
- * of DOM sink.
- *
- * See SanitizerFactory.
- *
- * @param value The value to sanitize. Will be the actual value passed into
- *     the lit-html template literal, so this could be of any type.
- * @return The value to write to the DOM. Usually the same as the input value,
- *     unless sanitization is needed.
- */
-export type ValueSanitizer = (value: unknown) => unknown;
-
-const identityFunction: ValueSanitizer = (value: unknown) => value;
-const noopSanitizer: SanitizerFactory = (
-  _node: Node,
-  _name: string,
-  _type: 'property' | 'attribute'
-) => identityFunction;
-
-/** Sets the global sanitizer factory. */
-const setSanitizer = (newSanitizer: SanitizerFactory) => {
-  if (!ENABLE_EXTRA_SECURITY_HOOKS) {
-    return;
-  }
-  if (sanitizerFactoryInternal !== noopSanitizer) {
-    throw new Error(
-      `Attempted to overwrite existing lit-html security policy.` +
-        ` setSanitizeDOMValueFactory should be called at most once.`
-    );
-  }
-  sanitizerFactoryInternal = newSanitizer;
-};
-
-/**
- * Only used in internal tests, not a part of the public API.
- */
-const _testOnlyClearSanitizerFactoryDoNotCallOrElse = () => {
-  sanitizerFactoryInternal = noopSanitizer;
-};
-
-const createSanitizer: SanitizerFactory = (node, name, type) => {
-  return sanitizerFactoryInternal(node, name, type);
-};
-
-const d =
-  NODE_MODE && global.document === undefined
-    ? ({
-        createTreeWalker() {
-          return {};
-        },
-      } as unknown as Document)
-    : document;
+const d = document;
 
 // Creates a dynamic marker. We never have to search for these in the DOM.
 const createMarker = () => d.createComment('');
@@ -341,9 +77,8 @@ const isIterable = (value: unknown): value is Iterable<unknown> =>
 /** TemplateResult types */
 const HTML_RESULT = 1;
 const SVG_RESULT = 2;
-const MATHML_RESULT = 3;
 
-type ResultType = typeof HTML_RESULT | typeof SVG_RESULT | typeof MATHML_RESULT;
+type ResultType = typeof HTML_RESULT | typeof SVG_RESULT;
 
 // TemplatePart types
 // IMPORTANT: these must match the values in PartType
@@ -351,10 +86,9 @@ const ATTRIBUTE_PART = 1;
 const CHILD_PART = 2;
 const PROPERTY_PART = 3;
 const BOOLEAN_ATTRIBUTE_PART = 4;
-const ELEMENT_PART = 6;
 const COMMENT_PART = 7;
 
-/** A template's static strings, dynamic values and HTML/SVG/MathML kind. */
+/** A template's static strings, dynamic values and HTML/SVG kind. */
 export type TemplateResult<T extends ResultType = ResultType> = {
   // This property needs to remain unminified.
   ['_$mnHtmlType$']: T;
@@ -363,7 +97,6 @@ export type TemplateResult<T extends ResultType = ResultType> = {
 };
 export type HTMLTemplateResult = TemplateResult<typeof HTML_RESULT>;
 export type SVGTemplateResult = TemplateResult<typeof SVG_RESULT>;
-export type MathMLTemplateResult = TemplateResult<typeof MATHML_RESULT>;
 
 /**
  * Generates a template literal tag function that returns a TemplateResult with
@@ -380,20 +113,6 @@ const tag =
         'Some template strings are undefined.\n' +
           'This is probably caused by illegal octal escape sequences.'
       );
-    }
-    if (DEV_MODE) {
-      // Import static-html.js results in a circular dependency which g3 doesn't
-      // handle. Instead we know that static values must have the field
-      // `_$mnHtmlStatic$`.
-      if (
-        values.some((val) => (val as {_$mnHtmlStatic$: unknown})?.['_$mnHtmlStatic$'])
-      ) {
-        issueWarning(
-          '',
-          `Static values 'literal' or 'unsafeStatic' cannot be used as values to non-static templates.\n` +
-            `Import the static 'html' tag from '@mnjs/html/static'.`
-        );
-      }
     }
     return {
       // This property needs to remain unminified.
@@ -444,31 +163,6 @@ export const html = tag(HTML_RESULT);
  */
 export const svg = tag(SVG_RESULT);
 
-/**
- * Interprets a template literal as MathML fragment that can efficiently render
- * to and update a container.
- *
- * ```ts
- * const num = mathml`<mn>1</mn>`;
- *
- * const eq = html`
- *   <math>
- *     ${num}
- *   </math>`;
- * ```
- *
- * The `mathml` *tag function* should only be used for MathML fragments, or
- * elements that would be contained **inside** a `<math>` HTML element. A common
- * error is placing a `<math>` *element* in a template tagged with the `mathml`
- * tag function. The `<math>` element is an HTML element and should be used
- * within a template tagged with the {@linkcode html} tag function.
- *
- * In LitElement usage, it's invalid to return an MathML fragment from the
- * `render()` method, as the MathML fragment will be contained within the
- * element's shadow root and thus not be properly contained within a `<math>`
- * HTML element.
- */
-export const mathml = tag(MATHML_RESULT);
 
 /**
  * A sentinel value that signals that a value was handled by a directive and
@@ -507,7 +201,7 @@ export const nothing = Symbol.for('mn-html-nothing');
 const templateCache = new WeakMap<TemplateStringsArray, Template>();
 
 /**
- * Object specifying options for controlling lit-html rendering. Note that
+ * Object specifying options for controlling rendering. Note that
  * while `render` may be called multiple times on the same `container` (and
  * `renderBefore` reference node) to efficiently update the rendered content,
  * only the options passed in during the first render are respected during
@@ -515,28 +209,11 @@ const templateCache = new WeakMap<TemplateStringsArray, Template>();
  * combination.
  */
 export interface RenderOptions {
-  /** Optional callback context for ref(); events remain Marionette-owned. */
-  host?: object;
 
   /**
    * A DOM node before which to render content in the container.
    */
   renderBefore?: ChildNode | null;
-  /**
-   * Node used for cloning the template (`importNode` will be called on this
-   * node). This controls the `ownerDocument` of the rendered DOM, along with
-   * any inherited context. Defaults to the global `document`.
-   */
-  creationScope?: {importNode(node: Node, deep?: boolean): Node};
-  /**
-   * The initial connected state for the top-level part being rendered. If no
-   * `isConnected` option is set, `AsyncDirective`s will be connected by
-   * default. Set to `false` if the initial render occurs in a disconnected tree
-   * and `AsyncDirective`s should see `isConnected === false` for their initial
-   * render. The `part.setConnected()` method must be used subsequent to initial
-   * render to change the connected state of the part.
-   */
-  isConnected?: boolean;
 }
 
 /**
@@ -549,7 +226,6 @@ const walker = d.createTreeWalker(
   129 /* NodeFilter.SHOW_{ELEMENT|COMMENT} */
 );
 
-let sanitizerFactoryInternal: SanitizerFactory = noopSanitizer;
 
 //
 // Classes only below here, const variable declarations only above here...
@@ -561,8 +237,6 @@ let sanitizerFactoryInternal: SanitizerFactory = noopSanitizer;
 // Type for classes that have a `_directive` or `_directives[]` field, used by
 // `resolveDirective`
 export interface DirectiveParent {
-  _$parent?: DirectiveParent;
-  _$isConnected: boolean;
   __directive?: Directive;
   __directives?: Array<Directive | undefined>;
 }
@@ -581,11 +255,11 @@ function trustFromTemplateString(
           Internal Error: expected template strings to be an array
           with a 'raw' field. Faking a template strings array by
           calling html or svg like an ordinary function is effectively
-          the same as calling unsafeHtml and can lead to major security
+          the same as calling unsafeHTML and can lead to major security
           issues, e.g. opening your code up to XSS attacks.
           If you're using the html or svg tagged template functions normally
           and still seeing this error, please file a bug at
-          https://github.com/lit/lit/issues/new?template=bug_report.md
+          https://github.com/marionettejs/marionette/issues/new
           and include information about your build tooling, if any.
         `
         .trim()
@@ -598,42 +272,23 @@ function trustFromTemplateString(
     : (stringFromTSA as unknown as TrustedHTML);
 }
 
-/** @internal */
-export interface Template {el: HTMLTemplateElement; parts: TemplatePart[];}
+interface Template {el: HTMLTemplateElement; parts: TemplatePart[];}
 const isEventBinding = (prefix: string | undefined, name: string, node: Element) =>
   prefix === '@' || (/^on/i.test(name) &&
     (prefix === undefined ||
       (prefix === '.' ? name === name.toLowerCase() && name in node
         : name.toLowerCase() in node)));
 
-const createTemplateElement = (html: TrustedHTML, _options?: RenderOptions) => {
+const createTemplateElement = (html: TrustedHTML) => {
   const el = d.createElement('template');
   el.innerHTML = html as unknown as string;
   return el;
 };
 
-type TemplateFactory = (result: TemplateResult, options?: RenderOptions) => Template;
-let templateFactory: TemplateFactory | undefined;
-/** @internal Called by the explicitly side-effectful template preparation module. */
-export const _installTemplatePreparation = (factory: TemplateFactory): void => {
-  templateFactory ??= factory;
-};
 
-export interface Disconnectable {
-  _$parent?: Disconnectable;
-  _$disconnectableChildren?: Set<Disconnectable>;
-  // Rather than hold connection state on instances, Disconnectables recursively
-  // fetch the connection state from the RootPart they are connected in via
-  // getters up the Disconnectable tree via _$parent references. This pushes the
-  // cost of tracking the isConnected state to `AsyncDirectives`, and avoids
-  // needing to pass all Disconnectables (parts, template instances, and
-  // directives) their connection state each time it changes, which would be
-  // costly for trees that have no AsyncDirectives.
-  _$isConnected: boolean;
-}
 
 function resolveDirective(
-  part: ChildPart | AttributePart | ElementPart,
+  part: ChildPart | AttributePart,
   value: unknown,
   parent: DirectiveParent = part,
   attributeIndex?: number
@@ -657,19 +312,17 @@ function resolveDirective(
   let currentDirective =
     attributeIndex !== undefined
       ? (parent as AttributePart).__directives?.[attributeIndex]
-      : (parent as ChildPart | ElementPart | Directive).__directive;
+      : (parent as ChildPart | Directive).__directive;
   const nextDirectiveConstructor = isPrimitive(value)
     ? undefined
     : // This property needs to remain unminified.
       (value as DirectiveResult)['_$mnHtmlDirective$'];
   if (currentDirective?.constructor !== nextDirectiveConstructor) {
-    // This property needs to remain unminified.
-    currentDirective?.['_$notifyDirectiveConnectionChanged']?.(false);
     if (nextDirectiveConstructor === undefined) {
       currentDirective = undefined;
     } else {
       currentDirective = new nextDirectiveConstructor(part as PartInfo);
-      currentDirective._$initialize(part, parent, attributeIndex);
+      currentDirective._$initialize(attributeIndex);
     }
     if (attributeIndex !== undefined) {
       ((parent as AttributePart).__directives ??= [])[attributeIndex] =
@@ -689,20 +342,17 @@ function resolveDirective(
   return value;
 }
 
-export type {TemplateInstance};
+
 /**
  * An updateable instance of a Template. Holds references to the Parts used to
  * update the template instance.
  */
-class TemplateInstance implements Disconnectable {
+class TemplateInstance {
   _$template: Template;
   _$parts: Array<Part | undefined> = [];
 
   /** @internal */
   _$parent: ChildPart;
-  /** @internal */
-  _$disconnectableChildren?: Set<Disconnectable> = undefined;
-
   constructor(template: Template, parent: ChildPart) {
     this._$template = template;
     this._$parent = parent;
@@ -713,19 +363,14 @@ class TemplateInstance implements Disconnectable {
     return this._$parent.parentNode;
   }
 
-  // See comment in Disconnectable interface for why this is a getter
-  get _$isConnected() {
-    return this._$parent._$isConnected;
-  }
-
   // This method is separate from the constructor because we need to return a
   // DocumentFragment and we don't want to hold onto it with an instance field.
-  _clone(options: RenderOptions | undefined) {
+  _clone() {
     const {
       el: {content},
       parts: parts,
     } = this._$template;
-    const fragment = (options?.creationScope ?? d).importNode(content, true);
+    const fragment = d.importNode(content, true);
     walker.currentNode = fragment;
 
     let node = walker.nextNode()!;
@@ -740,19 +385,14 @@ class TemplateInstance implements Disconnectable {
           part = new ChildPart(
             node as HTMLElement,
             node.nextSibling,
-            this,
-            options
+            this
           );
         } else if (templatePart.type === ATTRIBUTE_PART) {
           part = new templatePart.ctor(
             node as HTMLElement,
             templatePart.name,
-            templatePart.strings,
-            this,
-            options
+            templatePart.strings
           );
-        } else if (templatePart.type === ELEMENT_PART) {
-          part = new ElementPart(node as HTMLElement, this, options);
         }
         this._$parts.push(part);
         templatePart = parts[++partIndex];
@@ -773,15 +413,6 @@ class TemplateInstance implements Disconnectable {
     let i = 0;
     for (const part of this._$parts) {
       if (part !== undefined) {
-        debugLogEvent &&
-          debugLogEvent({
-            kind: 'set part',
-            part,
-            value: values[i],
-            valueIndex: i,
-            values,
-            templateInstance: this,
-          });
         if ((part as AttributePart).strings !== undefined) {
           (part as AttributePart)._$setValue(values, part as AttributePart, i);
           // The number of values the part consumes is part.strings.length - 1
@@ -811,10 +442,6 @@ type ChildTemplatePart = {
   readonly type: typeof CHILD_PART;
   readonly index: number;
 };
-type ElementTemplatePart = {
-  readonly type: typeof ELEMENT_PART;
-  readonly index: number;
-};
 type CommentTemplatePart = {
   readonly type: typeof COMMENT_PART;
   readonly index: number;
@@ -828,22 +455,20 @@ type CommentTemplatePart = {
 type TemplatePart =
   | ChildTemplatePart
   | AttributeTemplatePart
-  | ElementTemplatePart
   | CommentTemplatePart;
 
 export type Part =
   | ChildPart
   | AttributePart
   | PropertyPart
-  | BooleanAttributePart
-  | ElementPart;
+  | BooleanAttributePart;
 
 export type {ChildPart};
 // Same-package DOM integration; not re-exported by the public renderer entrypoint.
 export {ChildPart as _ChildPart};
-class ChildPart implements Disconnectable {
+class ChildPart {
   readonly type = CHILD_PART;
-  readonly options: RenderOptions | undefined;
+  /** @internal */
   _$committedValue: unknown = nothing;
   /** @internal */
   __directive?: Directive;
@@ -851,58 +476,17 @@ class ChildPart implements Disconnectable {
   _$startNode: ChildNode;
   /** @internal */
   _$endNode: ChildNode | null;
-  private _textSanitizer: ValueSanitizer | undefined;
   /** @internal */
-  _$parent: Disconnectable | undefined;
-  /**
-   * Connection state for RootParts only (i.e. ChildPart without _$parent
-   * returned from top-level `render`). This field is unused otherwise. The
-   * intention would be clearer if we made `RootPart` a subclass of `ChildPart`
-   * with this field (and a different _$isConnected getter), but the subclass
-   * caused a perf regression, possibly due to making call sites polymorphic.
-   * @internal
-   */
-  __isConnected: boolean;
-
-  // See comment in Disconnectable interface for why this is a getter
-  get _$isConnected() {
-    // ChildParts that are not at the root should always be created with a
-    // parent; only RootChildNode's won't, so they return the local isConnected
-    // state
-    return this._$parent?._$isConnected ?? this.__isConnected;
-  }
-
-  // The following fields will be patched onto ChildParts when required by
-  // AsyncDirective
-  /** @internal */
-  _$disconnectableChildren?: Set<Disconnectable> = undefined;
-  /** @internal */
-  _$notifyConnectionChanged?(
-    isConnected: boolean,
-    removeFromParent?: boolean,
-    from?: number
-  ): void;
-  /** @internal */
-  _$reparentDisconnectables?(parent: Disconnectable): void;
+  _$parent: TemplateInstance | ChildPart | undefined;
 
   constructor(
     startNode: ChildNode,
     endNode: ChildNode | null,
-    parent: TemplateInstance | ChildPart | undefined,
-    options: RenderOptions | undefined
+    parent: TemplateInstance | ChildPart | undefined
   ) {
     this._$startNode = startNode;
     this._$endNode = endNode;
     this._$parent = parent;
-    this.options = options;
-    // Note __isConnected is only ever accessed on RootParts (i.e. when there is
-    // no _$parent); the value on a non-root-part is "don't care", but checking
-    // for parent would be more code
-    this.__isConnected = options?.isConnected ?? true;
-    if (ENABLE_EXTRA_SECURITY_HOOKS) {
-      // Explicitly initialize for consistent class shape.
-      this._textSanitizer = undefined;
-    }
   }
 
   /**
@@ -954,10 +538,11 @@ class ChildPart implements Disconnectable {
     return this._$endNode;
   }
 
+  /** @internal */
   _$setValue(value: unknown, directiveParent: DirectiveParent = this): void {
     if (DEV_MODE && this.parentNode === null) {
       throw new Error(
-        `This \`ChildPart\` has no \`parentNode\` and therefore cannot accept a value. This likely means the element containing the part was manipulated in an unsupported way outside of Lit's control such that the part's marker nodes were ejected from DOM. For example, setting the element's \`innerHTML\` or \`textContent\` can do this.`
+        `This \`ChildPart\` has no \`parentNode\` and therefore cannot accept a value. This likely means the element containing the part was manipulated in an unsupported way outside of the renderer's control such that the part's marker nodes were ejected from DOM. For example, setting the element's \`innerHTML\` or \`textContent\` can do this.`
       );
     }
     value = resolveDirective(this, value, directiveParent);
@@ -967,14 +552,6 @@ class ChildPart implements Disconnectable {
       // fallback content.
       if (value === nothing || value == null || value === '') {
         if (this._$committedValue !== nothing) {
-          debugLogEvent &&
-            debugLogEvent({
-              kind: 'commit nothing to child',
-              start: this._$startNode,
-              end: this._$endNode,
-              parent: this._$parent,
-              options: this.options,
-            });
           this._$clear();
         }
         this._$committedValue = nothing;
@@ -1004,41 +581,7 @@ class ChildPart implements Disconnectable {
   private _commitNode(value: Node): void {
     if (this._$committedValue !== value) {
       this._$clear();
-      if (
-        ENABLE_EXTRA_SECURITY_HOOKS &&
-        sanitizerFactoryInternal !== noopSanitizer
-      ) {
-        const parentNodeName = this._$startNode.parentNode?.nodeName;
-        if (parentNodeName === 'STYLE' || parentNodeName === 'SCRIPT') {
-          let message = 'Forbidden';
-          if (DEV_MODE) {
-            if (parentNodeName === 'STYLE') {
-              message =
-                `Lit does not support binding inside style nodes. ` +
-                `This is a security risk, as style injection attacks can ` +
-                `exfiltrate data and spoof UIs. ` +
-                `Consider instead using css\`...\` literals ` +
-                `to compose styles, and do dynamic styling with ` +
-                `css custom properties, ::parts, <slot>s, ` +
-                `and by mutating the DOM rather than stylesheets.`;
-            } else {
-              message =
-                `Lit does not support binding inside script nodes. ` +
-                `This is a security risk, as it could allow arbitrary ` +
-                `code execution.`;
-            }
-          }
-          throw new Error(message);
-        }
-      }
-      debugLogEvent &&
-        debugLogEvent({
-          kind: 'commit node',
-          start: this._$startNode,
-          parent: this._$parent,
-          value: value,
-          options: this.options,
-        });
+      this._$committedValue = nothing;
       this._$committedValue = this._insert(value);
     }
   }
@@ -1052,50 +595,9 @@ class ChildPart implements Disconnectable {
       isPrimitive(this._$committedValue)
     ) {
       const node = (this._$startNode).nextSibling as Text;
-      if (ENABLE_EXTRA_SECURITY_HOOKS && sanitizerFactoryInternal !== noopSanitizer) {
-        if (this._textSanitizer === undefined) {
-          this._textSanitizer = createSanitizer(node, 'data', 'property');
-        }
-        value = this._textSanitizer(value);
-      }
-      debugLogEvent &&
-        debugLogEvent({
-          kind: 'commit text',
-          node,
-          value,
-          options: this.options,
-        });
       (node as Text).data = value as string;
     } else {
-      if (ENABLE_EXTRA_SECURITY_HOOKS && sanitizerFactoryInternal !== noopSanitizer) {
-        const textNode = d.createTextNode('');
-        this._commitNode(textNode);
-        // When setting text content, for security purposes it matters a lot
-        // what the parent is. For example, <style> and <script> need to be
-        // handled with care, while <span> does not. So first we need to put a
-        // text node into the document, then we can sanitize its content.
-        if (this._textSanitizer === undefined) {
-          this._textSanitizer = createSanitizer(textNode, 'data', 'property');
-        }
-        value = this._textSanitizer(value);
-        debugLogEvent &&
-          debugLogEvent({
-            kind: 'commit text',
-            node: textNode,
-            value,
-            options: this.options,
-          });
-        textNode.data = value as string;
-      } else {
-        this._commitNode(d.createTextNode(value as string));
-        debugLogEvent &&
-          debugLogEvent({
-            kind: 'commit text',
-            node: (this._$startNode).nextSibling as Text,
-            value,
-            options: this.options,
-          });
-      }
+      this._commitNode(d.createTextNode(value as string));
     }
     this._$committedValue = value;
   }
@@ -1105,40 +607,11 @@ class ChildPart implements Disconnectable {
     const template = this._$getTemplate(result);
 
     if ((this._$committedValue as TemplateInstance)?._$template === template) {
-      debugLogEvent &&
-        debugLogEvent({
-          kind: 'template updating',
-          template,
-          instance: this._$committedValue as TemplateInstance,
-          parts: (this._$committedValue as TemplateInstance)._$parts,
-          options: this.options,
-          values,
-        });
       (this._$committedValue as TemplateInstance)._update(values);
     } else {
       const instance = new TemplateInstance(template as Template, this);
-      const fragment = instance._clone(this.options);
-      debugLogEvent &&
-        debugLogEvent({
-          kind: 'template instantiated',
-          template,
-          instance,
-          parts: instance._$parts,
-          options: this.options,
-          fragment,
-          values,
-        });
+      const fragment = instance._clone();
       instance._update(values);
-      debugLogEvent &&
-        debugLogEvent({
-          kind: 'template instantiated and updated',
-          template,
-          instance,
-          parts: instance._$parts,
-          options: this.options,
-          fragment,
-          values,
-        });
       this._commitNode(fragment);
       this._$committedValue = instance;
     }
@@ -1148,10 +621,7 @@ class ChildPart implements Disconnectable {
   _$getTemplate(result: TemplateResult) {
     let template = templateCache.get(result.strings);
     if (template === undefined) {
-      if (templateFactory === undefined) {
-        throw new Error('MN_HTML_TEMPLATE_PREPARATION: import the public renderer entrypoint.');
-      }
-      templateCache.set(result.strings, (template = templateFactory(result, this.options)));
+      templateCache.set(result.strings, (template = prepareTemplate(result)));
     }
     return template;
   }
@@ -1188,8 +658,7 @@ class ChildPart implements Disconnectable {
           (itemPart = new ChildPart(
             this._insert(createMarker()),
             this._insert(createMarker()),
-            this,
-            this.options
+            this
           ))
         );
       } else {
@@ -1202,10 +671,7 @@ class ChildPart implements Disconnectable {
 
     if (partIndex < itemParts.length) {
       // itemParts always have end nodes
-      this._$clear(
-        itemPart && (itemPart._$endNode!).nextSibling,
-        partIndex
-      );
+      this._$clear(itemPart && itemPart._$endNode!.nextSibling);
       // Truncate the parts array so _value reflects the current state
       itemParts.length = partIndex;
     }
@@ -1216,17 +682,11 @@ class ChildPart implements Disconnectable {
    *
    * @param start Start node to clear from, for clearing a subset of the part's
    *     DOM (used when truncating iterables)
-   * @param from  When `start` is specified, the index within the iterable from
-   *     which ChildParts are being removed, used for disconnecting directives
-   *     in those Parts.
    *
    * @internal
    */
   _$clear(
-    start: ChildNode | null = (this._$startNode).nextSibling,
-    from?: number
-  ) {
-    this._$notifyConnectionChanged?.(false, true, from);
+    start: ChildNode | null = (this._$startNode).nextSibling) {
     while (start !== this._$endNode) {
       // The non-null assertion is safe because if _$startNode.nextSibling is
       // null, then _$endNode is also null, and we would not have entered this
@@ -1237,70 +697,17 @@ class ChildPart implements Disconnectable {
     }
   }
 
-  /**
-   * Implementation of RootPart's `isConnected`. Note that this method
-   * should only be called on `RootPart`s (the `ChildPart` returned from a
-   * top-level `render()` call). It has no effect on non-root ChildParts.
-   * @param isConnected Whether to set
-   * @internal
-   */
-  setConnected(isConnected: boolean) {
-    if (this._$parent === undefined) {
-      this.__isConnected = isConnected;
-      this._$notifyConnectionChanged?.(isConnected);
-    } else if (DEV_MODE) {
-      throw new Error(
-        'part.setConnected() may only be called on a ' +
-          'RootPart returned from render().'
-      );
-    }
-  }
-}
-
-/**
- * A top-level `ChildPart` returned from `render` that manages the connected
- * state of `AsyncDirective`s created throughout the tree below it.
- */
-export interface RootPart extends ChildPart {
-  /**
-   * Sets the connection state for `AsyncDirective`s contained within this root
-   * ChildPart.
-   *
-   * lit-html does not automatically monitor the connectedness of DOM rendered;
-   * as such, it is the responsibility of the caller to `render` to ensure that
-   * `part.setConnected(false)` is called before the part object is potentially
-   * discarded, to ensure that `AsyncDirective`s have a chance to dispose of
-   * any resources being held. If a `RootPart` that was previously
-   * disconnected is subsequently re-connected (and its `AsyncDirective`s should
-   * re-connect), `setConnected(true)` should be called.
-   *
-   * @param isConnected Whether directives within this tree should be connected
-   * or not
-   */
-  setConnected(isConnected: boolean): void;
 }
 
 export type {AttributePart};
 
-// Only map directives use this, and their attribute has just one expression.
-// noChange is never an actual committed value, so the next real value is dirty.
-/** @internal */
-export const _invalidateAttributeValue = (part: AttributePart) => {
-  if (part.strings === undefined) {
-    part._$committedValue = noChange;
-  } else {
-    (part._$committedValue as Array<unknown>)[0] = noChange;
-  }
-};
-
-class AttributePart implements Disconnectable {
+class AttributePart {
   readonly type:
     | typeof ATTRIBUTE_PART
     | typeof PROPERTY_PART
     | typeof BOOLEAN_ATTRIBUTE_PART = ATTRIBUTE_PART;
   readonly element: HTMLElement;
   readonly name: string;
-  readonly options: RenderOptions | undefined;
 
   /**
    * If this attribute part represents an interpolation, this contains the
@@ -1312,50 +719,32 @@ class AttributePart implements Disconnectable {
   _$committedValue: unknown | Array<unknown> = nothing;
   /** @internal */
   __directives?: Array<Directive | undefined>;
-  /** @internal */
-  _$parent: Disconnectable;
-  /** @internal */
-  _$disconnectableChildren?: Set<Disconnectable> = undefined;
-
-  protected _sanitizer: ValueSanitizer | undefined;
 
   get tagName() {
     return this.element.tagName;
   }
 
-  // See comment in Disconnectable interface for why this is a getter
-  get _$isConnected() {
-    return this._$parent._$isConnected;
-  }
-
   constructor(
     element: HTMLElement,
     name: string,
-    strings: ReadonlyArray<string>,
-    parent: Disconnectable,
-    options: RenderOptions | undefined
+    strings: ReadonlyArray<string>
   ) {
     this.element = element;
     this.name = name;
-    this._$parent = parent;
-    this.options = options;
     if (strings.length > 2 || strings[0] !== '' || strings[1] !== '') {
       this._$committedValue = new Array(strings.length - 1).fill(new String());
       this.strings = strings;
     } else {
       this._$committedValue = nothing;
     }
-    if (ENABLE_EXTRA_SECURITY_HOOKS) {
-      this._sanitizer = undefined;
-    }
   }
 
   /**
    * Sets the value of this part by resolving the value from possibly multiple
    * values and static strings and committing it to the DOM.
-   * If this part is single-valued, `this._strings` will be undefined, and the
+   * If this part is single-valued, `this.strings` will be undefined, and the
    * method will be called with a single value argument. If this part is
-   * multi-value, `this._strings` will be defined, and the method is called
+   * multi-value, `this.strings` will be defined, and the method is called
    * with the value array of the part's owning TemplateInstance, and an offset
    * into the value array from which the values should be read.
    * This method is overloaded this way to eliminate short-lived array slices
@@ -1365,18 +754,13 @@ class AttributePart implements Disconnectable {
    * @param value The part value, or an array of values for multi-valued parts
    * @param valueIndex the index to start reading values from. `undefined` for
    *   single-valued parts
-   * @param noCommit causes the part to not commit its value to the DOM. Used
-   *   in hydration to prime attribute parts with their first-rendered value,
-   *   but not set the attribute, and in SSR to no-op the DOM operation and
-   *   capture the value for serialization.
    *
    * @internal
    */
   _$setValue(
     value: unknown | Array<unknown>,
     directiveParent: DirectiveParent = this,
-    valueIndex?: number,
-    noCommit?: boolean
+    valueIndex?: number
   ) {
     const strings = this.strings;
 
@@ -1404,10 +788,6 @@ class AttributePart implements Disconnectable {
         if (v === noChange) {
           // Reuse the previous value in interpolation, including initial static text.
           v = (this._$committedValue as Array<unknown>)[i];
-          // A map directive invalidated its single slot and owns the current DOM value.
-          if (v === noChange) {
-            return;
-          }
         }
         change ||=
           !isPrimitive(v) || v !== (this._$committedValue as Array<unknown>)[i];
@@ -1421,7 +801,7 @@ class AttributePart implements Disconnectable {
         (this._$committedValue as Array<unknown>)[i] = v;
       }
     }
-    if (change && !noCommit) {
+    if (change) {
       this._commitValue(value);
     }
   }
@@ -1431,24 +811,6 @@ class AttributePart implements Disconnectable {
     if (value === nothing) {
       ((this.element) as Element).removeAttribute(this.name);
     } else {
-      if (ENABLE_EXTRA_SECURITY_HOOKS && sanitizerFactoryInternal !== noopSanitizer) {
-        if (this._sanitizer === undefined) {
-          this._sanitizer = sanitizerFactoryInternal(
-            this.element,
-            this.name,
-            'attribute'
-          );
-        }
-        value = this._sanitizer(value ?? '');
-      }
-      debugLogEvent &&
-        debugLogEvent({
-          kind: 'commit attribute',
-          element: this.element,
-          name: this.name,
-          value,
-          options: this.options,
-        });
       ((this.element) as Element).setAttribute(
         this.name,
         (value ?? '') as string
@@ -1463,24 +825,6 @@ class PropertyPart extends AttributePart {
 
   /** @internal */
   override _commitValue(value: unknown) {
-    if (ENABLE_EXTRA_SECURITY_HOOKS && sanitizerFactoryInternal !== noopSanitizer) {
-      if (this._sanitizer === undefined) {
-        this._sanitizer = sanitizerFactoryInternal(
-          this.element,
-          this.name,
-          'property'
-        );
-      }
-      value = this._sanitizer(value);
-    }
-    debugLogEvent &&
-      debugLogEvent({
-        kind: 'commit property',
-        element: this.element,
-        name: this.name,
-        value,
-        options: this.options,
-      });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (this.element as any)[this.name] = value === nothing ? undefined : value;
   }
@@ -1492,14 +836,6 @@ class BooleanAttributePart extends AttributePart {
 
   /** @internal */
   override _commitValue(value: unknown) {
-    debugLogEvent &&
-      debugLogEvent({
-        kind: 'commit boolean attribute',
-        element: this.element,
-        name: this.name,
-        value: !!(value && value !== nothing),
-        options: this.options,
-      });
     ((this.element) as Element).toggleAttribute(
       this.name,
       !!value && value !== nothing
@@ -1507,120 +843,447 @@ class BooleanAttributePart extends AttributePart {
   }
 }
 
-export type {ElementPart};
-class ElementPart implements Disconnectable {
-  readonly type = ELEMENT_PART;
 
-  /** @internal */
-  __directive?: Directive;
+// Template preparation shares the part constructors and trust policy above.
+const templateWalker = d.createTreeWalker(d, 129);
+// Added to an attribute name to mark the attribute as bound so we can find
+// it easily.
+const boundAttributeSuffix = '$lit$';
 
-  // This is to ensure that every Part has a _$committedValue
-  _$committedValue: undefined;
+// This marker is used in many syntactic positions in HTML, so it must be
+// a valid element name and attribute name. We don't support dynamic names (yet)
+// but this at least ensures that the parse tree is closer to the template
+// intention.
+const marker = `lit$${Math.random().toFixed(9).slice(2)}$`;
 
-  /** @internal */
-  _$parent!: Disconnectable;
+// String used to tell if a comment is a marker comment
+const markerMatch = '?' + marker;
 
-  /** @internal */
-  _$disconnectableChildren?: Set<Disconnectable> = undefined;
+// Text used to insert a comment marker node. We use processing instruction
+// syntax because it's slightly smaller, but parses as a comment node.
+const nodeMarker = `<${markerMatch}>`;
 
-  options: RenderOptions | undefined;
+const SPACE_CHAR = `[ \t\n\f\r]`;
+const ATTR_VALUE_CHAR = `[^ \t\n\f\r"'\`<>=]`;
+const NAME_CHAR = `[^\\s"'>=/]`;
 
-  constructor(
-    public element: Element,
-    parent: Disconnectable,
-    options: RenderOptions | undefined
-  ) {
-    this._$parent = parent;
-    this.options = options;
-  }
-
-  // See comment in Disconnectable interface for why this is a getter
-  get _$isConnected() {
-    return this._$parent._$isConnected;
-  }
-
-  _$setValue(value: unknown): void {
-    debugLogEvent &&
-      debugLogEvent({
-        kind: 'commit to element binding',
-        element: this.element,
-        value,
-        options: this.options,
-      });
-    resolveDirective(this, value);
-  }
-}
-
-// Internal preparation primitives. None imports the runtime scanner.
-export {trustFromTemplateString as _trustFromTemplateString,
-  createTemplateElement as _createTemplateElement, createMarker as _createMarker,
-  isEventBinding as _isEventBinding, AttributePart as _AttributePart,
-  PropertyPart as _PropertyPart, BooleanAttributePart as _BooleanAttributePart,
-  debugLogEvent as _debugLogEvent, issueWarning as _issueWarning,
-  trustedTypes as _trustedTypes};
-export type {TemplatePart};
+// These regexes represent the five parsing states that we care about in the
+// Template's HTML scanner. They match the *end* of the state they're named
+// after.
+// Depending on the match, we transition to a new state. If there's no match,
+// we stay in the same state.
+// Note that the regexes are stateful. We utilize lastIndex and sync it
+// across the multiple regexes used. In addition to the five regexes below
+// we also dynamically create a regex to find the matching end tags for raw
+// text elements.
 
 /**
- * Renders a value, usually a lit-html TemplateResult, to the container.
- *
- * This example renders the text "Hello, Zoe!" inside a paragraph tag, appending
- * it to the container `document.body`.
- *
- * ```js
- * import {html, render} from 'lit';
- *
- * const name = "Zoe";
- * render(html`<p>Hello, ${name}!</p>`, document.body);
- * ```
- *
- * @param value Any [renderable
- *   value](https://lit.dev/docs/templates/expressions/#child-expressions),
- *   typically a {@linkcode TemplateResult} created by evaluating a template tag
- *   like {@linkcode html} or {@linkcode svg}.
- * @param container A DOM container to render to. The first render will append
- *   the rendered value to the container, and subsequent renders will
- *   efficiently update the rendered value if the same result type was
- *   previously rendered there.
- * @param options See {@linkcode RenderOptions} for options documentation.
- * @see
- * {@link https://lit.dev/docs/libraries/standalone-templates/#rendering-lit-html-templates| Rendering Lit HTML Templates}
+ * End of text is: `<` followed by:
+ *   (comment start) or (tag) or (dynamic tag binding)
  */
-export interface Renderer {
-  (value: unknown, container: RenderRootNode, options?: RenderOptions): RootPart;
-  /** Development-only policy diagnostics. Not present in the default build. */
-  setSanitizer?: (factory: SanitizerFactory) => void;
-  /** Development-only policy diagnostics. Not present in the default build. */
-  createSanitizer?: SanitizerFactory;
-  /** @internal Development test support. */
-  _testOnlyClearSanitizerFactoryDoNotCallOrElse?: () => void;
+const textEndRegex = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g;
+const COMMENT_START = 1;
+const TAG_NAME = 2;
+const DYNAMIC_TAG_NAME = 3;
+
+const commentEndRegex = /--!?>/g;
+/**
+ * Comments not started with <!--, like </{, can be ended by a single `>`
+ */
+const comment2EndRegex = />/g;
+
+/**
+ * The tagEnd regex matches the end of the "inside an opening" tag syntax
+ * position. It either matches a `>`, an attribute-like sequence, or the end
+ * of the string after a space (attribute-name position ending).
+ *
+ * See attributes in the HTML spec:
+ * https://www.w3.org/TR/html5/syntax.html#elements-attributes
+ *
+ * " \t\n\f\r" are HTML space characters:
+ * https://infra.spec.whatwg.org/#ascii-whitespace
+ *
+ * So an attribute is:
+ *  * The name: any character except a whitespace character, ("), ('), ">",
+ *    "=", or "/". Note: this is different from the HTML spec which also excludes control characters.
+ *  * Followed by zero or more space characters
+ *  * Followed by "="
+ *  * Followed by zero or more space characters
+ *  * Followed by:
+ *    * Any character except space, ('), ("), "<", ">", "=", (`), or
+ *    * (") then any non-("), or
+ *    * (') then any non-(')
+ */
+const tagEndRegex = new RegExp(
+  `>|${SPACE_CHAR}(?:(${NAME_CHAR}+)(${SPACE_CHAR}*=${SPACE_CHAR}*(?:${ATTR_VALUE_CHAR}|("|')|))|$)`,
+  'g'
+);
+const ENTIRE_MATCH = 0;
+const ATTRIBUTE_NAME = 1;
+const SPACES_AND_EQUALS = 2;
+const QUOTE_CHAR = 3;
+
+const singleQuoteAttrEndRegex = /'/g;
+const doubleQuoteAttrEndRegex = /"/g;
+/**
+ * Matches the raw text elements.
+ *
+ * Comments are not parsed within raw text elements, so we need to search their
+ * text content for marker strings.
+ */
+const rawTextElement = /^(?:script|style|textarea|title)$/i;
+
+/**
+ * Returns an HTML string for the given TemplateStringsArray and result type
+ * (HTML or SVG), along with the case-sensitive bound attribute names in
+ * template order. The HTML contains comment markers denoting the `ChildPart`s
+ * and suffixes on bound attributes denoting the `AttributeParts`.
+ *
+ * @param strings template strings array
+ * @param type HTML or SVG
+ * @return A pair containing `[html, attrNames]`.
+ */
+const getTemplateHtml = (
+  strings: TemplateStringsArray,
+  type: ResultType
+): [TrustedHTML, Array<string>] => {
+  // Insert markers into the template HTML to represent the position of
+  // bindings. The following code scans the template strings to determine the
+  // syntactic position of the bindings. They can be in text position, where
+  // we insert an HTML comment, attribute value position, where we insert a
+  // sentinel string and re-write the attribute name, or inside a tag where
+  // we insert the sentinel string.
+  const l = strings.length - 1;
+  // Stores the case-sensitive bound attribute names in the order of their
+  // parts, with an undefined entry for an unsupported element slot.
+  const attrNames: Array<string> = [];
+  let html =
+    type === SVG_RESULT ? '<svg>' : '';
+
+  // When we're inside a raw text tag (not it's text content), the regex
+  // will still be tagRegex so we can find attributes, but will switch to
+  // this regex when the tag ends.
+  let rawTextEndRegex: RegExp | undefined;
+
+  // The current parsing state, represented as a reference to one of the
+  // regexes
+  let regex = textEndRegex;
+
+  for (let i = 0; i < l; i++) {
+    const s = strings[i];
+    // The index of the end of the last attribute name. When this is
+    // positive at end of a string, it means we're in an attribute value
+    // position and need to rewrite the attribute name.
+    // We also use a special value of -2 to indicate that we encountered
+    // the end of a string in attribute name position.
+    let attrNameEndIndex = -1;
+    let attrName: string | undefined;
+    let lastIndex = 0;
+    let match!: RegExpExecArray | null;
+
+    // The conditions in this loop handle the current parse state, and the
+    // assignments to the `regex` variable are the state transitions.
+    while (lastIndex < s.length) {
+      // Make sure we start searching from where we previously left off
+      regex.lastIndex = lastIndex;
+      match = regex.exec(s);
+      if (match === null) {
+        break;
+      }
+      lastIndex = regex.lastIndex;
+      if (regex === textEndRegex) {
+        if (match[COMMENT_START] === '!--') {
+          // HTML also closes an empty comment with <!--> or <!--->.
+          if (s[lastIndex] === '>') {
+            lastIndex++;
+          } else if (s[lastIndex] === '-' && s[lastIndex + 1] === '>') {
+            lastIndex += 2;
+          } else {
+            regex = commentEndRegex;
+          }
+        } else if (match[COMMENT_START] !== undefined) {
+          // We started a weird comment, like </{
+          regex = comment2EndRegex;
+        } else if (match[TAG_NAME] !== undefined) {
+          if (rawTextElement.test(match[TAG_NAME])) {
+            // Record if we encounter a raw-text element. We'll switch to
+            // this regex at the end of the tag.
+            rawTextEndRegex = new RegExp(`</${match[TAG_NAME]}`, 'g');
+          }
+          regex = tagEndRegex;
+        } else if (match[DYNAMIC_TAG_NAME] !== undefined) {
+          if (DEV_MODE) {
+            throw new Error(
+              'Bindings in tag names are not supported. Choose between complete templates or child Views.'
+            );
+          }
+          regex = tagEndRegex;
+        }
+      } else if (regex === tagEndRegex) {
+        if (match[ENTIRE_MATCH] === '>') {
+          // End of a tag. If we had started a raw-text element, use that
+          // regex
+          regex = rawTextEndRegex ?? textEndRegex;
+          // We may be ending an unquoted attribute value, so make sure we
+          // clear any pending attrNameEndIndex
+          attrNameEndIndex = -1;
+        } else if (match[ATTRIBUTE_NAME] === undefined) {
+          // Attribute name position
+          attrNameEndIndex = -2;
+        } else {
+          attrNameEndIndex = regex.lastIndex - match[SPACES_AND_EQUALS].length;
+          attrName = match[ATTRIBUTE_NAME];
+          regex =
+            match[QUOTE_CHAR] === undefined
+              ? tagEndRegex
+              : match[QUOTE_CHAR] === '"'
+                ? doubleQuoteAttrEndRegex
+                : singleQuoteAttrEndRegex;
+        }
+      } else if (
+        regex === doubleQuoteAttrEndRegex ||
+        regex === singleQuoteAttrEndRegex
+      ) {
+        regex = tagEndRegex;
+      } else if (regex === commentEndRegex || regex === comment2EndRegex) {
+        regex = textEndRegex;
+      } else {
+        // Not one of the five state regexes, so it must be the dynamically
+        // created raw text regex and we're at the close of that element.
+        regex = tagEndRegex;
+        rawTextEndRegex = undefined;
+      }
+    }
+
+    if (DEV_MODE) {
+      // If we have a attrNameEndIndex, which indicates that we should
+      // rewrite the attribute name, assert that we're in a valid attribute
+      // position - either in a tag, or a quoted attribute value.
+      console.assert(
+        attrNameEndIndex === -1 ||
+          regex === tagEndRegex ||
+          regex === singleQuoteAttrEndRegex ||
+          regex === doubleQuoteAttrEndRegex,
+        'unexpected parse state B'
+      );
+    }
+
+    // We have four cases:
+    //  1. We're in text position, and not in a raw text element
+    //     (regex === textEndRegex): insert a comment marker.
+    //  2. We have a non-negative attrNameEndIndex which means we need to
+    //     rewrite the attribute name to add a bound attribute suffix.
+    //  3. We're at the non-first binding in a multi-binding attribute, use a
+    //     plain marker.
+    //  4. We're somewhere else inside the tag. If we're in attribute name
+    //     position (attrNameEndIndex === -2), add a sequential suffix to
+    //     generate a unique attribute name.
+
+    // Detect a binding next to self-closing tag end and insert a space to
+    // separate the marker from the tag end:
+    const end =
+      regex === tagEndRegex && strings[i + 1].startsWith('/>') ? ' ' : '';
+    html +=
+      regex === textEndRegex
+        ? s + nodeMarker
+        : attrNameEndIndex >= 0
+          ? (attrNames.push(attrName!),
+            s.slice(0, attrNameEndIndex) +
+              boundAttributeSuffix +
+              s.slice(attrNameEndIndex)) +
+            marker +
+            end
+          : s + marker + (attrNameEndIndex === -2 ? i : end);
+  }
+
+  const htmlResult: string | TrustedHTML =
+    html +
+    (strings[l] || '<?>') +
+    (type === SVG_RESULT ? '</svg>' : '');
+
+  // Returned as an array for terseness
+  return [trustFromTemplateString(strings, htmlResult), attrNames];
+};
+
+class PreparedTemplate implements Template {
+  /** @internal */
+  el!: HTMLTemplateElement;
+
+  parts: Array<TemplatePart> = [];
+
+  constructor(
+    // This property needs to remain unminified.
+    {strings, ['_$mnHtmlType$']: type}: TemplateResult
+  ) {
+    let node: Node | null;
+    let nodeIndex = 0;
+    let attrNameIndex = 0;
+    const partCount = strings.length - 1;
+    const parts = this.parts;
+
+    // Create template element
+    const [html, attrNames] = getTemplateHtml(strings, type);
+    this.el = createTemplateElement(html);
+    templateWalker.currentNode = this.el.content;
+
+    try {
+      // Re-parent SVG nodes into template root
+      if (type === SVG_RESULT) {
+        const wrapper = this.el.content.firstChild!;
+        wrapper.replaceWith(...wrapper.childNodes);
+      }
+
+      // Walk the template to find binding markers and create TemplateParts
+      while ((node = templateWalker.nextNode()) !== null && parts.length < partCount) {
+        if (node.nodeType === 1) {
+          if (DEV_MODE) {
+            const tag = (node as Element).localName;
+            // Warn if `textarea` includes an expression and throw if `template`
+            // does since these are not supported. We do this by checking
+            // innerHTML for anything that looks like a marker. This catches
+            // cases like bindings in textarea there markers turn into text nodes.
+            if (
+              /^(?:textarea|template)$/i!.test(tag) &&
+              (node as Element).innerHTML.includes(marker)
+            ) {
+              const m =
+                `Expressions are not supported inside \`${tag}\` ` +
+                `elements. ${tag === 'textarea' ? 'Bind the .value property instead.' : 'Render the template content outside the template element.'}`;
+              if (tag === 'template') {
+                throw new Error(m);
+              } else issueWarning('', m);
+            }
+          }
+          // TODO (justinfagnani): for attempted dynamic tag names, we don't
+          // increment the bindingIndex, and it'll be off by 1 in the element
+          // and off by two after it.
+          if ((node as Element).hasAttributes()) {
+            for (const name of (node as Element).getAttributeNames()) {
+              if (name.endsWith(boundAttributeSuffix)) {
+                const realName = attrNames[attrNameIndex++];
+                const value = (node as Element).getAttribute(name)!;
+                const statics = value.split(marker);
+                const m = /([.?@])?(.*)/.exec(realName)!;
+                // Inline handler attributes can execute even without an IDL property
+                // (for example WebKit's onfocusin). Reserve on* attributes, but
+                // permit non-handler properties/booleans such as .one and ?online.
+                if (isEventBinding(m[1], m[2], node as Element)) {
+                  throw new Error(
+                    `MN_HTML_EVENT_BINDING: ${realName} is not supported; use Marionette events or triggers.`
+                  );
+                }
+                parts.push({
+                  type: ATTRIBUTE_PART,
+                  index: nodeIndex,
+                  name: m[2],
+                  strings: statics,
+                  ctor:
+                    m[1] === '.'
+                      ? PropertyPart
+                      : m[1] === '?'
+                        ? BooleanAttributePart
+                        : AttributePart,
+                });
+                (node as Element).removeAttribute(name);
+              } else if (name.startsWith(marker)) {
+                throw new Error('MN_HTML_ELEMENT_BINDING: bind a child, attribute, property or boolean; use Marionette ui or a child View for element access.');
+              }
+            }
+          }
+          // TODO (justinfagnani): benchmark the regex against testing for each
+          // of the 3 raw text element names.
+          if (rawTextElement.test((node as Element).tagName)) {
+            // For raw text elements we need to split the text content on
+            // markers, create a Text node for each segment, and create
+            // a TemplatePart for each marker.
+            const strings = (node as Element).textContent!.split(marker);
+            const lastIndex = strings.length - 1;
+            if (lastIndex > 0) {
+              (node as Element).textContent = trustedTypes
+                ? (trustedTypes.emptyScript as unknown as '')
+                : '';
+              // Generate a new text node for each literal section
+              // These nodes are also used as the markers for child parts
+              for (let i = 0; i < lastIndex; i++) {
+                (node as Element).append(strings[i], createMarker());
+                // Walk past the marker node we just added
+                templateWalker.nextNode();
+                parts.push({type: CHILD_PART, index: ++nodeIndex});
+              }
+              // Note because this marker is added after the templateWalker's current
+              // node, it will be walked to in the outer loop (and ignored), so
+              // we don't need to adjust nodeIndex here
+              (node as Element).append(strings[lastIndex], createMarker());
+            }
+          }
+        } else if (node.nodeType === 8) {
+          const data = (node as Comment).data;
+          if (data === markerMatch) {
+            parts.push({type: CHILD_PART, index: nodeIndex});
+          } else {
+            let i = -1;
+            while ((i = (node as Comment).data.indexOf(marker, i + 1)) !== -1) {
+              // Comment node has a binding marker inside, make an inactive part
+              // The binding won't work, but subsequent bindings will
+              parts.push({type: COMMENT_PART, index: nodeIndex});
+              // Move to the end of the match
+              i += marker.length - 1;
+            }
+          }
+        }
+        nodeIndex++;
+      }
+
+      if (DEV_MODE) {
+        // If there was a duplicate attribute on a tag, then when the tag is
+        // parsed into an element the attribute gets de-duplicated. We can detect
+        // this mismatch if we haven't precisely consumed every attribute name
+        // when preparing the template. This works because `attrNames` is built
+        // from the template string and `attrNameIndex` comes from processing the
+        // resulting DOM.
+        if (attrNames.length !== attrNameIndex) {
+          throw new Error(
+            `Detected duplicate attribute bindings. This occurs if your template ` +
+              `has duplicate attributes on an element tag. For example ` +
+              `"<input ?disabled=\${true} ?disabled=\${false}>" contains a ` +
+              `duplicate "disabled" attribute. The error was detected in ` +
+              `the following template: \n` +
+              '`' +
+              strings.join('${...}') +
+              '`'
+          );
+        }
+      }
+
+    } finally {
+      // Preparation owns its templateWalker; do not retain the last parsed DOM tree.
+      templateWalker.currentNode = d;
+    }
+  }
+
 }
 
-export const render: Renderer = (
+function prepareTemplate(result: TemplateResult): Template { return new PreparedTemplate(result); }
+
+/** Append a range on first use and update it synchronously on later calls.
+ * Reuse the same container and optional renderBefore boundary.
+ */
+export const render = (
   value: unknown,
   container: RenderRootNode,
   options?: RenderOptions
-): RootPart => {
+): import('./directive.js').ChildPart => {
   if (DEV_MODE && container == null) {
     // Give a clearer error message than
     //     Uncaught TypeError: Cannot read properties of null (reading
     //     '_$mnHtmlPart$')
-    // which reads like an internal Lit error.
+    // which reads like an internal renderer error.
     throw new TypeError(`The container to render into may not be ${container}`);
   }
-  const renderId = DEV_MODE ? debugLogRenderId++ : 0;
   const partOwnerNode = options?.renderBefore ?? container;
   // This property needs to remain unminified.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let part: ChildPart = (partOwnerNode as any)['_$mnHtmlPart$'];
-  debugLogEvent &&
-    debugLogEvent({
-      kind: 'begin render',
-      id: renderId,
-      value,
-      container,
-      options,
-      part,
-    });
   if (part === undefined) {
     const endNode = options?.renderBefore ?? null;
     // This property needs to remain unminified.
@@ -1628,28 +1291,9 @@ export const render: Renderer = (
     (partOwnerNode as any)['_$mnHtmlPart$'] = part = new ChildPart(
       container.insertBefore(createMarker(), endNode),
       endNode,
-      undefined,
-      options ?? {}
+      undefined
     );
   }
   part._$setValue(value);
-  debugLogEvent &&
-    debugLogEvent({
-      kind: 'end render',
-      id: renderId,
-      value,
-      container,
-      options,
-      part,
-    });
-  return part as RootPart;
+  return part;
 };
-
-if (ENABLE_EXTRA_SECURITY_HOOKS) {
-  render.setSanitizer = setSanitizer;
-  render.createSanitizer = createSanitizer;
-  if (DEV_MODE) {
-    render._testOnlyClearSanitizerFactoryDoNotCallOrElse =
-      _testOnlyClearSanitizerFactoryDoNotCallOrElse;
-  }
-}

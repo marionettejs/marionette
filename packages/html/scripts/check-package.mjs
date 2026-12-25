@@ -7,7 +7,7 @@ import {pathToFileURL} from 'node:url';
 const root = resolve('.');
 const pkg = JSON.parse(await readFile('package.json', 'utf8'));
 assert.equal(pkg.private, undefined, 'Release candidate must not retain private publication blocker');
-assert.equal(pkg.version, '1.0.1', 'Expected the HTML 1.0.1 release candidate');
+assert.equal(pkg.version, '2.0.0', 'Expected the HTML 2.0.0 package');
 assert.deepEqual(pkg.publishConfig, {access: 'public'});
 assert.deepEqual(pkg.repository, {type: 'git', url: 'https://github.com/marionettejs/marionette.git', directory: 'packages/html'});
 assert.equal(pkg.bugs.url, 'https://github.com/marionettejs/marionette/issues');
@@ -15,7 +15,7 @@ assert.equal(pkg.homepage, 'https://github.com/marionettejs/marionette/tree/mast
 assert.equal(pkg.dependencies['@types/trusted-types'], '2.0.7');
 const pack = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--ignore-scripts', '--json'], { encoding: 'utf8' }))[0];
 const files = new Set(pack.files.map(f => f.path));
-for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'PROVENANCE.md', 'COMPATIBILITY.md', 'README.md', 'guide.md', 'INTEGRATION.md', 'UPSTREAM.md', 'LIT_DIFFERENCES.md', 'RELEASE.md', 'src/renderer.ts', 'src/marionette.ts', 'dist/index.js', 'dist/marionette.js', 'dist/development/index.d.ts'])
+for (const path of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'PROVENANCE.md', 'COMPATIBILITY.md', 'README.md', 'guide.md', 'MIGRATION.md', 'INTEGRATION.md', 'UPSTREAM.md', 'LIT_DIFFERENCES.md', 'RELEASE.md', 'src/renderer.ts', 'src/marionette.ts', 'dist/index.js', 'dist/marionette.js', 'dist/development/index.d.ts'])
     assert.ok(files.has(path), `Missing packed ${path}`);
 for (const value of Object.values(pkg.exports))
     for (const path of typeof value === 'string' ? [value] : Object.values(value))
@@ -26,7 +26,7 @@ assert.equal([...files].some(p => /(?:^|\/)(?:compiler|compiled|compiled-only|co
 const notices = await readFile('THIRD_PARTY_NOTICES.md', 'utf8');
 assert.ok(notices.includes(await readFile('LICENSE', 'utf8')));
 assert.ok(notices.includes(await readFile('node_modules/marionette/license.txt', 'utf8')));
-for (const name of ['renderer', 'directive', 'async-directive', 'directive-helpers'])
+for (const name of ['renderer', 'directive', 'directive-helpers'])
     assert.match(await readFile(`dist/${name}.js`, 'utf8'), /Copyright.*Google LLC/);
 const core = await readFile('dist/renderer.js', 'utf8');
 for (const forbidden of ['addEventListener', 'removeEventListener', 'litHtmlVersions', 'litHtmlPolyfillSupport', 'ShadyDOM'])
@@ -45,10 +45,10 @@ await writeFile(join(temp, 'package.json'), '{"type":"module"}\n');
 await writeFile(join(temp, 'consumer.ts'), `import {html,render,type TemplateResult} from '@mnjs/html';
 import HtmlDomApi from '@mnjs/html/marionette';
 import {repeat} from '@mnjs/html/directives/repeat.js';
-import {AsyncDirective} from '@mnjs/html/async-directive';
+import {Directive} from '@mnjs/html/directive';
 const t:TemplateResult=html\`<p>\${repeat([1],n=>n,n=>html\`\${n}\`)}</p>\`;
-render(t,document.body);HtmlDomApi.notifyAttach(document.body);
-class D extends AsyncDirective { render() { return 'ok'; } } void D;
+render(t,document.body);HtmlDomApi.setContents(document.createElement('div'),t);
+class D extends Directive { render() { return 'ok'; } } void D;
 `);
 await writeFile(join(temp, 'tsconfig.json'), JSON.stringify({ compilerOptions: { target: 'ES2022', module: 'NodeNext', moduleResolution: 'NodeNext', strict: true, noEmit: true, types: [], skipLibCheck: false }, include: ['consumer.ts'] }));
 execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', join(temp, 'tsconfig.json')], { stdio: 'inherit' });

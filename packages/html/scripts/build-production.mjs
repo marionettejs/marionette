@@ -15,20 +15,17 @@ async function collect(directory) {
 await collect(development);
 
 // Fail closed if TypeScript output or a newly added flag changes the build contract.
-const developmentFlags = new Map([['renderer.js', 1], ['async-directive.js', 1], ['template.js', 1]]);
+const developmentFlags = new Map([['renderer.js', 1]]);
 for (const [path, source] of sources) {
   assert.equal((source.match(/const DEV_MODE = true;/g) ?? []).length,
     developmentFlags.get(path) ?? 0, `Unexpected DEV_MODE declarations in ${path}`);
-  assert.equal((source.match(/const ENABLE_EXTRA_SECURITY_HOOKS = true;/g) ?? []).length,
-    path === 'renderer.js' ? 1 : 0, `Unexpected security hook flag in ${path}`);
   sources.set(path, source.replaceAll('const DEV_MODE = true;', 'const DEV_MODE = false;')
-    .replaceAll('const ENABLE_EXTRA_SECURITY_HOOKS = true;', 'const ENABLE_EXTRA_SECURITY_HOOKS = false;')
     .replace(/\/\/# sourceMappingURL=.*$/gm, ''));
 }
 for (const path of developmentFlags.keys()) assert.ok(sources.has(path), `Missing ${path}`);
 
 // Share one property map across all entrypoints. Quoted protocol keys stay stable,
-// including brands and AsyncDirective notifications used across independent copies.
+// including template and directive brands used across independent copies.
 const reserved = [...new Set([...sources.values()].flatMap(source =>
   [...source.matchAll(/['"](_[\w$]+)['"]/g)].map(match => match[1])))];
 const nameCache = {};

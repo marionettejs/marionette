@@ -13,7 +13,7 @@ Authoritative TypeScript inputs were recovered from the archive's `development/*
 
 The archive's full license names **Copyright (c) 2017 Google LLC**. Individual file headers include 2017, 2018, 2020, 2021, 2022 and 2024 Google LLC notices and are retained verbatim. No later upstream copyright text is substituted for this exact release's actual notice.
 
-Fork changes: remove event Part; reject @event/inline on* attributes/native handler bindings and foreign-engine values; namespace template/directive/root-Part brands and sentinels; remove ShadyDOM wrappers/polyfill hooks/version globals; remove production sanitizer hooks while preserving default escaping/Trusted Types; add guarded same-parent native moves; preserve useful browser directives and opt-in static APIs; add integrated adapter, build/test/package tooling and documentation. Parser logic and standard update/diff/lifecycle algorithms otherwise remain upstream-derived.
+The fork namespaces template, directive and root brands, rejects dynamic events and element bindings, and retains synchronous directives with guarded same-parent moves. It preserves escaping and Trusted Types. HTML 2 removes static composition, asynchronous directives, connection tracking and custom sanitizer hooks. See [compatibility](LIT_DIFFERENCES.md) for the supported subset.
 
 ## Marionette adapter
 
@@ -23,7 +23,7 @@ Fork changes: remove event Part; reject @event/inline on* attributes/native hand
 - Integration target: published `marionette@5.0.1` (MIT).
 - Tested core tarball integrity: `sha512-fBH50sZOjTp1xIybsdKrhjVmNtvUVN1pGDu6yMq5LWMroSDgMfDbu/7EKHHdij7ZK5NAl+JL7dQ4sFIxeWOvNw==`.
 
-The adapter retains the end-marker, WeakMap contents, and WeakSet notification semantics. The first-class DOM API uses the same-package ChildPart directly instead of invoking public render twice at initialization and once per update; it preserves the bounded range and notification/failure ordering. It exports the API object and its exact named methods. No Marionette core code is modified. The exact Marionette license, **Copyright (c) 2020 Paul Falgout**, is included in THIRD_PARTY_NOTICES.md.
+HTML 2 keeps one bounded ChildPart per element in a WeakMap. The adapter exports `setContents` and the `HtmlDomApi` object with `setContents` and `detachContents`. Clearing contents invalidates that range. The adapter has no WeakSet or attachment notification methods. The original Marionette license, **Copyright (c) 2020 Paul Falgout**, is included in THIRD_PARTY_NOTICES.md.
 
 ## Distribution
 
@@ -31,11 +31,11 @@ The npm file allowlist includes full licenses, this provenance, compatibility do
 
 ## Upstream regression tests
 
-Ten pristine test source files from the `lit-html@3.3.3` repository tag are retained under `vendor/lit-html-3.3.3/test/`, with URLs and Git blob hashes in `manifest.json`. Their BSD headers remain unchanged. The local harness adapts only imports, TypeScript erasure, test-runner setup and assertion helpers. It runs the same assertions against both Lit and this package. One styleMap test deliberately skips because it introspects a private directive brand rather than observable public behavior. The selected suite includes 290 passing cases, including nested synchronous directives and the full upstream async-directive suite; three additional Symbol cases remain disabled exactly as upstream. The complete source is retained while the runner selects supported core suites. Marker-stripping utilities are the exact upstream testing implementation, also retained with their blob hash and license. This is an explicit subset, not a claim of running the complete upstream suite.
+The checkout retains eleven pristine fixture and support files from the `lit-html@3.3.3` tag, including their BSD headers and a manifest of Git blob IDs and URLs. The runner exercises the synchronous subset described in [LIT_DIFFERENCES.md](LIT_DIFFERENCES.md). See [UPSTREAM.md](UPSTREAM.md) for the marker helper and recovery checks.
 
 The static-template and browser is-server implementations are recovered from the same verified npm archive's `development/static.js.map` and `development/is-server.js.map` sourcesContent. Their source-map selectors and digests are retained in `vendor/lit-html-3.3.3/sources.json`.
 
-## Internal source organization (2026-11-08)
+## Historical source organization (2026-11-08)
 
 The core is named `src/renderer.ts` for clarity; it remains derived from the
 pristine upstream `lit-html.ts` source identified in the recovery manifest. `src/template.ts` contains
@@ -47,7 +47,7 @@ validation work were extracted before this initial runtime-only package. A
 verified full working-tree backup and extracted files are preserved separately;
 the separate archive records recovery details. No compiler runtime protocol is shipped here.
 
-## Package-only 1.0.0 addition
+## Historical 1.0.0 changes
 
 The 1.0.0 package addition imports the reviewed runtime-only source with the focused
 upstream-derived fixes described below. Its source originates from the November 8, 2026
@@ -112,3 +112,7 @@ are not mistaken for native lowercase event handlers. Single-expression property
 slots may pass foreign template objects opaquely by identity; foreign directives
 and wrong-engine render positions retain their diagnostics. Public regressions
 exercise both build conditions, custom setters and security negative controls.
+
+## HTML 2
+
+The synchronous renderer folds template preparation back into the renderer module so the scanner and part constructors have no cyclic runtime imports. Earlier organization and asynchronous lifecycle notes above are historical. The adapter owns bounded ranges without connection bookkeeping. The package preserves the original licenses and pristine fixture set. See [migration](MIGRATION.md) for public changes.

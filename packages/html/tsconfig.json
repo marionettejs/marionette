@@ -11,6 +11,7 @@
     "rootDir": "src",
     "outDir": "dist/development",
     "declaration": true,
+    "stripInternal": true,
     "declarationMap": true,
     "sourceMap": true,
     "strict": true,
