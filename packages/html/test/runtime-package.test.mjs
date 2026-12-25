@@ -12,10 +12,12 @@ test('runtime-only package has no compiler entries and keeps unused APIs tree-sh
   for(const [name,source]of[
     ['ordinary',`export {html,render} from '@mnjs/html';`],
     ['html-and-dom',`export {html} from '@mnjs/html';export {default as DomApi} from '@mnjs/html/marionette';`],
-    ['static',`export {html} from '@mnjs/html/static';`],
     ['trusted-markup',`export {unsafeHTML} from '@mnjs/html/directives/unsafe-html.js';`],
   ]){
-    const bundle=await rollup({input:'\0entry',plugins:[{
+    const bundle=await rollup({onwarn(warning, warn) {
+      if (warning.code === 'CIRCULAR_DEPENDENCY') throw new Error(warning.message);
+      warn(warning);
+    },input:'\0entry',plugins:[{
       name:'public-package-exports',
       resolveId(id,importer){
         if(id==='\0entry')return id;
@@ -30,9 +32,9 @@ test('runtime-only package has no compiler entries and keeps unused APIs tree-sh
     try{
       const {output}=await bundle.generate({format:'es'});
       const modules=Object.keys(output[0].modules).map(packagePath);
-      assert.ok(modules.some(id=>id.endsWith('dist/template.js')),name);
+      assert.ok(modules.some(id=>id.endsWith('dist/renderer.js')),name);
       assert.equal(modules.some(id=>/compiler|compiled-template|typescript|parse5/.test(id)),false,name);
-      if(name==='html-and-dom')for(const unused of ['svg','mathml','render'])
+      if(name==='html-and-dom')for(const unused of ['svg','render'])
         assert.ok(output[0].modules[resolve('dist/renderer.js')].removedExports.includes(unused),`${unused} should tree-shake`);
     }finally{await bundle.close();}
   }

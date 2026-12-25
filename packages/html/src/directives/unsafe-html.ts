@@ -9,7 +9,7 @@ import {directive, Directive, PartInfo, PartType} from '../directive.js';
 
 const HTML_RESULT = 1;
 
-export class UnsafeHTMLDirective extends Directive {
+class UnsafeHTMLDirective extends Directive {
   static directiveName = 'unsafeHTML';
   static resultType = HTML_RESULT;
 

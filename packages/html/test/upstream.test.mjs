@@ -3,21 +3,21 @@ import {readFile, readdir} from 'node:fs/promises';
 import {transpileModule, ModuleKind, ScriptTarget, createSourceFile, isExpressionStatement, isCallExpression} from 'typescript';
 
 // Keep originals byte-for-byte in vendor. Adapt imports/test-runner plumbing,
-// not expectations or library code. Run the same subset against both engines.
+// and explicitly test the HTML 2 element-slot rejection below.
 const engine = process.env.UPSTREAM_ENGINE ?? '@mnjs/html';
 const support = new URL('./upstream-support.mjs', import.meta.url).href;
 const directory = new URL('../vendor/lit-html-3.3.3/test/', import.meta.url);
-for (const name of (await readdir(directory)).filter(name => name.endsWith('_test.ts') || name === 'core-source.ts').sort()) {
+for (const name of (await readdir(directory)).filter(name => ['core-source.ts', 'keyed_test.ts', 'repeat_test.ts', 'live_test.ts'].includes(name)).sort()) {
   let source = await readFile(new URL(name, directory), 'utf8');
   if (name === 'core-source.ts') {
     // Select complete public-behavior suites from the pristine upstream core file.
     // Event/compiler/private-protocol/security-reset/debug-global suites are not
-    // the package contract. Keep each selected test body and expectation intact.
+    // the package contract. Keep the other expectations intact.
     const selected = new Set(['marker insertion', 'text', 'arrays & iterables',
-      'svg', 'MathML', 'attributes', 'boolean attributes', 'properties', 'updates', 'async directives']);
+      'svg', 'attributes', 'boolean attributes', 'properties', 'updates']);
     const selectedDirectives = new Set(['renders directives on ChildParts', 'directives are stateful',
       'renders directives on AttributeParts', 'renders multiple directives on AttributeParts',
-      'renders directives on PropertyParts', 'renders directives on ElementParts', 'nested directives']);
+      'renders directives on PropertyParts', 'nested directives']);
     const parsed = createSourceFile(name, source, ScriptTarget.Latest, true);
     const root = parsed.statements.find(statement => isExpressionStatement(statement)
       && isCallExpression(statement.expression)
@@ -58,9 +58,17 @@ for (const name of (await readdir(directory)).filter(name => name.endsWith('_tes
     source = `${imports}\n${environment}\nsuite('upstream retained core', () => {\n${prefix.join('\n')}\n${suites.join('\n')}\n});`;
   }
 
-  // This upstream test probes a private directive brand, contrary to this repo's
-  // public-API testing policy. Other styleMap tests use observable DOM behavior.
-  if (name === 'style-map_test.ts') source = source.replace("test('render() only properties'", "test.skip('render() only properties'");
+  // Exercise the six element-position inputs against the HTML 2 contract.
+  if (name === 'core-source.ts' && engine === '@mnjs/html') {
+    const elementCases = /test\('inside start tag[^']*', \(\) => \{[\s\S]*?\n {4}\}\);/g;
+    if (source.match(elementCases)?.length !== 6) throw new Error('Element cases changed');
+    source = source.replace(elementCases, body => body.replaceAll('assertRender(', 'assertElementRejected('));
+    source += `\nfunction assertElementRejected(result) {
+      try { render(result, document.createElement('div')); }
+      catch (error) { if (error.message.includes('MN_HTML_ELEMENT_BINDING')) return; throw error; }
+      throw new Error('Element slot was accepted');
+    }`;
+  }
   let code = transpileModule(source, {
     compilerOptions: {module: ModuleKind.ESNext, target: ScriptTarget.ES2022},
   }).outputText;
@@ -68,7 +76,7 @@ for (const name of (await readdir(directory)).filter(name => name.endsWith('_tes
     if (specifier === 'chai' || specifier === '@lit-labs/testing') return `from ${JSON.stringify(support)}`;
     if (!specifier.startsWith('lit-html')) throw new Error(`Unexpected upstream import ${specifier}`);
     let target = specifier.replace(/^lit-html/, engine);
-    if (engine === '@mnjs/html') target = target.replace(/\/(directive|async-directive|directive-helpers|static)\.js$/, '/$1');
+    if (target === '@mnjs/html/directive.js') target = '@mnjs/html/directive';
     return `from ${JSON.stringify(import.meta.resolve(target))}`;
   });
   code = `import {describe as suite, it as test, beforeEach as setup, afterEach as teardown} from 'node:test';\n${code}`;

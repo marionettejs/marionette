@@ -1,37 +1,36 @@
-import {html, svg, mathml, render, nothing, noChange, type HTMLTemplateResult, type RenderOptions} from '@mnjs/html';
+import {html, render, svg, nothing, noChange, type HTMLTemplateResult, type RenderOptions} from '@mnjs/html';
 import HtmlDomApi from '@mnjs/html/marionette';
-import {AsyncDirective, directive} from '@mnjs/html/async-directive';
-import {PartType, type PartInfo} from '@mnjs/html/directive';
+import {directive, Directive, PartType, type DirectiveResult, type Part} from '@mnjs/html/directive';
 import {repeat} from '@mnjs/html/directives/repeat.js';
-import {until} from '@mnjs/html/directives/until.js';
-import {createMarionette, type DomApiContract} from 'marionette';
-const result: HTMLTemplateResult = html`<p>${'value'}</p>`;
-const options: RenderOptions = {creationScope: document, renderBefore: null, isConnected: false};
-render(result, document.body, options).setConnected(true);
-render(html`${svg`<circle></circle>`}${mathml`<mn>2</mn>`}${nothing}${noChange}`,document.body);
-class Subscription extends AsyncDirective { render(value:string) { return this.isConnected ? value : nothing; } }
-const sub = directive(Subscription);
-render(html`${sub('hello')}${repeat([1,2],x=>x,x=>html`${x}`)}${until(Promise.resolve('ready'),'wait')}`,document.body);
-const adapter: Partial<DomApiContract> = HtmlDomApi;
-const mn = createMarionette(); mn.setDomApi(adapter);
-new mn.View({template:()=>html`<p>View</p>`}).render();
-const part: PartInfo = {type:PartType.CHILD}; void part;
-// @ts-expect-error EventPart was intentionally removed.
-PartType.EVENT;
-render(result, document.body, {host:{}}); // ref callback context, not event handlers
-// @ts-expect-error directives retain argument type-checking.
-sub(4);
-// @ts-expect-error development policy hooks do not exist in the default build.
-render.setSanitizer(() => value => value);
-render.setSanitizer?.(() => value => value);
+import {keyed} from '@mnjs/html/directives/keyed.js';
+import {live} from '@mnjs/html/directives/live.js';
+import {unsafeHTML} from '@mnjs/html/directives/unsafe-html.js';
 
-// Mapper inference must preserve the async iterable's item type.
-import {asyncAppend} from '@mnjs/html/directives/async-append.js';
-async function* numbers() { yield 1; }
-asyncAppend(numbers(), (value, index) => value.toFixed(index));
-
-asyncAppend(numbers(), value => {
-  // @ts-expect-error Mapper items are numbers, not strings.
-  const text: string = value;
-  return text;
+const label = directive(class extends Directive {
+  override update(part: Part, [n]: [number]) {
+    if (part.type === PartType.CHILD) {
+      // @ts-expect-error Range observations are read-only.
+      part.startNode = null;
+    }
+    return this.render(n);
+  }
+  render(n: number) { return n ? n.toFixed() : noChange; }
 });
+const t: HTMLTemplateResult = html`<input .value=${live('draft')}>${repeat([1], n => n,
+  n => keyed(n, label(n)))}<svg>${svg`<circle/>`}</svg>`;
+// @ts-expect-error A directive result is not an arbitrary object.
+const _invalid: DirectiveResult = {};
+const opts: RenderOptions = {renderBefore: document.body.firstChild};
+const root = render(t, document.body, opts);
+root.parentNode;
+HtmlDomApi.setContents(document.body, unsafeHTML('<b>trusted</b>'));
+HtmlDomApi.detachContents(document.body);
+render(nothing, document.body);
+// @ts-expect-error Directive arguments retain their declared types.
+label('1');
+// @ts-expect-error The root no longer owns subscriptions.
+root.setConnected(false);
+// @ts-expect-error Owners control attachment.
+HtmlDomApi.notifyAttach(document.body);
+// @ts-expect-error Use the Lit adapter for async directives.
+import {AsyncDirective as _AsyncDirective} from '@mnjs/html/async-directive';

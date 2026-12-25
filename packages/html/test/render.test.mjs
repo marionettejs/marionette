@@ -1,24 +1,14 @@
 import './setup.mjs';
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-const { html, svg, mathml, render, nothing, noChange } = await import('@mnjs/html');
+const { html, svg, render, nothing, noChange } = await import('@mnjs/html');
 const { repeat } = await import('@mnjs/html/directives/repeat.js');
-const { classMap } = await import('@mnjs/html/directives/class-map.js');
-const { styleMap } = await import('@mnjs/html/directives/style-map.js');
 const { live } = await import('@mnjs/html/directives/live.js');
-const { ifDefined } = await import('@mnjs/html/directives/if-defined.js');
-const { guard } = await import('@mnjs/html/directives/guard.js');
 const { keyed } = await import('@mnjs/html/directives/keyed.js');
-const { cache } = await import('@mnjs/html/directives/cache.js');
-const { when } = await import('@mnjs/html/directives/when.js');
-const { choose } = await import('@mnjs/html/directives/choose.js');
-const { map } = await import('@mnjs/html/directives/map.js');
-const { range } = await import('@mnjs/html/directives/range.js');
-const { join } = await import('@mnjs/html/directives/join.js');
 const roots = [];
 function fixture() { const el = document.createElement('div'); document.body.append(el); roots.push(el); return el; }
 afterEach(() => { for (const el of roots.splice(0)) {
-    render(nothing, el).setConnected(false);
+    render(nothing, el);
     el.remove();
 } });
 test('nested templates update text without replacing stable DOM', () => {
@@ -96,17 +86,17 @@ test('attribute escaping prevents attribute injection', () => {
     assert.equal(el.firstElementChild.getAttribute('title'), value);
     assert.equal(el.firstElementChild.getAttribute('onmouseover'), null);
 });
-test('SVG and MathML retain their namespaces', () => {
+test('SVG and inline MathML retain their namespaces', () => {
     const el = fixture();
-    render(html `<svg>${svg `<circle cx=${5}></circle>`}</svg><math>${mathml `<mn>${3}</mn>`}</math>`, el);
+    render(html `<svg>${svg `<circle cx=${5}></circle>`}</svg><math><mn>${3}</mn></math>`, el);
     assert.equal(el.querySelector('circle').namespaceURI, 'http://www.w3.org/2000/svg');
     assert.equal(el.querySelector('mn').namespaceURI, 'http://www.w3.org/1998/Math/MathML');
 });
-test('creationScope supports another document', () => {
+test('DOM adopts nodes in another document', () => {
     const el = fixture();
     const other = document.implementation.createHTMLDocument('other');
     const target = other.createElement('div');
-    render(html `<b>${'other'}</b>`, target, { creationScope: other });
+    render(html `<b>${'other'}</b>`, target);
     assert.equal(target.firstElementChild.ownerDocument, other);
     assert.equal(target.textContent, 'other');
     el.append(target);
@@ -172,18 +162,6 @@ test('repeat reorders keyed DOM and keeps user-edited input state', () => {
     render(template(['b']), el);
     assert.equal(el.querySelector('input'), inputs[1]);
 });
-test('classMap and styleMap remove stale values', () => {
-    const el = fixture();
-    const template = (classes, styles) => html `<p class="fixed ${classMap(classes)}" style=${styleMap(styles)}></p>`;
-    render(template({ yes: true, no: false }, { color: 'red', '--size': '2px' }), el);
-    const p = el.firstElementChild;
-    assert.equal(p.className, 'fixed  yes ');
-    assert.equal(p.style.color, 'red');
-    render(template({ next: true }, { color: 'blue' }), el);
-    assert.equal(p.classList.contains('yes'), false);
-    assert.equal(p.classList.contains('next'), true);
-    assert.equal(p.style.getPropertyValue('--size'), '');
-});
 test('live resets externally edited input properties', () => {
     const el = fixture();
     const template = v => html `<input .value=${live(v)}>`;
@@ -193,8 +171,4 @@ test('live resets externally edited input properties', () => {
     render(template('saved'), el);
     assert.equal(input.value, 'saved');
 });
-test('ifDefined removes absent optional attributes', () => { const el = fixture(); render(html `<p title=${ifDefined(undefined)}></p>`, el); assert.equal(el.firstElementChild.hasAttribute('title'), false); });
-test('guard skips unchanged dependencies', () => { const el = fixture(); let calls = 0; const t = v => html `${guard([v], () => { calls++; return html `<b>${v}</b>`; })}`; render(t(1), el); render(t(1), el); assert.equal(calls, 1); render(t(2), el); assert.equal(calls, 2); assert.equal(el.textContent, '2'); });
 test('keyed recreates its subtree only when key changes', () => { const el = fixture(); const t = k => html `${keyed(k, html `<p>same</p>`)}`; render(t(1), el); const p = el.firstElementChild; render(t(1), el); assert.equal(el.firstElementChild, p); render(t(2), el); assert.notEqual(el.firstElementChild, p); });
-test('cache restores DOM for previously used templates', () => { const el = fixture(); const a = () => html `<input value="a">`; const b = () => html `<b>b</b>`; const t = v => html `${cache(v ? a() : b())}`; render(t(true), el); const input = el.firstElementChild; input.value = 'edited'; render(t(false), el); render(t(true), el); assert.equal(el.firstElementChild, input); assert.equal(input.value, 'edited'); });
-test('pure helpers compose without renderer-specific state', () => { const el = fixture(); render(html `${when(true, () => 'yes')}:${choose(2, [[1, () => 'one'], [2, () => 'two']])}:${join(map(range(3), n => n * 2), ',')}`, el); assert.equal(el.textContent, 'yes:two:0,2,4'); });

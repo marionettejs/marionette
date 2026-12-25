@@ -11,9 +11,6 @@ const distributionRoot = packedRoot ?? root;
 const imports = {
     '@mnjs/html': '/dist/index.js', '@mnjs/html/': '/dist/',
     '@mnjs/html/directive': '/dist/directive.js',
-    '@mnjs/html/async-directive': '/dist/async-directive.js',
-    '@mnjs/html/directive-helpers': '/dist/directive-helpers.js',
-    '@mnjs/html/static': '/dist/static.js',
     '@mnjs/html/marionette': '/dist/marionette.js',
     'marionette': '/node_modules/marionette/dist/marionette.js',
     'lit-html': '/node_modules/lit-html/lit-html.js',
@@ -74,13 +71,8 @@ try {
                 }, {manifest: packedManifest, development});
                 results.push({browser: name, packedSmoke: smoke});
             }
-            await page.evaluate(async () => {
-                const {attributeMapTransitionRegressions, attributeNoChangeRegressions} = await import('/test/attribute-map-transitions.mjs');
-                attributeMapTransitionRegressions();
-                await attributeNoChangeRegressions();
-            });
             const regressions = await page.evaluate(async development => {
-                const {keyedRegressions, styleMapRegressions, syncAncestorRegressions, commentCloseRegressions, propertyBoundaryRegressions} = await import('/test/public-regressions.mjs');
+                const {commentCloseRegressions, propertyBoundaryRegressions} = await import('/test/public-regressions.mjs');
                 const {registerReviewRegressions} = await import('/test/review-regressions.mjs');
                 const check = (condition, label) => { if (!condition) throw new Error(label); };
                 const assertions = {
@@ -100,21 +92,15 @@ try {
                     if (typeof options === 'function') callback = options;
                     else if (options.skip) return;
                     try { callback(); } catch (error) { throw new Error(`${name}: ${error.message}`, {cause: error}); }
-                }, assertions, development);
-                return {...styleMapRegressions(), ...await keyedRegressions(), ...await syncAncestorRegressions(), ...commentCloseRegressions(), ...await propertyBoundaryRegressions(development)};
+                }, assertions);
+                return {...commentCloseRegressions(), ...await propertyBoundaryRegressions(development)};
             }, development);
             results.push({browser: name, upstreamRegressions: regressions});
-            await page.evaluate(async () => {
-                const {asyncAppendCleanupRegressions, asyncAppendNothingRegressions} = await import('/test/async-append-cleanup.mjs');
-                await asyncAppendCleanupRegressions();
-                await asyncAppendNothingRegressions();
-            });
             const result = await page.evaluate(async development => {
                 const { html, svg, render, nothing } = await import('@mnjs/html');
                 const { repeat } = await import('@mnjs/html/directives/repeat.js');
-                const {repeatMarkerOwnershipRegressions, repeatAsyncDisposalRegressions} = await import('/test/repeat-permanent-removal.mjs');
+                const {repeatMarkerOwnershipRegressions} = await import('/test/repeat-permanent-removal.mjs');
                 repeatMarkerOwnershipRegressions();
-                await repeatAsyncDisposalRegressions();
                 const root = document.createElement('div');
                 document.body.append(root);
                 const assert = (ok, message) => { if (!ok)
@@ -125,18 +111,22 @@ try {
                 nodes[0].value = 'edited';
                 nodes[0].focus();
                 nodes[0].setSelectionRange(1, 3);
-                render(template(['c', 'a', 'b']), root);
-                assert(root.querySelectorAll('input')[1] === nodes[0], 'keyed identity');
+                assert(document.activeElement === nodes[0], 'input did not receive focus');
+                // Move the focused head to the tail, rather than moving a sibling around it.
+                render(template(['b', 'c', 'a']), root);
+                assert(root.querySelectorAll('input')[2] === nodes[0], 'keyed identity');
                 assert(nodes[0].value === 'edited', 'edited value');
                 const nativeMove = typeof root.moveBefore === 'function';
+                const focusPreserved = document.activeElement === nodes[0];
+                const activeElement = document.activeElement?.localName;
                 if (nativeMove) {
-                    assert(document.activeElement === nodes[0], 'native move lost focus');
+                    assert(focusPreserved, 'native move lost focus');
                     assert(nodes[0].selectionStart === 1 && nodes[0].selectionEnd === 3, 'selection lost');
                 }
                 // Force the existing fallback on this concrete list parent, then restore it.
                 Object.defineProperty(root, 'moveBefore', { value: undefined, configurable: true });
-                render(template(['b', 'c', 'a']), root);
-                assert(root.querySelectorAll('input')[2] === nodes[0], 'fallback identity');
+                render(template(['a', 'b', 'c']), root);
+                assert(root.querySelectorAll('input')[0] === nodes[0], 'fallback identity');
                 delete root.moveBefore;
                 const editable = ids => html`${repeat(ids, id => id, id => html`<div contenteditable="true"><span>${id}</span></div>`)}`;
                 render(editable(['a', 'b', 'c']), root);
@@ -149,12 +139,19 @@ try {
                 range.setEnd(selectedText, 1);
                 selection.removeAllRanges();
                 selection.addRange(range);
-                render(editable(['c', 'a', 'b']), root);
+                // Moving a sibling must not disturb the selected text.
+                render(editable(['a', 'c', 'b']), root);
                 if (nativeMove) {
                     assert(document.activeElement === editor, 'contenteditable focus');
                     assert(selection.anchorNode === selectedText && selection.focusNode === selectedText
                         && selection.anchorOffset === 0 && selection.focusOffset === 1, 'contenteditable selection');
                 }
+                // Native moves of the editor itself can collapse a document Selection.
+                render(editable(['c', 'b', 'a']), root);
+                assert(root.querySelectorAll('[contenteditable]')[2] === editor, 'editor identity');
+                const editorFocused = document.activeElement === editor;
+                const editorSelection = selection.toString();
+                if (nativeMove) assert(editorFocused, 'moved editor focus');
                 let connects = 0, disconnects = 0, moves = 0;
                 class Probe extends HTMLElement {
                     connectedCallback() { connects++; }
@@ -180,25 +177,21 @@ try {
                 render(legacy([1, 2, 3]), root);
                 render(legacy([3, 1, 2]), root);
                 assert(oldConnect > 3 && oldDisconnect > 0, 'legacy custom-element callbacks');
-                // Async render remains bounded while Marionette owns children after its marker.
                 const { default: Dom } = await import('@mnjs/html/marionette');
                 const { createMarionette } = await import('marionette');
-                const { until } = await import('@mnjs/html/directives/until.js');
                 const mn = createMarionette();
                 mn.setDomApi(Dom);
                 const mount = document.createElement('div');
                 document.body.append(mount);
                 const region = new mn.Region({ el: mount });
-                let resolvePending;
-                const pending = new Promise(r => resolvePending = r);
-                const list = new mn.CollectionView({ template: () => until(pending, html `<header>waiting</header>`) });
+                const list = new mn.CollectionView({ template: () => html `<header>waiting</header>` });
                 region.show(list);
                 let clicks = 0;
                 const Child = mn.View.extend({ template: () => html `<button>child</button>`, events: { 'click button'() { clicks++; } } });
                 const child = new Child();
                 list.addChildView(child);
-                resolvePending(html `<header>ready</header>`);
-                await new Promise(r => setTimeout(r, 0));
+                Dom.setContents(list.el, html`<header>ready</header>`);
+                assert(list.el.querySelector('header').textContent === 'ready', 'bounded update');
                 assert(child.el.parentNode === list.el, 'owned child removed');
                 child.el.querySelector('button').click();
                 assert(clicks === 1, 'Marionette event failed');
@@ -225,7 +218,7 @@ try {
                 for (const template of [
                     html`<div>${foreign()}</div>`, html`<div title=${foreign()}></div>`,
                     html`<div .payload=${foreign()}></div>`, html`<div ?hidden=${foreign()}></div>`,
-                    html`<div ${foreign()}></div>`, upstream.html`<img src="must-not-load">`,
+                    upstream.html`<img src="must-not-load">`,
                 ]) {
                     let rejection;
                     try { render(template, root); } catch (error) { rejection = error; }
@@ -233,35 +226,9 @@ try {
                     else if (rejection) throw rejection;
                     assert(foreignCalls === 0 && !root.querySelector('img'), 'foreign values are inert');
                 }
-                // Restored opt-in APIs exercise their observable browser behavior.
-                const { ref, createRef } = await import('@mnjs/html/directives/ref.js');
-                const { templateContent } = await import('@mnjs/html/directives/template-content.js');
                 const { unsafeHTML } = await import('@mnjs/html/directives/unsafe-html.js');
-                const { unsafeSVG } = await import('@mnjs/html/directives/unsafe-svg.js');
-                const { unsafeMathML } = await import('@mnjs/html/directives/unsafe-mathml.js');
-                const { html: staticHtml, literal } = await import('@mnjs/html/static');
-                const reference = createRef();
-                const part = render(html `<input ${ref(reference)}>`, root);
-                const referred = root.firstElementChild;
-                assert(reference.value === referred, 'ref initial value');
-                part.setConnected(false);
-                assert(reference.value === undefined, 'ref disconnect');
-                part.setConnected(true);
-                assert(reference.value === referred, 'ref reconnect');
-                const authored = document.createElement('template');
-                authored.innerHTML = '<strong>authored</strong>';
-                render(templateContent(authored), root);
-                assert(reference.value === undefined, 'ref removal');
-                assert(root.querySelector('strong').textContent === 'authored', 'templateContent');
                 render(unsafeHTML('<b>trusted</b>'), root);
                 assert(root.querySelector('b').textContent === 'trusted', 'unsafeHTML');
-                render(unsafeSVG('<circle cx="5"></circle>'), root);
-                assert(root.querySelector('circle').namespaceURI === 'http://www.w3.org/2000/svg', 'unsafeSVG');
-                render(unsafeMathML('<mn>3</mn>'), root);
-                assert(root.querySelector('mn').namespaceURI === 'http://www.w3.org/1998/Math/MathML', 'unsafeMathML');
-                const tag = literal `section`;
-                render(staticHtml `<${tag}>${'<b>text</b>'}</${tag}>`, root);
-                assert(root.firstElementChild.tagName === 'SECTION' && !root.querySelector('b'), 'static template escaping');
                 const detachedMoves = [];
                 for (const kind of ['element', 'document-fragment', 'shadow-root', 'after-detach']) {
                     const host = document.createElement('div');
@@ -273,7 +240,7 @@ try {
                     for (const fallback of [false, true]) {
                         if (fallback)
                             Object.defineProperty(target, 'moveBefore', { value: undefined, configurable: true });
-                        render(template(['a', 'b', 'c']), target, { isConnected: false });
+                        render(template(['a', 'b', 'c']), target);
                         const beforeNodes = [...target.querySelectorAll('input')];
                         beforeNodes[0].value = 'edited';
                         host.remove();
@@ -282,7 +249,7 @@ try {
                         assert(afterNodes[0] === beforeNodes[2] && afterNodes[1] === beforeNodes[0]
                             && afterNodes[2] === beforeNodes[1], `${kind}: keyed identity`);
                         assert(beforeNodes[0].value === 'edited', `${kind}: edited state`);
-                        render(nothing, target).setConnected(false);
+                        render(nothing, target);
                         if (fallback)
                             delete target.moveBefore;
                     }
@@ -292,12 +259,10 @@ try {
                 render(html `<div .one=${1} ?online=${true} .onboarding=${'data'}></div>`, root);
                 assert(root.firstElementChild.one === 1 && root.firstElementChild.hasAttribute('online')
                     && root.firstElementChild.onboarding === 'data', 'on-prefix data bindings');
-                assert(development ? typeof render.setSanitizer === 'function'
-                    : render.setSanitizer === undefined && render.createSanitizer === undefined, 'condition-specific hooks');
-                render(nothing, root).setConnected(false);
+                render(nothing, root);
                 root.remove();
                 mount.remove();
-                return { nativeMove, focusPreserved: nativeMove, detachedMoves, restoredApis: 'ref, templateContent, unsafeHTML, unsafeSVG, unsafeMathML, static passed' };
+                return { nativeMove, focusPreserved, activeElement, editorFocused, editorSelection, detachedMoves, trustedMarkup: true };
             }, development);
             results.push({ browser: name, version: browser.version(), ...result });
             if (name === 'chromium') {

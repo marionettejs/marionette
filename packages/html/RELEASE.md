@@ -1,6 +1,6 @@
 # Preparing an independent @mnjs/html release
 
-Version 1.0.0 is published on npm. These instructions govern subsequent
+Version 1.0.1 is published on npm. These instructions govern subsequent
 candidates; do not republish or overwrite that immutable version.
 
 This is an independently versioned package. The repository's coordinated core
@@ -55,7 +55,7 @@ Candidate checks alone do not establish registry content or publication success.
 
 ## Withdrawal / rollback limits
 
-Version 1.0.0 is an established release, but a rollback still needs compatibility
+Version 1.0.1 is an established release, but a rollback still needs compatibility
 verification for the consuming application. Do not promise rollback to an unknown version. npm versions are immutable in ordinary
 use; a defect may require a corrective version and application dependency rollback
 or version pin. Dist-tag moves/deprecation and any unpublish action require a

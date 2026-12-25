@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: BSD-3-Clause
  */
 
-import {nothing, Part} from '../renderer.js';
+import {nothing, Part, type DirectiveParent} from '../renderer.js';
 import {
   directive,
   Directive,
@@ -27,17 +27,17 @@ class Keyed<T> extends Directive {
 
   override update(part: Part, [k, v]: DirectiveParameters<this>) {
     if (k !== this.key) {
-      // Dispose the previous child value before committing its replacement.
-      // Child parts preserve this directive while disposing nested child values.
       if (part.type === PartType.CHILD) {
         setChildPartValue(part, nothing, this);
-      } else if (
-        part.type !== PartType.ELEMENT && part.strings !== undefined
-      ) {
-        // Invalidate only this interpolation; keep sibling values for noChange.
-        (part._$committedValue as unknown[])[this.__attributeIndex!] = resetInterpolation;
       } else {
-        setCommittedValue(part);
+        // A nested directive can memoize its input. Start it fresh for this key.
+        (this as DirectiveParent).__directives = undefined;
+        if (part.strings !== undefined) {
+          // Keep sibling values for noChange.
+          (part._$committedValue as unknown[])[this.__attributeIndex!] = resetInterpolation;
+        } else {
+          setCommittedValue(part);
+        }
       }
       this.key = k;
     }
@@ -50,10 +50,10 @@ interface KeyedFunc {
 }
 
 /**
- * Associates a renderable value with a unique key. When the key changes, the
- * previous child DOM is removed and disposed before rendering the next value,
- * even if that value is the same template. Attribute/property bindings instead
- * invalidate their committed value; they do not promise child-DOM disposal.
+ * Associates a renderable value with a unique key. A key change removes the
+ * previous child DOM before rendering the next value, even for the same template.
+ * In an attribute or property, it resets this expression's committed value and
+ * nested directive state while preserving sibling interpolations.
  *
  * This is useful for forcing re-renders of stateful components, or working
  * with code that expects new data to generate new HTML elements, such as some

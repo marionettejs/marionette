@@ -6,10 +6,9 @@
  */
 import {_ChildPart} from './renderer.js';
 
-// A weak key cannot retain a destroyed View. Each part owns only the range
-// between its markers, leaving Region/CollectionView children outside it alone.
+// Each element owns one bounded range. The weak key allows collection of
+// abandoned roots. Appended Region and CollectionView children stay outside it.
 const contents = new WeakMap<Element, _ChildPart>();
-const attached = new WeakSet<Element>();
 
 /** Commit a template through Marionette's DOM API, without a render wrapper. */
 export function setContents(el: Element, value: unknown): void {
@@ -18,35 +17,19 @@ export function setContents(el: Element, value: unknown): void {
     const start = el.ownerDocument.createComment('');
     const end = el.ownerDocument.createComment('');
     el.replaceChildren(start, end);
-    part = new _ChildPart(start, end, undefined, {
-      isConnected: attached.has(el),
-      renderBefore: end,
-    });
-    // Store before user directives run. If they throw, later notifications must
-    // still disconnect resources already created, with no rollback/retry layer.
+    part = new _ChildPart(start, end, undefined);
     contents.set(el, part);
   }
   part._$setValue(value);
 }
 
-export function notifyAttach(el: Element): void {
-  attached.add(el);
-  contents.get(el)?.setConnected(true);
-}
-
-export function notifyDetach(el: Element): void {
-  attached.delete(el);
-  contents.get(el)?.setConnected(false);
-}
-
 // Region clearing can remove renderer markers as well as ordinary contents.
 // Invalidate the part at that ownership boundary, not on every template update.
 function detachContents(el: Element): void {
-  contents.get(el)?.setConnected(false);
   contents.delete(el);
   el.replaceChildren();
 }
 
 /** Install with runtime.setDomApi(HtmlDomApi). Requires Marionette >= 5.0.1. */
-export const HtmlDomApi = {setContents, notifyAttach, notifyDetach, detachContents};
+export const HtmlDomApi = {setContents, detachContents};
 export default HtmlDomApi;
