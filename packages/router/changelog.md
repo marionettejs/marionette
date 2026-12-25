@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2
+
+> Back said “I’m here!” before we got there.
+
+- A pending `router.back()` now resolves to `false` when you call `router.stop()`
+  or `router.destroy()`, even if the driver finishes the trip later (#3915, #3971).
+
 ## 0.3.1
 
 > We told Santa the locale was optional. Then we made him put it in the address.
