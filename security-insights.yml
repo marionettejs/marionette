@@ -1,0 +1,75 @@
+header:
+  schema-version: 2.2.0
+  last-updated: '2026-12-26'
+  last-reviewed: '2026-12-26'
+  url: https://raw.githubusercontent.com/marionettejs/marionette/master/security-insights.yml
+
+project:
+  name: Marionette.js
+  homepage: https://marionettejs.com
+  administrators:
+    - name: Paul Falgout
+      social: https://github.com/paulfalgout
+      primary: true
+  documentation:
+    quickstart-guide: https://marionettejs.com/docs/quick-start/
+    design: https://github.com/marionettejs/marionette/blob/master/docs/architecture.md
+    release-process: https://github.com/marionettejs/marionette/blob/master/CONTRIBUTING.md#prepare-candidate-packages
+    support-policy: https://github.com/marionettejs/marionette/blob/master/SECURITY.md
+  repositories:
+    - name: Marionette
+      url: https://github.com/marionettejs/marionette
+      comment: Core framework and companion packages, including maintained v5 source and release history.
+  vulnerability-reporting:
+    reports-accepted: true
+    bug-bounty-available: false
+    policy: https://github.com/marionettejs/marionette/blob/master/SECURITY.md
+    comment: >
+      Maintainers welcome private vulnerability reports through GitHub Security
+      Advisories and coordinate fixes and disclosure with reporters.
+
+repository:
+  url: https://github.com/marionettejs/marionette
+  status: active
+  accepts-change-request: true
+  accepts-automated-change-request: true
+  core-team:
+    - name: Paul Falgout
+      social: https://github.com/paulfalgout
+      primary: true
+  license:
+    expression: MIT
+    url: https://github.com/marionettejs/marionette/blob/master/license.txt
+  documentation:
+    contributing-guide: https://github.com/marionettejs/marionette/blob/master/CONTRIBUTING.md
+    review-policy: https://github.com/marionettejs/marionette/blob/master/CONTRIBUTING.md#review
+    security-policy: https://github.com/marionettejs/marionette/blob/master/SECURITY.md
+  release:
+    automated-pipeline: true
+    changelog: https://github.com/marionettejs/marionette/blob/master/changelog.md
+    distribution-points:
+      - uri: https://www.npmjs.com/package/marionette
+        comment: Core framework releases.
+      - uri: https://github.com/marionettejs/marionette/releases
+        comment: Source releases and release notes.
+  security:
+    assessments:
+      self:
+        comment: >
+          Maintainers review changes against the documented public contracts and
+          release criteria. Automated tests, CodeQL analysis, Dependabot updates,
+          and exact-artifact release certification support that review.
+        evidence: https://github.com/marionettejs/marionette/blob/master/CONTRIBUTING.md
+    tools:
+      - name: CodeQL
+        type: SAST
+        rulesets:
+          - default
+        integration:
+          adhoc: true
+          ci: true
+          release: false
+        results: {}
+        comment: >
+          GitHub Actions runs JavaScript/TypeScript, Actions, and Python analysis
+          on pull requests and pushes to the default branch, and on a schedule.
