@@ -143,7 +143,7 @@ test('Claude Code and Cursor marketplace manifests share the portable plugin', a
 });
 
 test('plugin loader selects installed guidance without importing application code', async t => {
-  const { mkdtemp, mkdir, rm, writeFile, symlink } = await import('node:fs/promises');
+  const { mkdtemp, mkdir, rename, rm, writeFile, symlink } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { spawnSync } = await import('node:child_process');
   const root = await realpath(await mkdtemp(resolve(tmpdir(), 'marionette-plugin-')));
@@ -181,6 +181,24 @@ test('plugin loader selects installed guidance without importing application cod
   assert.doesNotMatch(JSON.parse(run().stdout).packages[0].guidance, /Use the installed v4 contracts/);
   await rm(legacy, { recursive: true });
   assert.deepEqual(JSON.parse(run().stdout).packages, []);
+
+  const skill = resolve(store, 'skills/marionette/SKILL.md');
+  const internal = resolve(store, 'instructions.md');
+  await rename(skill, internal);
+  await symlink(internal, skill);
+  const linked = JSON.parse(run('--package-root', store).stdout).packages[0];
+  assert.equal(linked.skillPath, skill, 'Keep scripts/docs.mjs next to the skill entry');
+  assert.equal(await realpath(linked.skillPath), internal);
+
+  await rm(skill);
+  const sibling = resolve(root, 'store/marionette-other.md');
+  await writeFile(sibling, 'Other fixture');
+  await symlink(sibling, skill);
+  const rejected = run('--package-root', store);
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /escapes package root/);
+  assert.equal(rejected.stdout, '');
+
   await rm(resolve(store, 'skills'), { recursive: true });
   assert.match(JSON.parse(run('--package-root', store).stdout).packages[0].guidance, /No packaged skill/);
   assert.equal(run('--unknown', store).status, 1);
@@ -229,8 +247,16 @@ test('plugin loader discovers installed companion contracts without runtime impo
     assert.equal(await readFile(companion.documentation[0], 'utf8'), `${name} ${version}: ${documentNames[0]}`);
   }
   await rm(resolve(root, 'store/@mnjs/router/DESIGN.md'));
-  assert.deepEqual(run().companionPackages[1].missingDocumentation, ['DESIGN.md']);
-  assert.deepEqual(run().companionPackages[1].documentation, [resolve(root, 'store/@mnjs/router/readme.md')]);
+  const partial = run().companionPackages[1];
+  assert.equal(partial.packageVersion, '0.1.0');
+  assert.deepEqual(partial.missingDocumentation, ['DESIGN.md']);
+  assert.deepEqual(partial.documentation, [resolve(root, 'store/@mnjs/router/readme.md')]);
+  assert.match(partial.guidance, /installed package.*exact source revision/);
+  await rm(resolve(root, 'store/@mnjs/router/readme.md'));
+  const missing = run().companionPackages[1];
+  assert.deepEqual(missing.documentation, []);
+  assert.deepEqual(missing.missingDocumentation, ['readme.md', 'DESIGN.md']);
+  assert.equal(missing.guidance, partial.guidance);
   await rm(resolve(app, 'node_modules/@mnjs/html'));
   assert.deepEqual(run().companionPackages.map(item => item.packageName), ['@mnjs/router', '@mnjs/formkit', '@mnjs/test']);
   await writeFile(resolve(root, 'store/@mnjs/router/package.json'), JSON.stringify({
@@ -259,10 +285,13 @@ test('optional companion failures preserve core discovery and reject escaping do
   await writeFile(resolve(router, 'package.json'), JSON.stringify({ name: '@mnjs/router', version: '0.1.0' }));
   await writeFile(resolve(router, 'readme.md'), 'Router guidance');
   await writeFile(resolve(router, 'DESIGN.md'), 'Router contracts');
-  const run = () => {
+  const lookup = () => {
     const result = spawnSync(process.execPath, [resolve(pluginSkill, 'scripts/locate.mjs'), '--project', root], { encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    const found = JSON.parse(result.stdout);
+    return JSON.parse(result.stdout);
+  };
+  const run = () => {
+    const found = lookup();
     assert.equal(found.packages[0].skillPath, resolve(core, 'skills/marionette/SKILL.md'));
     assert.equal(found.companionPackages[1].packageVersion, '0.1.0');
     const failed = found.companionPackages[0];
@@ -280,4 +309,16 @@ test('optional companion failures preserve core discovery and reject escaping do
   await rm(resolve(html, 'guide.md'));
   await mkdir(resolve(html, 'guide.md'));
   assert.match(run().error, /not a file: guide.md/);
+
+  const legacy = resolve(root, 'node_modules/backbone.marionette');
+  await mkdir(legacy);
+  await writeFile(resolve(legacy, 'package.json'), JSON.stringify({ name: 'backbone.marionette', version: '4.1.3' }));
+  const skill = resolve(core, 'skills/marionette/SKILL.md');
+  await rm(skill);
+  await symlink(resolve(root, 'outside.md'), skill);
+  const mixed = lookup();
+  assert.equal(mixed.packages[0].skillPath, undefined);
+  assert.match(mixed.packages[0].guidance, /exact source revision/);
+  assert.match(mixed.packages[1].guidance, /v4 contracts/);
+  assert.equal(mixed.companionPackages[1].documentation[0], resolve(router, 'readme.md'));
 });
