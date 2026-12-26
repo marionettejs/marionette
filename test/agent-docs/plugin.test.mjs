@@ -143,7 +143,7 @@ test('Claude Code and Cursor marketplace manifests share the portable plugin', a
 });
 
 test('plugin loader selects installed guidance without importing application code', async t => {
-  const { mkdtemp, mkdir, rm, writeFile, symlink } = await import('node:fs/promises');
+  const { mkdtemp, mkdir, rename, rm, writeFile, symlink } = await import('node:fs/promises');
   const { tmpdir } = await import('node:os');
   const { spawnSync } = await import('node:child_process');
   const root = await realpath(await mkdtemp(resolve(tmpdir(), 'marionette-plugin-')));
@@ -181,6 +181,22 @@ test('plugin loader selects installed guidance without importing application cod
   assert.doesNotMatch(JSON.parse(run().stdout).packages[0].guidance, /Use the installed v4 contracts/);
   await rm(legacy, { recursive: true });
   assert.deepEqual(JSON.parse(run().stdout).packages, []);
+
+  const skill = resolve(store, 'skills/marionette/SKILL.md');
+  const internal = resolve(store, 'instructions.md');
+  await rename(skill, internal);
+  await symlink(internal, skill);
+  assert.equal(JSON.parse(run('--package-root', store).stdout).packages[0].skillPath, internal);
+
+  await rm(skill);
+  const sibling = resolve(root, 'store/marionette-other.md');
+  await writeFile(sibling, 'Other fixture');
+  await symlink(sibling, skill);
+  const rejected = run('--package-root', store);
+  assert.equal(rejected.status, 1);
+  assert.match(rejected.stderr, /escapes package root/);
+  assert.equal(rejected.stdout, '');
+
   await rm(resolve(store, 'skills'), { recursive: true });
   assert.match(JSON.parse(run('--package-root', store).stdout).packages[0].guidance, /No packaged skill/);
   assert.equal(run('--unknown', store).status, 1);
@@ -229,8 +245,16 @@ test('plugin loader discovers installed companion contracts without runtime impo
     assert.equal(await readFile(companion.documentation[0], 'utf8'), `${name} ${version}: ${documentNames[0]}`);
   }
   await rm(resolve(root, 'store/@mnjs/router/DESIGN.md'));
-  assert.deepEqual(run().companionPackages[1].missingDocumentation, ['DESIGN.md']);
-  assert.deepEqual(run().companionPackages[1].documentation, [resolve(root, 'store/@mnjs/router/readme.md')]);
+  const partial = run().companionPackages[1];
+  assert.equal(partial.packageVersion, '0.1.0');
+  assert.deepEqual(partial.missingDocumentation, ['DESIGN.md']);
+  assert.deepEqual(partial.documentation, [resolve(root, 'store/@mnjs/router/readme.md')]);
+  assert.match(partial.guidance, /installed package.*exact source revision/);
+  await rm(resolve(root, 'store/@mnjs/router/readme.md'));
+  const missing = run().companionPackages[1];
+  assert.deepEqual(missing.documentation, []);
+  assert.deepEqual(missing.missingDocumentation, ['readme.md', 'DESIGN.md']);
+  assert.equal(missing.guidance, partial.guidance);
   await rm(resolve(app, 'node_modules/@mnjs/html'));
   assert.deepEqual(run().companionPackages.map(item => item.packageName), ['@mnjs/router', '@mnjs/formkit', '@mnjs/test']);
   await writeFile(resolve(root, 'store/@mnjs/router/package.json'), JSON.stringify({

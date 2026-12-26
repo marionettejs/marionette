@@ -9,6 +9,15 @@ const companionDocs = {
   '@mnjs/test': ['guide.md', 'readme.md'],
 };
 
+async function resolveDocument(packageRoot, file) {
+  const path = await realpath(resolve(packageRoot, file));
+  const local = relative(packageRoot, path);
+  if (local === '..' || local.startsWith(`..${sep}`) || isAbsolute(local)) {
+    throw new Error(`Documentation escapes package root: ${file}`);
+  }
+  return path;
+}
+
 async function findCompanions(project) {
   const require = createRequire(resolve(project, 'package.json'));
   const companions = [];
@@ -32,11 +41,7 @@ async function findCompanions(project) {
       const missingDocumentation = [];
       for (const file of files) {
         try {
-          const path = await realpath(resolve(packageRoot, file));
-          const local = relative(packageRoot, path);
-          if (local === '..' || local.startsWith(`..${sep}`) || isAbsolute(local)) {
-            throw new Error(`Documentation escapes package root: ${file}`);
-          }
+          const path = await resolveDocument(packageRoot, file);
           if (!(await stat(path)).isFile()) { throw new Error(`Documentation is not a file: ${file}`); }
           documentation.push(path);
         } catch (error) {
@@ -44,8 +49,12 @@ async function findCompanions(project) {
           missingDocumentation.push(file);
         }
       }
-      companions.push({ packageName: name, packageVersion: metadata.version, packageRoot,
-        documentation, missingDocumentation });
+      const companion = { packageName: name, packageVersion: metadata.version, packageRoot,
+        documentation, missingDocumentation };
+      if (missingDocumentation.length) {
+        companion.guidance = 'For missing guides, inspect the installed package or use the exact source revision for this companion version.';
+      }
+      companions.push(companion);
     } catch (error) {
       companions.push({ packageName: name,
         guidance: 'Companion documentation lookup failed. Inspect this installed package before using its guidance; core and other companion results remain available.',
@@ -90,8 +99,8 @@ async function main() {
         `Use documentation for backbone.marionette ${metadata.version}; the v4-to-v5 guide does not cover this release.`;
       return { ...result, guidance };
     }
-    const skillPath = resolve(packageRoot, 'skills/marionette/SKILL.md');
     try {
+      const skillPath = await resolveDocument(packageRoot, 'skills/marionette/SKILL.md');
       if (!(await stat(skillPath)).isFile()) { throw new Error('Installed skill is not a file.'); }
       return { ...result, skillPath };
     } catch (error) {
