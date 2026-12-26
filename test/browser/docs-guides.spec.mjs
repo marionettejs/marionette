@@ -99,6 +99,35 @@ test('Documented draft save preserves input through failure and retry', async({ 
   assert.deepEqual(errors, []);
 });
 
+test('Documented save commits the submitted title without replacing a newer edit', async({ page }) => {
+  const first = Promise.withResolvers();
+  const titles = [];
+  await page.route('**/api/titles/1', async route => {
+    const { title } = route.request().postDataJSON();
+    titles.push(title);
+    if (titles.length === 1) { await first.promise; }
+    await route.fulfill({ json: { title: title.toUpperCase() } });
+  });
+  await loadGuide(page, 'local-editing', 'savedTitle', 2);
+  const input = page.getByRole('textbox', { name: 'Title' });
+  await input.fill('Plan');
+  await input.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Saving…');
+  await input.press('ArrowLeft');
+  await input.press('i');
+  first.resolve();
+  await expect(page.getByRole('button', { name: 'Save' })).toHaveAttribute('aria-disabled', 'false');
+  assert.equal(await page.evaluate(() => window.guide.savedTitle.get('title')), 'PLAN');
+  await expect(input).toHaveValue('Plain');
+  await expect(input).toBeFocused();
+  assert.equal(await input.evaluate(el => el.selectionStart), 4);
+  await expect(page.getByRole('status')).toHaveText('Earlier title saved. Newer edits are still unsaved.');
+  await input.press('Enter');
+  await expect(page.getByRole('status')).toHaveText('Saved.');
+  await expect(input).toHaveValue('PLAIN');
+  assert.deepEqual(titles, ['Plan', 'Plain']);
+});
+
 test('Documented draft teardown aborts a pending browser save', async({ page }) => {
   let pending;
   let requests = 0;
@@ -108,7 +137,7 @@ test('Documented draft teardown aborts a pending browser save', async({ page }) 
   await input.fill('Unfinished draft');
   await input.press('Enter');
   await expect(page.getByRole('status')).toHaveText('Saving…');
-  await expect(input).toHaveAttribute('readonly', '');
+  await expect(input).toBeEditable();
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveAttribute('aria-disabled', 'true');
   await expect(input).toBeFocused();
   await input.press('Enter');
