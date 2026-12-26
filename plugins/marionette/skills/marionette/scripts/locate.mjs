@@ -100,11 +100,15 @@ async function main() {
       return { ...result, guidance };
     }
     try {
-      const skillPath = await resolveDocument(packageRoot, 'skills/marionette/SKILL.md');
-      if (!(await stat(skillPath)).isFile()) { throw new Error('Installed skill is not a file.'); }
-      return { ...result, skillPath };
+      const file = 'skills/marionette/SKILL.md';
+      const target = await resolveDocument(packageRoot, file);
+      if (!(await stat(target)).isFile()) { throw new Error('Installed skill is not a file.'); }
+      return { ...result, skillPath: resolve(packageRoot, file) };
     } catch (error) {
-      if (error.code !== 'ENOENT') { throw error; }
+      if (error.code !== 'ENOENT') {
+        if (args[0] === '--package-root') { throw error; }
+        return { ...result, guidance: 'Installed skill lookup failed. Use this release’s documentation or its exact source revision.' };
+      }
       return { ...result, guidance: 'No packaged skill at skills/marionette/SKILL.md. Read this release’s documentation or obtain its exact source revision; do not substitute current repository instructions.' };
     }
   }));
