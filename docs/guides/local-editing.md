@@ -82,9 +82,9 @@ const DraftEditor = View.extend({
   templateContext() { return this.getState().toObject(); },
   template: ({ draftTitle, saving, status, error }) => html`
     <form>
-      <label>Title <input class="title" .value=${live(draftTitle)} ?readonly=${saving}></label>
+      <label>Title <input class="title" .value=${live(draftTitle)}></label>
       <button type="submit" aria-disabled=${saving ? 'true' : 'false'}>Save</button>
-      <p role="status">${status}</p>
+      <p role="status">${saving ? 'Saving…' : status}</p>
       <p role="alert">${error}</p>
     </form>
   `,
@@ -92,19 +92,19 @@ const DraftEditor = View.extend({
   events: { 'input @ui.title': 'editDraft', 'submit form': 'save' },
   editDraft() {
     const state = this.getState();
-    if (state.get('saving')) return;
     state.set({ draftTitle: this.getUI('title')[0].value, status: '' });
   },
   async save(event) {
     event?.preventDefault();
     const state = this.getState();
     if (this.isDestroyed() || state.get('saving')) return false;
+    const submitted = state.get('draftTitle');
     const request = new AbortController();
     this.saveRequest = request;
-    state.set({ saving: true, status: 'Saving…', error: '' });
+    state.set({ saving: true, error: '' });
     let title;
     try {
-      title = await saveTitle(this.model.get('id'), state.get('draftTitle'), request.signal);
+      title = await saveTitle(this.model.get('id'), submitted, request.signal);
     } catch {
       if (this.saveRequest !== request || this.isDestroyed()) return false;
       this.saveRequest = undefined;
@@ -114,7 +114,12 @@ const DraftEditor = View.extend({
     if (this.saveRequest !== request || this.isDestroyed()) return false;
     this.saveRequest = undefined;
     this.model.set('title', title);
-    state.set({ draftTitle: title, saving: false, status: 'Saved.' });
+    const draft = state.get('draftTitle');
+    if (draft === submitted || draft === title) {
+      state.set({ draftTitle: title, saving: false, status: 'Saved.' });
+    } else {
+      state.set({ saving: false, status: 'Earlier title saved. Newer edits are still unsaved.' });
+    }
     return true;
   },
   onBeforeDestroy() {
@@ -132,7 +137,9 @@ const draftEditor = new DraftEditor({ model: savedTitle });
 draftRegion.show(draftEditor);
 ```
 
-Typing changes only the draft. During Save the input is read-only, and repeated submissions are ignored. The button stays focusable, with `aria-disabled` announcing its pending state. Failure preserves the draft, input nodes, and supplied Model so the user can retry. Success commits the API's accepted title and displays it in the input. External Model changes do not overwrite an open draft; this example starts a new draft when a new editor is created.
+To let people keep typing during Save, guard duplicate submissions in `save` and leave `editDraft` active. Capture the submitted text before the request. On success, update the supplied Model with the accepted title. If the draft still matches what you sent, show the server’s normalized text. Ask for another save only when the newer draft differs from the accepted title.
+
+The Save button stays focusable with `aria-disabled` while the request runs. Failure leaves the latest draft available for retry. External Model changes leave an open draft alone.
 
 `draftRegion.empty()` destroys the editor and its owned state while leaving `savedTitle` alive. Every asynchronous completion checks that it still belongs to the live editor, including transports that ignore abort. Cancellation prevents a late result from changing local state; it does not guarantee that the server undoes a save. Destroy the Region and remove the mount when their owner finishes.
 
@@ -140,4 +147,4 @@ Typing changes only the draft. During Save the input is read-only, and repeated 
 
 Type into the input and verify the preview updates without losing focus. Update the Model externally and verify both elements change. Empty the Region, change the Model again, and verify the removed editor no longer reacts. See [tooling](../tooling.md) for package checks and debugging.
 
-For the draft example, type and verify `savedTitle` stays unchanged until Save succeeds. Fail a request, then retry the same draft. Close the editor during Save and verify a late response cannot update the supplied Model or detached input.
+Save `Plan`, then insert an `i` before the final `n` while the request is pending. If the API returns `PLAN`, verify `savedTitle` now holds `PLAN` while the input still reads `Plain` with the caret after the `i`. Save again and check that the request sends `Plain`. Also try a failure and retry, then close the editor during Save and verify a late response cannot update the supplied Model or detached input.

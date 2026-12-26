@@ -311,6 +311,10 @@
     },
     {
       "file": "docs-guides.spec.mjs",
+      "title": "Documented save commits the submitted title without replacing a newer edit"
+    },
+    {
+      "file": "docs-guides.spec.mjs",
       "title": "Documented draft teardown aborts a pending browser save"
     },
     {

@@ -17,6 +17,9 @@ test('count wins in place and keep the input ready for the next one', async t =>
   await import('../src/main.js');
 
   const input = document.querySelector('input');
+  assert.ok(input, document.querySelector('#app')?.textContent === '[object Object]' ?
+    'Check setDomApi(HtmlDomApi) in src/main.js before mounting the board.' :
+    'Expected the entry form to render an input.');
   const button = document.querySelector('button');
   const latest = document.querySelector('[role=status]');
   let submission;
