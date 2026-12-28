@@ -68,7 +68,7 @@ The outer Region owns CatalogView; its named Region owns ItemList; the list owns
 
 The notes fields are temporary DOM input. Sorting moves the existing rows; filtering detaches excluded rows and retains their Views and input values. Returning a row preserves its nodes, but leaving the document can lose focus. When a filter hides the focused row, choose a focus destination such as the filter control. See [accessibility and rendering](accessibility-rendering.md).
 
-If an editor saves on `blur`, a history change that hides its row can trigger `blur` during filtering while `isAttached()` still returns true. With default monitoring, ignore `blur` only between the row’s [`onBeforeDetach` and `onDetach`](../api/view.md#lifecycle-hooks-and-events) hooks to preserve the draft. Clicking a filter control can move focus before filtering starts.
+When a history change hides a focused row, `blur` can fire during filtering while `isAttached()` is still true. With default monitoring, ignore `blur` saves only while filtering temporarily detaches that row (between [`onBeforeDetach` and `onDetach`](../api/view.md#lifecycle-hooks-and-events)). Handle any required teardown saves explicitly. Clicking a filter control can move focus before filtering starts.
 
 ## Update without rebuilding everything
 
