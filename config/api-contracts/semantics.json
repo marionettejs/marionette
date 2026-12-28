@@ -3897,6 +3897,13 @@
             "subscribe",
             "disposeOwned"
           ]
+        },
+        {
+          "file": "docs/api/providers/data.md",
+          "heading": "Read an immutable store by ID",
+          "exports": [
+            "DataApi"
+          ]
         }
       ],
       "tests": [
@@ -3918,8 +3925,7 @@
         }
       ],
       "documentation": {
-        "status": "partial",
-        "reason": "Provider ownership, opaque references and renderer-dependent retention are documented. A complete custom immutable-store integration demonstrating notification translation and retained DOM is still absent; the existing unit test is evidence of feasibility, not a consumer recipe."
+        "status": "documented"
       }
     },
     {

@@ -2,6 +2,8 @@
 
 Upgrade one application and its messaging participants together. Start from a working v4 application with checks for its important interactions, then change installation and integration setup before changing feature ownership. This guide covers common v4 application code; custom providers and low-level overrides should also be checked against their [reference contracts](../api.md).
 
+For earlier versions, see the archived [v2 to v3 guide](https://github.com/marionettejs/marionette/blob/v4.1.3/docs/upgrade-v2-v3.md) for the move from `ItemView` and `LayoutView` to `View`, and the [v3 to v4 guide](https://github.com/marionettejs/marionette/blob/v4.1.3/docs/upgrade-v3-v4.md) for the removal of `TemplateCache`.
+
 For an agent-assisted upgrade, give the agent this guide and the
 [agent entrypoint](../agents.md), plus the application's entrypoint and existing
 behavior checks. Have it inspect the installed package's docs, migrate one

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "authority": "authored TypeScript and explicit public behavioral evidence",
-  "semanticsSha256": "aba585647b171ba55553a4840a3508069e1fb7fa5dae4c85e945695646d3996f",
+  "semanticsSha256": "d0739680e087863159aecd9e78ef949c27b281dc174055b7e2c9fe98e0563a9d",
   "entrypoints": [
     {
       "name": "marionette",
@@ -11194,8 +11194,7 @@
     },
     {
       "id": "provider.custom-state-consumers",
-      "status": "partial",
-      "reason": "Provider ownership, opaque references and renderer-dependent retention are documented. A complete custom immutable-store integration demonstrating notification translation and retained DOM is still absent; the existing unit test is evidence of feasibility, not a consumer recipe.",
+      "status": "documented",
       "docs": [
         {
           "file": "docs/api/providers/data.md",
@@ -11218,6 +11217,13 @@
           "members": [
             "subscribe",
             "disposeOwned"
+          ]
+        },
+        {
+          "file": "docs/api/providers/data.md",
+          "heading": "Read an immutable store by ID",
+          "exports": [
+            "DataApi"
           ]
         }
       ]
@@ -12677,7 +12683,7 @@
     "docs/api/collection-view.md": "93f9df13e8ae3c0d0e27aea87b351bbc43a862fc24301402bf9b3ab25140bac8",
     "docs/api/errors.md": "4f6c7e263759b1580fde53db92d20ad10592892ca2e55336a980162db8e7da6a",
     "docs/api/mnobject.md": "89cfe4ac212de4ac5fd966cb427c1391749a2be623ccc9b6f16bb4c3497313bc",
-    "docs/api/providers/data.md": "da9d70dbbc9750b0187640ea84f4a0280cdcf13b718b2ca32fe76efd709b7d38",
+    "docs/api/providers/data.md": "4c1b7379ffb664d0312458e5c476d2e27c5f94973e532c2f8b9331283d70890a",
     "docs/api/providers/dom.md": "9a4d611a425e5cb284fc997615e19b192832bfe9eb24285c1ce3ba9123e6dc5b",
     "docs/api/region.md": "23dd095c79de0994259d6d7cd923a3fa2930d6e77107da5729912bb301f997b7",
     "docs/api/runtime.md": "320c7e34f9fef2d8567181e8c718c452ec81e06f97ecbfc591f35ac5240312f3",
