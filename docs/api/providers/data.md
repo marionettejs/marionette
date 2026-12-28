@@ -89,6 +89,59 @@ Keep model or actor events separate from collection notifications. A retained ob
 
 A custom provider may use stable opaque references, such as entity IDs, and read their current attributes from an immutable store. Keeping those references stable allows existing Views to react through source events; retaining a View does not itself preserve its input nodes or drafts. DOM retention depends on that View's renderer and update strategy.
 
+## Read an immutable store by ID
+
+A ticket's status can change while someone types a note. Give the View a stable
+ticket ID as its `model`. This class-scoped DataApi reads the latest snapshot
+and translates a replaced ticket into a `change` event for that ID. The store
+keeps a fixed set of IDs and reuses unchanged records.
+
+```js
+import { Region, View } from 'marionette';
+import { html } from '@mnjs/html';
+import HtmlDomApi from '@mnjs/html/marionette';
+
+let tickets = { a: { status: 'Open' }, b: { status: 'Open' } };
+const listeners = new Set();
+
+function publish(next) {
+  const previous = tickets;
+  tickets = next;
+  for (const notify of listeners) notify(next, previous);
+}
+
+const Ticket = View.extend({
+  modelEvents: { change: 'render' },
+  template: ({ status }) => html`
+    <span>${status}</span>
+    <label>Note <input></label>
+  `,
+}).setDomApi(HtmlDomApi).setDataApi({
+  serialize(id) { return tickets[id]; },
+  subscribe(id, name, callback, context) {
+    if (name !== 'change') throw new Error(`Unknown ticket event: ${name}`);
+    const notify = (next, previous) => {
+      if (next[id] !== previous[id]) callback.call(context, id);
+    };
+    listeners.add(notify);
+    return () => { listeners.delete(notify); };
+  },
+});
+
+const host = document.body.appendChild(document.createElement('section'));
+const region = new Region({ el: host });
+const ticket = new Ticket({ model: 'a' });
+region.show(ticket);
+publish({ ...tickets, a: { status: 'Assigned' } });
+// When the editor closes, call region.destroy() to release its subscription.
+```
+
+Publishing another ticket leaves this View alone. When ticket A changes,
+`@mnjs/html` updates the status in the same template and leaves the unbound
+input in place. The draft lives in that input and ends with the View. To
+keep a draft across View replacement, [borrow state](../shared/state.md#create-or-supply-state)
+from a longer-lived owner and explicitly read and update it.
+
 ## StateApi
 
 | Method | Contract |
@@ -98,7 +151,7 @@ A custom provider may use stable opaque references, such as entity IDs, and read
 
 The default `StateApi.subscribe` always throws `MN0037`; configure a compatible provider before using `stateEvents`. The default has no `disposeOwned`. Plain default state can still be read and changed without declarative observation.
 
-State returned by `createState` is owned; constructor/prototype `state` is borrowed. Disposal is never called for borrowed state. Unrequested lazy state is not created just to destroy it. Application start/stop/restart retain state, and Marionette gates Application `stateEvents` by activity; the provider does not implement that gate. Other state owners observe throughout their live lifetime. See the shared [state reference](../shared/state.md) for owner methods and lifecycle.
+State returned by `createState` is owned; constructor/prototype `state` is borrowed. When you pass a Model as `state`, `getState()` returns that Model without calling `createState`. Reserve the factory for creating a fallback when no state is supplied. Disposal is never called for borrowed state. Unrequested lazy state is not created just to destroy it. Application start/stop/restart retain state, and Marionette gates Application `stateEvents` by activity; the provider does not implement that gate. Other state owners observe throughout their live lifetime. See the shared [state reference](../shared/state.md) for owner methods and lifecycle.
 
 Do not use `disposeOwned` to issue server deletion or dispose resources owned elsewhere. It is a local ownership boundary. It is not awaited. DataApi and StateApi can share subscription code while retaining different disposal responsibilities.
 

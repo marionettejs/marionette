@@ -58,4 +58,4 @@ Class pages link to the relevant [shared configuration contracts](api/shared/vie
 
 For a first runnable result, use the [quick start](quick-start.md). For composition guidance, see [architecture](architecture.md).
 
-Detailed coverage still pending: a complete custom immutable-store integration. The [provider contracts](api/providers/data.md) describe the integration boundary. Application lifecycle details include [destination binding order](api/application.md#destination-binding-order) and [restart from start completion](api/application.md#restart-from-start-completion).
+The [immutable store example](api/providers/data.md#read-an-immutable-store-by-id) shows how to refresh a ticket without replacing its draft input. Application lifecycle details include [destination binding order](api/application.md#destination-binding-order) and [restart from start completion](api/application.md#restart-from-start-completion).

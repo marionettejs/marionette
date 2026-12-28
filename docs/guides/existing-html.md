@@ -11,7 +11,8 @@ Start with this HTML:
 </section>
 ```
 
-Run this module through your bundler after the markup is available. A native browser module script needs an import map to resolve the bare package import:
+Run this module after the markup is available. Use your bundler or the
+[import map below](#use-an-import-map-without-a-bundler).
 
 ```js
 import { View } from 'marionette';
@@ -33,6 +34,31 @@ const details = new DetailsView({ el: document.querySelector('#details') });
 `el` takes the actual DOM element. Construction binds the existing controls without replacing them. Because this root already has content and is in the document, `details.isRendered()` and `details.isAttached()` are true immediately. Construction does not emit render or attach events: perform any initial enhancement directly in `initialize`, rather than waiting for `onRender` or `onAttach`.
 
 There is no `render()` call here. With `template: false`, calling it later also preserves the markup and emits no render event. The View can still own [named Regions](../api/view.md#named-regions) and display managed children inside them without rendering the parent.
+
+## Use an import map without a bundler
+
+Save the JavaScript above as `main.js`. Serve the page, `/main.js` and the
+three ES modules below from the same HTTP origin. Serve the JavaScript files
+as `text/javascript`. For these paths, copy just the listed files from
+`marionette`, `@mnjs/radio` and `@mnjs/utils` (all `5.3.0`) into your public
+directory, keeping the package names and `dist` paths shown. Installing the
+packages alone does not create these URLs.
+
+Place these scripts after the markup. The import map must come before the
+module script so the browser can resolve both `marionette` and its dependencies.
+
+```text
+<script type="importmap">
+{
+  "imports": {
+    "marionette": "/marionette/dist/marionette.js",
+    "@mnjs/radio": "/@mnjs/radio/dist/index.js",
+    "@mnjs/utils": "/@mnjs/utils/dist/index.js"
+  }
+}
+</script>
+<script type="module" src="/main.js"></script>
+```
 
 ## Own the adopted element
 

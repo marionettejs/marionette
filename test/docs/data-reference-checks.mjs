@@ -46,6 +46,35 @@ assert.equal(renders, 5);
 shared.destroy();
 replacement.destroy();
 `,
+  'api-providers-data-3': `
+const status = view => view.el.querySelector('span').textContent;
+assert.equal(status(ticket), 'Assigned');
+const peer = new Ticket({ model: 'a' }).render();
+const input = ticket.el.querySelector('input');
+input.value = 'local draft';
+input.focus();
+input.setSelectionRange(2, 5);
+let renders = 0;
+ticket.on('render', () => renders++);
+publish({ ...tickets, b: { status: 'Closed' } });
+assert.equal(renders, 0);
+publish({ ...tickets, a: { status: 'Resolved' } });
+assert.equal(renders, 1);
+assert.equal(status(ticket), 'Resolved');
+assert.equal(status(peer), 'Resolved');
+assert.equal(ticket.el.querySelector('input'), input);
+assert.equal(document.activeElement, input);
+assert.equal(input.value, 'local draft');
+assert.deepEqual([input.selectionStart, input.selectionEnd], [2, 5]);
+region.destroy();
+assert.equal(ticket.isDestroyed(), true);
+assert.equal(listeners.size, 1);
+publish({ ...tickets, a: { status: 'Reopened' } });
+assert.equal(status(peer), 'Reopened');
+peer.destroy();
+assert.equal(listeners.size, 0);
+host.remove();
+`,
   'packages-data-1': `
 assert.deepEqual(changes, ['dark', 'system']);
 assert.deepEqual(preferences.toObject(), { compact: false, theme: 'system' });

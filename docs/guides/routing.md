@@ -30,6 +30,11 @@ children it owns. Choose the entry that matches the work:
 - **`handler`** accepts a callback or the name of a method on the current owner.
   Use it when the owner shows a View itself or coordinates route-specific work.
 
+When `mount` or `select` starts a child, `options.region` is reserved for the
+placement Region. If the path has a `:region` parameter, read
+`match.params.region` in `childRouteOptions(match)` and pass it under a
+different name, for example `{ regionCode: match.params.region }`.
+
 Keep required data loading in `prepareStart`, apply the prepared result in
 `onStart`, and let Views and Regions own displayed content. A nested URL alone
 does not establish Application ownership.

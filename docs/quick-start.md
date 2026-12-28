@@ -20,6 +20,12 @@ To build a single View by hand instead, follow the steps below.
 
 Use matching versions of `marionette`, `@mnjs/utils`, and `@mnjs/radio` to preserve their shared runtime identity. Optional Data has a nonoptional Utils peer `^5.0.1`; Adapters supports core `^5.0.1`. Neither requires an identical package version. Keep one shared Utils instance across core, Radio, and Data. Pin the selected versions explicitly for reproducible installs. The independently versioned renderer below does not need `@mnjs/adapters`.
 
+Use ES modules for new applications. In tools that honor the `marionette`
+package’s `exports`, `import` selects the ES module (ESM) and `require()`
+selects CommonJS. The `browser` field points to the UMD build. If an older
+bundler reports a parse error, check which file it resolved and whether its
+parser supports the syntax in that file.
+
 ## Create the project
 
 For a greenfield project with no stack chosen, this is the recommended Vite and `@mnjs/html`
