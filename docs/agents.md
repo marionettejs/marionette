@@ -100,6 +100,12 @@ With [@mnjs/data](packages/data.md#collection-events), reserve `add`, `remove`, 
 
 Use Application for coordinated readiness/lifetime, not merely because a request or URL exists. [Architecture](architecture.md#choose-what-survives-an-operation) distinguishes stop, restart, destruction and later work; [local requests](guides/async-requests.md) covers ongoing races/retry. Keep local editing in its View when appropriate. Verify the changed interaction and teardown, distinguishing executed checks from source inspection.
 
+When a bug report describes several symptoms and evidence is available, consider adding this instruction to the task.
+
+> Check each distinct reported behavior before changing production code. If every condition is already correct, resolving the report without modifying production code is a successful outcome. Otherwise, repair the confirmed unmet conditions and preserve the working behavior.
+
+If reproduction is blocked, state what the evidence shows and what remains unverified. After fixing confirmed issues, rerun the relevant checks.
+
 ## Project skill
 
 Run this command from the repository root.
