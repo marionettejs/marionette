@@ -27,6 +27,146 @@ describe('Region lifecycle contract', function() {
     region = new Region({ el: '#region' });
   });
 
+  it.each([
+    ['destroy', false],
+    ['destroy', true],
+    ['detach', true]
+  ])('skips insertion after %s during before:attach (replaceElement: %s)', function(action, replaceElement) {
+    const view = new TestView();
+    const attached = vi.fn();
+    const shown = vi.fn();
+    region.show(new TestView());
+    const placeholder = region.el;
+    region.on('show', shown);
+    view.onBeforeAttach = () => {
+      if (action === 'detach') { region.detachView(); } else { view.destroy(); }
+    };
+    view.onAttach = attached;
+
+    expect(region.show(view, { replaceElement })).to.equal(region);
+
+    expect(view.isDestroyed()).toBe(action === 'destroy');
+    expect(view.isAttached()).toBe(false);
+    expect(view.el.isConnected).toBe(false);
+    expect(attached).not.toHaveBeenCalled();
+    expect(shown).not.toHaveBeenCalled();
+    expect(region.hasView()).toBe(false);
+    expect(region.isSwappingView()).toBe(false);
+    expect(region.isReplaced()).toBe(false);
+    expect(placeholder.isConnected).toBe(true);
+    view.destroy();
+    region.destroy();
+  });
+
+  it('announces only the replacement when attach changes the current View', function() {
+    const preview = new TestView();
+    const next = new TestView();
+    const shown = [];
+    region.on('show', (owner, view) => shown.push(view));
+    preview.onAttach = () => region.show(next);
+
+    region.show(preview);
+
+    expect(shown).to.deep.equal([next]);
+    expect(region.currentView).to.equal(next);
+    expect(region.el.firstChild).to.equal(next.el);
+    expect(preview.isDestroyed()).toBe(true);
+    region.destroy();
+  });
+
+  it.each(['detach', 'destroy', 'replace'])('respects %s during render before replacing a placeholder', function(action) {
+    const placeholder = document.querySelector('#region');
+    const view = new TestView();
+    const fallback = new TestView();
+    const shown = [];
+    const attached = vi.fn();
+    region.on('show', (owner, child) => shown.push(child));
+    view.on('attach', attached);
+    view.onRender = vi.fn(() => {
+      if (action === 'detach') { region.detachView(); }
+      if (action === 'destroy') { view.destroy(); }
+      if (action === 'replace') { region.show(fallback); }
+    });
+
+    expect(region.show(view, { replaceElement: true })).to.equal(region);
+    expect(attached).not.toHaveBeenCalled();
+    expect(view.el.isConnected).toBe(false);
+    expect(view.isAttached()).toBe(false);
+    expect(view.isDestroyed()).toBe(action !== 'detach');
+    expect(view.isRendered()).toBe(action === 'detach');
+    expect(region.currentView).to.equal(action === 'replace' ? fallback : undefined);
+    expect(shown).to.deep.equal(action === 'replace' ? [fallback] : []);
+    expect(placeholder.isConnected).toBe(true);
+    expect(region.isSwappingView()).toBe(false);
+    if (action === 'detach') {
+      region.show(view);
+      expect(view.onRender).toHaveBeenCalledTimes(1);
+      expect(attached).toHaveBeenCalledTimes(1);
+      expect(shown).to.deep.equal([view]);
+    }
+    region.destroy();
+    fallback.destroy();
+  });
+
+  it('leaves a View transferred during render in its new Region with monitoring off', function() {
+    const other = new Region({ el: document.body.appendChild(document.createElement('aside')) });
+    const Preview = TestView.extend({
+      monitorViewEvents: false,
+      onRender() { other.show(region.detachView()); }
+    });
+    const view = new Preview();
+    const shown = vi.fn();
+    region.on('show', shown);
+
+    region.show(view);
+
+    expect(shown).not.toHaveBeenCalled();
+    expect(region.hasView()).toBe(false);
+    expect(other.currentView).to.equal(view);
+    expect(view.el.parentNode).to.equal(other.el);
+    other.destroy();
+    other.el.remove();
+    region.destroy();
+  });
+
+  it('announces a retained View only on its later successful show', function() {
+    const view = new TestView();
+    const shown = vi.fn();
+    region.on('show', shown);
+    view.once('attach', () => region.detachView());
+
+    region.show(view);
+
+    expect(view.isAttached()).toBe(false);
+    expect(shown).not.toHaveBeenCalled();
+    region.show(view);
+    expect(view.isAttached()).toBe(true);
+    expect(shown).toHaveBeenCalledTimes(1);
+    region.destroy();
+  });
+
+  it('attaches a retained row only after insertion when another owner adopts it', () => {
+    const host = document.body.appendChild(document.createElement('div'));
+    const galleryHost = new Region({ el: host });
+    const row = new View({ template: () => 'row' });
+    const list = new CollectionView().render();
+    const connected = [];
+    try {
+      row.once('attach', () => galleryHost.detachView());
+      galleryHost.show(row);
+      row.on('attach', () => connected.push(row.el.isConnected));
+      list.once('add:child', () => galleryHost.show(list));
+      list.addChildView(row);
+      expect(connected).toEqual([true]);
+      expect(row.el.parentNode).toBe(list.el);
+    } finally {
+      galleryHost.destroy();
+      list.destroy();
+      row.destroy();
+      host.remove();
+    }
+  });
+
   it('moves through empty, occupied, detached, and destroyed states', function() {
     const view = new TestView();
     vi.spyOn(view, 'render');

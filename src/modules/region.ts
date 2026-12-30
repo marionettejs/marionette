@@ -174,9 +174,19 @@ Object.assign(Region.prototype, CommonMixin, {
 
     renderView(view);
 
-    this._attachView(view, options);
+    // Rendering can synchronously empty the Region or show another View.
+    if (this.currentView === view) {
+      this._attachView(view, options);
+    } else if (view._isDestroyed) {
+      // renderView marked it rendered after the callback destroyed it.
+      view._isRendered = false;
+    }
 
-    this.triggerMethod('show', this, view, options);
+    // An attach callback can dismiss the View or show its replacement.
+    if (this.currentView === view) {
+      view._isShown = true;
+      this.triggerMethod('show', this, view, options);
+    }
 
     this._isSwappingView = false;
 
@@ -256,6 +266,7 @@ Object.assign(Region.prototype, CommonMixin, {
 
     if (shouldTriggerAttach) {
       view.triggerMethod('before:attach', view);
+      if (this.currentView !== view) { return; }
     }
 
     if (shouldReplaceEl) {
@@ -268,9 +279,6 @@ Object.assign(Region.prototype, CommonMixin, {
       view._isAttached = true;
       view.triggerMethod('attach', view);
     }
-
-    // Corresponds that view is shown in a marionette Region or CollectionView
-    view._isShown = true;
   },
 
   _ensureElement(this: RegionInternals, options: ShowOptions = {}) {
