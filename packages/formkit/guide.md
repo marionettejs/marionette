@@ -157,6 +157,41 @@ If your app already uses `@mnjs/html`, call `setDomApi(HtmlDomApi)` once at star
 
 The separate `@mnjs/formkit/components` entry exposes portable factories for messages, summaries and icons. You do not need that entry to use the stock schema helpers in a form.
 
+## Type custom schema component props
+
+A schema component receives evaluated props at runtime. Registering a factory
+does not validate their values. In TypeScript, keep the factory boundary as
+`ComponentFactory` and parse the props you need on both mount and update.
+Choose the behavior for invalid values deliberately; this notice uses a
+fallback instead of throwing during render.
+
+```ts
+import type { ComponentFactory } from '@mnjs/formkit';
+
+interface NoticeProps {
+  title: string;
+}
+
+function parseNotice(raw: Record<string, unknown>): NoticeProps {
+  return { title: typeof raw.title === 'string' ? raw.title : 'Notice unavailable' };
+}
+
+const Notice: ComponentFactory = ({ host, props }) => {
+  const render = ({ title }: NoticeProps) => {
+    host.textContent = title;
+  };
+  render(parseNotice(props));
+  return { update: next => render(parseNotice(next)) };
+};
+```
+
+Pass `components: { Notice }` in the form's `attachFormKit` options. For example,
+a fragment from `form.schema({ $cmp: 'Notice', props: { title: '$title' } },
+{ data: { title: 'Ready for pickup' } })` can be shown in an ordinary Region.
+Its `updateData({ title: 'Order confirmed' })` reevaluates the props. The
+factory's parser handles both calls; TypeScript alone cannot validate dynamic
+schema data.
+
 ## Define a custom input
 
 Start with `attrs` or `sectionsSchema` if a stock input already does what you need. For a new control, use the upstream `@formkit/inputs` helpers with the matching FormKit version. Keep the form itself in a Marionette View. The definition below uses FormKit's label, help, validation and message sections, and supplies just the input.
