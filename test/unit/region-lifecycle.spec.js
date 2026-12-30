@@ -109,7 +109,8 @@ describe('Region lifecycle contract', function() {
   });
 
   it('leaves a View transferred during render in its new Region with monitoring off', function() {
-    const other = new Region({ el: document.body.appendChild(document.createElement('aside')) });
+    const host = document.body.appendChild(document.createElement('aside'));
+    const other = new Region({ el: host });
     const Preview = TestView.extend({
       monitorViewEvents: false,
       onRender() { other.show(region.detachView()); }
@@ -118,15 +119,19 @@ describe('Region lifecycle contract', function() {
     const shown = vi.fn();
     region.on('show', shown);
 
-    region.show(view);
+    try {
+      region.show(view);
 
-    expect(shown).not.toHaveBeenCalled();
-    expect(region.hasView()).toBe(false);
-    expect(other.currentView).to.equal(view);
-    expect(view.el.parentNode).to.equal(other.el);
-    other.destroy();
-    other.el.remove();
-    region.destroy();
+      expect(shown).not.toHaveBeenCalled();
+      expect(region.hasView()).toBe(false);
+      expect(other.currentView).to.equal(view);
+      expect(view.el.parentNode).to.equal(other.el);
+    } finally {
+      other.destroy();
+      region.destroy();
+      view.destroy();
+      host.remove();
+    }
   });
 
   it('announces a retained View only on its later successful show', function() {
