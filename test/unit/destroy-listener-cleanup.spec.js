@@ -159,6 +159,34 @@ describe('Terminal incoming listener cleanup', function() {
     owner.destroy();
   });
 
+  it('releases later subscriptions when an earlier source closes another during cleanup', function() {
+    const owner = new MnObject();
+    const feed = new MnObject();
+    const channel = new MnObject();
+    const shared = new Model();
+    const off = feed.off;
+    feed.off = function(...args) {
+      const result = off.apply(this, args);
+      channel.destroy();
+      return result;
+    };
+
+    const stale = vi.fn();
+    const live = vi.fn();
+    owner.listenTo(feed, 'change', stale);
+    owner.listenTo(channel, 'change', stale);
+    owner.listenTo(shared, 'change', stale);
+    shared.on('change', live);
+
+    owner.destroy();
+    shared.set('total', 1);
+    expect(stale).not.toHaveBeenCalled();
+    expect(live).toHaveBeenCalledTimes(1);
+
+    feed.destroy();
+    shared.destroy();
+  });
+
   it('keeps incoming subscriptions across stop and restart until destruction', async function() {
     const app = new Application();
     const owner = new MnObject();

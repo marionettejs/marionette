@@ -353,9 +353,8 @@ const Events = {
     for (let i = 0, listenerIdsLength = listenerIds.length; i < listenerIdsLength; i++) {
       const listener = listeningTo[listenerIds[i] as string];
 
-      // If listening doesn't exist, this object is not currently
-      // listening to obj. Break out early.
-      if (!listener) { break; }
+      // An earlier source's off() may have released this relationship.
+      if (!listener) { continue; }
 
       const source = listener.obj;
       // Custom off methods may translate callbacks; facades may delegate registration.
