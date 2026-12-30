@@ -55,6 +55,8 @@ On a successful show, the Region:
 4. Inserts its element, emitting attach notifications if the Region is in the document and monitoring is enabled.
 5. Emits `show`.
 
+If the Region no longer owns the incoming View after rendering or `before:attach`, the original `show()` skips insertion and the `show` event for that View. If it no longer owns the View when `attach` returns, it skips the original `show` event.
+
 Showing the current View again does not rerender it or repeat show events. A destroyed View cannot be shown. A View already owned by an Application, Region, or CollectionView must first be detached from that owner. A View adopting existing attached markup does not receive another attach notification just because a Region shows it.
 
 A Region supplied an actual Element inside an attached open or closed shadow tree
