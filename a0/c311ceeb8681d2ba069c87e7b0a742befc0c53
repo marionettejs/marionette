@@ -1,0 +1,26 @@
+docs/guides/typescript.md
+  h_0f06c286dda36f 7,32
+src/modules/object.ts
+  h_0f06c286dda36f 62
+test/types/construction-checkjs.js
+  h_0f06c286dda36f 1-23
+test/types/construction.cts
+  h_0f06c286dda36f 1,65-102
+test/types/construction.mts
+  h_0f06c286dda36f 1,65-102
+test/types/run.mjs
+  h_0f06c286dda36f 25
+test/types/tsconfig.consumer.json
+  h_0f06c286dda36f 40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "a0c311ceeb8681d2ba069c87e7b0a742befc0c53",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
