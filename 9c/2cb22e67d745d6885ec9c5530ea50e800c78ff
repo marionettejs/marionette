@@ -1,0 +1,28 @@
+test/types/run.mjs
+  h_0f06c286dda36f 25
+test/types/construction.cts
+  h_0f06c286dda36f 1,65-102
+test/types/construction.mts
+  h_0f06c286dda36f 1,65-102
+src/modules/object.ts
+  h_0f06c286dda36f 62
+test/types/tsconfig.consumer.json
+  h_0f06c286dda36f 40
+docs/guides/typescript.md
+  h_0f06c286dda36f 7,32
+test/types/construction-checkjs.js
+  h_0f06c286dda36f 1-23
+config/api-contracts/inventory.json
+  h_0f06c286dda36f 12666,12695
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "9c2cb22e67d745d6885ec9c5530ea50e800c78ff",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
