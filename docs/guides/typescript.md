@@ -4,7 +4,7 @@ Marionette and the companion packages ship declarations with their public entryp
 
 ## Constructors, instances, options, and state
 
-`View` is a constructor value. A constructor created with `View.extend` keeps the options declared by its `initialize` method, custom methods, and the state returned by `createState`. Use `typeof` for the constructor and `InstanceType` for its instance. Broader public types such as `ViewInstance` are useful at boundaries that only need core methods; they do not describe your custom methods.
+`View` is a constructor value. A constructor created with `View.extend` keeps its custom methods and the state returned by `createState`. A parameterless `initialize()` keeps the default or inherited constructor options. An initializer with a typed parameter can declare a new options shape; an explicit custom constructor takes precedence. Use `typeof` for the constructor and `InstanceType` for its instance. Broader public types such as `ViewInstance` are useful at boundaries that only need core methods; they do not describe your custom methods.
 
 ```ts
 import { View } from 'marionette';
@@ -29,7 +29,7 @@ const label: string = counter.label();
 const count: number = counter.getState().count;
 ```
 
-Here `new CounterView()` and a numeric `label` are type errors. A typed `initialize` signature can declare the constructor options even when its body needs no setup, as in the later examples. Custom options remain in `this.options`; Marionette does not copy every option onto the instance. Read them there or with `getOption`. Each `createState` call creates this View's own state. Constructor-supplied `state` is borrowed and replaces the factory state; see [state ownership](../api/shared/state.md).
+Here `new CounterView()` and a numeric `label` are type errors. Declare custom options with a typed `initialize` parameter (or a JSDoc parameter type in checked JavaScript) even when its body needs no setup, as in the later examples. Custom options remain in `this.options`; Marionette does not copy every option onto the instance. Read them there or with `getOption`. Each `createState` call creates this View's own state. Constructor-supplied `state` is borrowed and replaces the factory state; see [state ownership](../api/shared/state.md).
 
 A native `class` can extend `CounterView` and inherit these types. Native class fields run after `super`, including Marionette initialization: avoid using them to replace configuration needed during construction or values assigned by `initialize`. Preserve parent lifecycle behavior when overriding methods. The [View reference](../api/view.md#typescript) lists the public instance and constructor types.
 

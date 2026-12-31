@@ -37,6 +37,7 @@
     "radio.cts",
     "construction.mts",
     "construction.cts",
+    "construction-checkjs.js",
     "providers.mts",
     "providers.cts",
     "dom.mts",
