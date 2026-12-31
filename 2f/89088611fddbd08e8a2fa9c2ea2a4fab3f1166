@@ -1,0 +1,16 @@
+config/api-contracts/inventory.json
+  h_0f06c286dda36f 12664
+docs/api/shared/events.md
+  h_0f06c286dda36f 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "2f89088611fddbd08e8a2fa9c2ea2a4fab3f1166",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}

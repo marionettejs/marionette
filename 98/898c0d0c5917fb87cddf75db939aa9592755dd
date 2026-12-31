@@ -1,0 +1,18 @@
+.github/workflows/ci.yml
+  h_0f06c286dda36f 668-674
+test/README.md
+  h_0f06c286dda36f 140-144
+test/tooling/workflows.test.mjs
+  h_0f06c286dda36f 203,206,210-211,214,216,219-223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "98898c0d0c5917fb87cddf75db939aa9592755dd",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}

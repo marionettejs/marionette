@@ -1,0 +1,26 @@
+docs/agents.md
+  h_0f06c286dda36f 70,90-98
+docs/api/runtime.md
+  h_0f06c286dda36f 55-58
+docs/guides/accessibility-rendering.md
+  h_0f06c286dda36f 59
+docs/integrations/setup.md
+  h_0f06c286dda36f 19-23,36-40,43,55-70
+scripts/docs/agent-routes.mjs
+  h_0f06c286dda36f 11
+skills/marionette/SKILL.md
+  h_0f06c286dda36f 19,36-40
+test/docs/reference-examples.mjs
+  h_0f06c286dda36f 103-105,109-111,113,115,655
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "1b7777fb4666c55384265b2ac8e613fe09386c79",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}

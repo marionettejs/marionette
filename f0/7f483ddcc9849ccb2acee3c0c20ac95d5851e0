@@ -1,0 +1,46 @@
+.github/dependabot.yml
+  h_0f06c286dda36f 69
+.github/workflows/ci.yml
+  h_0f06c286dda36f 530-533,666-669
+examples/starter/.gitignore
+  h_0f06c286dda36f 1-2
+examples/starter/AGENTS.md
+  h_0f06c286dda36f 1-10
+examples/starter/README.md
+  h_0f06c286dda36f 1-21
+examples/starter/eslint.config.js
+  h_0f06c286dda36f 1-6
+examples/starter/index.html
+  h_0f06c286dda36f 1-13
+examples/starter/package-lock.json
+  h_0f06c286dda36f 1-2266
+examples/starter/package.json
+  h_0f06c286dda36f 1-26
+examples/starter/src/board.js
+  h_0f06c286dda36f 1-36
+examples/starter/src/main.js
+  h_0f06c286dda36f 1-7
+examples/starter/src/style.css
+  h_0f06c286dda36f 1-88
+examples/starter/test/board.test.js
+  h_0f06c286dda36f 1-38
+examples/starter/tsconfig.json
+  h_0f06c286dda36f 1-14
+test/README.md
+  h_0f06c286dda36f 28-49
+test/fixtures/check-starter.sh
+  h_0f06c286dda36f 1-12
+test/tooling/dependabot-config.test.mjs
+  h_0f06c286dda36f 68-69,74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f07f483ddcc9849ccb2acee3c0c20ac95d5851e0",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}

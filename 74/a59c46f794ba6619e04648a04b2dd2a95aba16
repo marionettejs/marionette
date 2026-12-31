@@ -1,0 +1,14 @@
+packages/formkit/src/forms/attach-form-kit.mjs
+  h_0f06c286dda36f 8,10,40,152
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "74a59c46f794ba6619e04648a04b2dd2a95aba16",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}

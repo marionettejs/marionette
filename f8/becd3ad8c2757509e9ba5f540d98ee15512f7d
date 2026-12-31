@@ -1,0 +1,26 @@
+examples/starter/AGENTS.md
+  h_0f06c286dda36f 6-9
+examples/starter/package-lock.json
+  h_0f06c286dda36f 9,289-300
+examples/starter/package.json
+  h_0f06c286dda36f 17
+examples/starter/src/board.js
+  h_0f06c286dda36f 4-8,24,30,32,36-40
+examples/starter/src/main.js
+  h_0f06c286dda36f 1-2,7,9
+examples/starter/test/board.test.js
+  h_0f06c286dda36f 9-13
+test/README.md
+  h_0f06c286dda36f 34-35,45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f8becd3ad8c2757509e9ba5f540d98ee15512f7d",
+  "prompts": {},
+  "humans": {
+    "h_0f06c286dda36f": {
+      "author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}

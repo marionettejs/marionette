@@ -1,0 +1,19 @@
+test/unit/entity-event-rebinding.spec.js
+  s_2463a6d375967e::t_1b9585987318c1 135,154-155
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "367ce413f74c991bc0ca5281bb2d1d5dfdd9e8da",
+  "prompts": {},
+  "sessions": {
+    "s_2463a6d375967e": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4dfa915b-226c-476b-b31d-800df24e8ab4",
+        "model": "unknown"
+      },
+      "human_author": "Paul Falgout <paul.falgout@roundingwell.com>"
+    }
+  }
+}
