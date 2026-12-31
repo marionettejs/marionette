@@ -59,7 +59,7 @@ export type { Merge, Constructed } from '@mnjs/utils';
 
 export type ArgumentsFor<Props, Previous extends unknown[]> =
   Props extends { constructor: (...args: infer Args) => unknown } ? Args :
-  Props extends { initialize: (...args: infer Args) => unknown } ? Args : Previous;
+  Props extends { initialize: (...args: infer Args) => unknown } ? [Args] extends [[]] ? Previous : Args : Previous;
 export type OptionsFor<Args extends unknown[]> = [NonNullable<Args[0]>] extends [never] ? object :
   NonNullable<Args[0]> extends object ? NonNullable<Args[0]> : object;
 export type DefaultOptions<Props> = Props extends { options: infer Options }

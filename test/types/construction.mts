@@ -1,4 +1,4 @@
-import { MnObject } from 'marionette';
+import { Application, Behavior, CollectionView, MnObject, Region, View } from 'marionette';
 
 class NativeRoot extends MnObject {
   initialize(options?: object) {}
@@ -62,3 +62,41 @@ const ForwardingThis = ReturningThis.extend({ extra(): boolean { return true; } 
 const forwardingResult: boolean = new ForwardingThis({ label: 'Example' }).extra();
 // @ts-expect-error Returning the receiver does not relax constructor arguments.
 new ForwardingThis({ label: 1 });
+
+// Parameterless lifecycle hooks retain the configured constructor options.
+const SetupApplication = Application.extend({ initialize() {} });
+const SetupList = CollectionView.extend({ initialize() {} });
+const SetupObject = MnObject.extend({ initialize() {} });
+const SetupRegion = Region.extend({ initialize() {} });
+const SetupView = View.extend({ initialize() {} });
+new SetupApplication({ region: { el: '#app' } });
+new SetupList({ collection: {} });
+new SetupObject({ label: 'setup' });
+new SetupRegion({ el: '#app' });
+new SetupView({ model: {} });
+
+const SetupChild = Parent.extend({
+  initialize() { this.options.label.toUpperCase(); }
+});
+new SetupChild({ label: 'inherited' });
+// @ts-expect-error A parameterless initializer does not relax required parent options.
+new SetupChild();
+// @ts-expect-error Inherited option types are retained.
+new SetupChild({ label: 1 });
+
+const SetupBehavior = Behavior.extend({ initialize() {} });
+new SetupBehavior({}, new View());
+// @ts-expect-error The host remains required.
+new SetupBehavior({});
+
+const TupleUnion = View.extend({ initialize(...args: [] | [{ label: string }]) {} });
+new TupleUnion();
+new TupleUnion({ label: 'typed' });
+// @ts-expect-error An explicitly declared tuple union does not widen to default options.
+new TupleUnion({ model: {} });
+
+const ZeroConstructor = View.extend({ constructor() { View.call(this); } });
+const ZeroChild = ZeroConstructor.extend({ initialize() {} });
+new ZeroChild();
+// @ts-expect-error An explicit custom constructor retains its zero-argument contract.
+new ZeroChild({ model: {} });
