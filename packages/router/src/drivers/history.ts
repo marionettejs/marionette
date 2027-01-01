@@ -309,7 +309,8 @@ class HistoryDriver {
   };
 
   #hash = () => {
-    if (this.#source.location.href !== this.#current.url) {this.#pop();}
+    // A public entry read can advance #current before this notification arrives.
+    if (this.#source.location.href !== this.#position.url) {this.#pop();}
   };
 
   #click = (event: MouseEvent) => {

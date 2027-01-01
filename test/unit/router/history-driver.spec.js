@@ -553,6 +553,19 @@ it('keeps an unclaimed click browser-owned but prevents a vetoed click', () => {
   assert.equal(fixture.driver.currentEntry.url, 'https://routes.example/');
 });
 
+it('delivers a standalone hashchange after an earlier listener reads the current entry', async() => {
+  const fixture = context(); const { driver, window } = fixture;
+  // Only hashchange reaches the driver, after a host listener has refreshed its cache.
+  window.addEventListener('popstate', event => event.stopImmediatePropagation(), { once: true });
+  const observed = new Promise(resolve => window.addEventListener('hashchange', () => resolve(driver.currentEntry.url), { once: true }));
+  const events = intercept(fixture);
+  window.location.hash = 'details';
+  assert.equal(await observed, 'https://routes.example/#details');
+  assert.equal(events.length, 1);
+  assert.equal(events[0].hashChange, true);
+  assert.equal(events[0].destination.url, window.location.href);
+});
+
 it('deduplicates popstate plus hashchange while accepting a standalone fragment notification', () => {
   const fixture = context(); const events = intercept(fixture);
   fixture.window.history.pushState(null, '', '/#details');
