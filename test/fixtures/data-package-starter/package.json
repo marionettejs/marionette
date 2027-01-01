@@ -17,10 +17,10 @@
   },
   "devDependencies": {
     "jsdom": "31.3.0",
-    "vite": "8.4.5",
+    "vite": "8.4.6",
     "typescript": "6.0.3",
     "eslint": "10.17.0",
-    "@typescript-eslint/parser": "8.77.0",
+    "@typescript-eslint/parser": "8.79.0",
     "@playwright/test": "1.66.1"
   },
   "engines": {

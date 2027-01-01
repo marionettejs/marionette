@@ -9,7 +9,7 @@
     "backbone": "1.6.1",
     "jquery": "4.1.0",
     "xstate": "5.33.5",
-    "vite": "^8.4.5"
+    "vite": "^8.4.6"
   },
   "allowScripts": {
     "fsevents@2.3.3": true
